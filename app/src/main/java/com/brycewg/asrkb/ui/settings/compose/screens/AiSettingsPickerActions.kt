@@ -74,7 +74,7 @@ internal class AiSettingsPickerActions(
         val isTypesafe = selectedVendor == LlmVendor.TYPESAFE
         val typesafeChannel = prefs.jevClassifierProvider
         val presetModels = if (isTypesafe) {
-            listOf(typesafeChannel.defaultModelId())
+            typesafeChannel.presetModelIds()
         } else {
             localState.builtinPresetModels
         }

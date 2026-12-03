@@ -112,6 +112,9 @@ internal object LlmConnectionWarmer {
         if (ref.vendorId != LlmVendor.TYPESAFE.id) return null
         return when (prefs.jevClassifierProvider) {
             JevClassifierProvider.TYPESAFE -> "https://api.typesafe.ai/v1/systemone"
+            JevClassifierProvider.GEMINI -> JevClassifier.GEMINI_ENDPOINT
+            JevClassifierProvider.LIQUID -> JevClassifier.LIQUID_ENDPOINT
+            JevClassifierProvider.BASETEN -> JevClassifier.BASETEN_ENDPOINT
             JevClassifierProvider.OPENROUTER -> "https://openrouter.ai/api/alpha/decisions"
             JevClassifierProvider.CLOUDFLARE -> "https://api.cloudflare.com/client/v4"
             JevClassifierProvider.CUSTOM -> prefs.jevCustomEndpoint.trim()

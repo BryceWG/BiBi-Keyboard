@@ -16,6 +16,9 @@ const val JEV_CLOUDFLARE_MODEL_ID = "typesafe/jev"
 
 enum class JevClassifierProvider(val id: String) {
     TYPESAFE("typesafe"),
+    GEMINI("gemini"),
+    LIQUID("liquid"),
+    BASETEN("baseten"),
     OPENROUTER("openrouter"),
     CLOUDFLARE("cloudflare"),
     CUSTOM("custom");
@@ -26,6 +29,9 @@ enum class JevClassifierProvider(val id: String) {
 
     fun displayName(): String = when (this) {
         TYPESAFE -> "TypeSafe"
+        GEMINI -> "Gemini"
+        LIQUID -> "Liquid"
+        BASETEN -> "Baseten"
         OPENROUTER -> "OpenRouter"
         CLOUDFLARE -> "Cloudflare"
         CUSTOM -> "Custom (TypeSafe-compatible)"
@@ -34,9 +40,25 @@ enum class JevClassifierProvider(val id: String) {
     /** 各渠道的默认分类模型；CUSTOM 渠道由用户自行填写。 */
     fun defaultModelId(): String = when (this) {
         TYPESAFE -> JEV_MODEL_ID
+        GEMINI -> "gemini-decision-1"
+        LIQUID -> "d1.2"
+        BASETEN -> "decision-models/baseten-elephant-9b-latest"
         OPENROUTER -> JEV_OPENROUTER_MODEL_ID
         CLOUDFLARE -> JEV_CLOUDFLARE_MODEL_ID
         CUSTOM -> ""
+    }
+
+    internal fun presetModelIds(): List<String> = when (this) {
+        LIQUID -> listOf(defaultModelId(), "d1.2-ultra", "d1.3-ultra")
+        BASETEN -> listOf(
+            defaultModelId(),
+            "decision-models/baseten-bison-latest",
+            "decision-models/baseten-groundhog-latest",
+            "decision-models/baseten-mammoth-27b-latest",
+            "decision-models/baseten-joey-2b-latest"
+        )
+        CUSTOM -> emptyList()
+        else -> listOf(defaultModelId())
     }
 }
 
@@ -44,6 +66,15 @@ enum class JevClassifierProvider(val id: String) {
 fun jevModelId(prefs: Prefs, provider: JevClassifierProvider): String = when (provider) {
     JevClassifierProvider.TYPESAFE ->
         prefs.getLlmVendorModel(LlmVendor.TYPESAFE).trim().ifBlank { JEV_MODEL_ID }
+
+    JevClassifierProvider.GEMINI ->
+        prefs.jevGeminiModel.ifBlank { provider.defaultModelId() }
+
+    JevClassifierProvider.LIQUID ->
+        prefs.jevLiquidModel.ifBlank { provider.defaultModelId() }
+
+    JevClassifierProvider.BASETEN ->
+        prefs.jevBasetenModel.ifBlank { provider.defaultModelId() }
 
     JevClassifierProvider.OPENROUTER ->
         prefs.jevOpenRouterModel.trim().ifBlank { JEV_OPENROUTER_MODEL_ID }
@@ -59,11 +90,31 @@ fun setJevModelId(prefs: Prefs, provider: JevClassifierProvider, model: String) 
     val value = model.trim()
     when (provider) {
         JevClassifierProvider.TYPESAFE -> prefs.setLlmVendorModel(LlmVendor.TYPESAFE, value)
+        JevClassifierProvider.GEMINI -> prefs.jevGeminiModel = value
+        JevClassifierProvider.LIQUID -> prefs.jevLiquidModel = value
+        JevClassifierProvider.BASETEN -> prefs.jevBasetenModel = value
         JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterModel = value
         JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareModel = value
         JevClassifierProvider.CUSTOM -> prefs.jevCustomModel = value
     }
 }
+
+internal fun JevClassifierProvider.apiKey(prefs: Prefs): String = when (this) {
+    JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey
+    JevClassifierProvider.GEMINI -> prefs.jevGeminiApiKey
+    JevClassifierProvider.LIQUID -> prefs.jevLiquidApiKey
+    JevClassifierProvider.BASETEN -> prefs.jevBasetenApiKey
+    JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey
+    JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareApiKey
+    JevClassifierProvider.CUSTOM -> prefs.jevCustomApiKey
+}
+
+internal fun JevClassifierProvider.isConfigured(prefs: Prefs): Boolean = apiKey(prefs).isNotBlank() &&
+    when (this) {
+        JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareAccountId.isNotBlank()
+        JevClassifierProvider.CUSTOM -> prefs.jevCustomEndpoint.isNotBlank() && prefs.jevCustomModel.isNotBlank()
+        else -> true
+    }
 
 fun isPromptSelectionSkipPolishId(id: String): Boolean = id == PROMPT_SELECTION_SKIP_POLISH_ID
 

@@ -149,6 +149,12 @@ internal object PrefsBackup {
         o.put(KEY_PROMPT_SELECTOR_MODEL, getPrefString(KEY_PROMPT_SELECTOR_MODEL, ""))
         o.put(KEY_JEV_TYPESAFE_API_KEY, jevTypesafeApiKey)
         o.put(KEY_JEV_PROVIDER, jevClassifierProvider.id)
+        o.put(KEY_JEV_GEMINI_API_KEY, jevGeminiApiKey)
+        o.put(KEY_JEV_GEMINI_MODEL, jevGeminiModel)
+        o.put(KEY_JEV_LIQUID_API_KEY, jevLiquidApiKey)
+        o.put(KEY_JEV_LIQUID_MODEL, jevLiquidModel)
+        o.put(KEY_JEV_BASETEN_API_KEY, jevBasetenApiKey)
+        o.put(KEY_JEV_BASETEN_MODEL, jevBasetenModel)
         o.put(KEY_JEV_OPENROUTER_API_KEY, jevOpenRouterApiKey)
         o.put(KEY_JEV_OPENROUTER_MODEL, jevOpenRouterModel)
         o.put(KEY_JEV_CLOUDFLARE_API_KEY, jevCloudflareApiKey)
@@ -551,6 +557,12 @@ internal object PrefsBackup {
             optString(KEY_JEV_PROVIDER)?.let { providerId ->
                 JevClassifierProvider.fromId(providerId)?.let { jevClassifierProvider = it }
             }
+            optString(KEY_JEV_GEMINI_API_KEY)?.let { jevGeminiApiKey = it }
+            optString(KEY_JEV_GEMINI_MODEL)?.let { jevGeminiModel = it }
+            optString(KEY_JEV_LIQUID_API_KEY)?.let { jevLiquidApiKey = it }
+            optString(KEY_JEV_LIQUID_MODEL)?.let { jevLiquidModel = it }
+            optString(KEY_JEV_BASETEN_API_KEY)?.let { jevBasetenApiKey = it }
+            optString(KEY_JEV_BASETEN_MODEL)?.let { jevBasetenModel = it }
             optString(KEY_JEV_OPENROUTER_API_KEY)?.let { jevOpenRouterApiKey = it }
             optString(KEY_JEV_OPENROUTER_MODEL)?.let { jevOpenRouterModel = it }
             optString(KEY_JEV_CLOUDFLARE_API_KEY)?.let { jevCloudflareApiKey = it }

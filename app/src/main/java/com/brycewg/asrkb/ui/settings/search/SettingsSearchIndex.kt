@@ -307,6 +307,15 @@ object SettingsSearchIndex {
         item(R.string.label_ai_edit_custom_prompt_enabled, R.string.section_ai_edit, "prompt")
         item(R.string.label_ai_edit_system_prompt, R.string.section_ai_edit, "prompt")
         item(R.string.label_llm_vendor, R.string.section_post_process_model, "llm")
+        item(
+            R.string.llm_vendor_decision_models,
+            R.string.section_post_process_model,
+            "Gemini",
+            "gemini-decision-1",
+            "Liquid",
+            "Baseten",
+            "TypeSafe"
+        )
         item(R.string.label_llm_choose_profile, R.string.section_post_process_model)
         item(R.string.label_llm_model_select, R.string.section_post_process_model)
         item(

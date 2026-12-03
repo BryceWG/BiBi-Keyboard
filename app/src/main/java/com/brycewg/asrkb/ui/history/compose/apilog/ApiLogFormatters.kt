@@ -114,6 +114,8 @@ internal fun formatApiLogVendorName(vendor: String): String = when (vendor.lower
     "openrouter" -> "OpenRouter"
     "dashscope" -> "DashScope"
     "gemini" -> "Gemini"
+    "liquid" -> "Liquid"
+    "baseten" -> "Baseten"
     "soniox" -> "Soniox"
     "stepaudio" -> "StepAudio"
     "zhipu" -> "Zhipu"

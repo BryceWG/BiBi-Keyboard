@@ -24,6 +24,7 @@ import com.brycewg.asrkb.asr.LlmReasoningThreshold
 import com.brycewg.asrkb.asr.LlmVendor
 import com.brycewg.asrkb.store.JevClassifierProvider
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.apiKey
 import com.brycewg.asrkb.ui.settings.ai.AiPostSettingsViewModel
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
@@ -41,7 +42,7 @@ internal fun TypeSafeLlmSection(
     primaryIndexOffset: Int,
     primaryGroupCount: Int
 ) {
-    var apiKey by remember(channel) { mutableStateOf(jevApiKey(prefs, channel)) }
+    var apiKey by remember(channel) { mutableStateOf(channel.apiKey(prefs)) }
     var accountId by remember { mutableStateOf(prefs.jevCloudflareAccountId) }
     var endpoint by remember(channel) { mutableStateOf(prefs.jevCustomEndpoint) }
     var index = primaryIndexOffset
@@ -132,7 +133,7 @@ internal fun typeSafeCustomModelVisible(
     customModelInputVisible: Boolean
 ): Boolean {
     if (channel == JevClassifierProvider.CUSTOM) return false
-    return customModelInputVisible || model.isBlank() || model != channel.defaultModelId()
+    return customModelInputVisible || model !in channel.presetModelIds()
 }
 
 /** TypeSafe 渠道主配置组行数：渠道 + API Key + [账号 ID / endpoint] + 模型 [+ 自定义模型]。 */
@@ -142,22 +143,22 @@ internal fun typeSafeLlmPrimaryItemCount(
     customModelInputVisible: Boolean
 ): Int {
     val base = when (channel) {
-        JevClassifierProvider.TYPESAFE, JevClassifierProvider.OPENROUTER -> 3
+        JevClassifierProvider.TYPESAFE,
+        JevClassifierProvider.GEMINI,
+        JevClassifierProvider.LIQUID,
+        JevClassifierProvider.BASETEN,
+        JevClassifierProvider.OPENROUTER -> 3
         JevClassifierProvider.CLOUDFLARE, JevClassifierProvider.CUSTOM -> 4
     }
     return base + if (typeSafeCustomModelVisible(channel, model, customModelInputVisible)) 1 else 0
 }
 
-private fun jevApiKey(prefs: Prefs, provider: JevClassifierProvider): String = when (provider) {
-    JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey
-    JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey
-    JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareApiKey
-    JevClassifierProvider.CUSTOM -> prefs.jevCustomApiKey
-}
-
 private fun setJevApiKey(prefs: Prefs, provider: JevClassifierProvider, value: String) {
     when (provider) {
         JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey = value
+        JevClassifierProvider.GEMINI -> prefs.jevGeminiApiKey = value
+        JevClassifierProvider.LIQUID -> prefs.jevLiquidApiKey = value
+        JevClassifierProvider.BASETEN -> prefs.jevBasetenApiKey = value
         JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey = value
         JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareApiKey = value
         JevClassifierProvider.CUSTOM -> prefs.jevCustomApiKey = value

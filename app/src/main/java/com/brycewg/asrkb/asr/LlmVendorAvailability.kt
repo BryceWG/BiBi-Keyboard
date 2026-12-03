@@ -8,6 +8,7 @@ package com.brycewg.asrkb.asr
 
 import android.util.Log
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.isConfigured
 
 internal data class LlmVendorPartition(
     val configured: List<LlmVendor>,
@@ -50,16 +51,7 @@ internal fun isLlmVendorConfigured(prefs: Prefs, vendor: LlmVendor): Boolean = t
                 provider.model.isNotBlank()
         }
 
-        LlmVendor.TYPESAFE -> when (prefs.jevClassifierProvider) {
-            com.brycewg.asrkb.store.JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey.isNotBlank()
-            com.brycewg.asrkb.store.JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey.isNotBlank()
-            com.brycewg.asrkb.store.JevClassifierProvider.CLOUDFLARE ->
-                prefs.jevCloudflareApiKey.isNotBlank() && prefs.jevCloudflareAccountId.isNotBlank()
-            com.brycewg.asrkb.store.JevClassifierProvider.CUSTOM ->
-                prefs.jevCustomEndpoint.isNotBlank() &&
-                    prefs.jevCustomApiKey.isNotBlank() &&
-                    prefs.jevCustomModel.isNotBlank()
-        }
+        LlmVendor.TYPESAFE -> prefs.jevClassifierProvider.isConfigured(prefs)
 
         else -> prefs.getLlmVendorApiKey(vendor).isNotBlank()
     }

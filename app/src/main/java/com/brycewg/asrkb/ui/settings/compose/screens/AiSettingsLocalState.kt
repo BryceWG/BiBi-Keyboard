@@ -140,9 +140,7 @@ private fun isBuiltinCustomModelVisible(
     builtinPresetModels: List<String>
 ): Boolean {
     if (selectedVendor == LlmVendor.TYPESAFE) {
-        // TypeSafe 按当前渠道的默认模型判定；模型为空表示正在编辑自定义值。
-        val model = builtinConfig.model
-        return model.isBlank() || model != prefs.jevClassifierProvider.defaultModelId()
+        return typeSafeCustomModelVisible(prefs.jevClassifierProvider, builtinConfig.model, customModelInputVisible = false)
     }
     val displayModel = builtinConfig.model.ifBlank { selectedVendor.defaultModel }
     return displayModel.isNotBlank() && !builtinPresetModels.contains(displayModel)

@@ -351,10 +351,10 @@ enum class LlmVendor(
         )
     ),
 
-    /** TypeSafe Jev decision model; available only to automatic prompt selection. */
+    /** Decision models for automatic prompt selection. Keep the persisted vendor ID for existing settings. */
     TYPESAFE(
         id = "typesafe",
-        displayNameResId = R.string.llm_vendor_typesafe,
+        displayNameResId = R.string.llm_vendor_decision_models,
         endpoint = "",
         defaultModel = "jev-latest",
         models = listOf("jev-latest"),

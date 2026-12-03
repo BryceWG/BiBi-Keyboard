@@ -5,6 +5,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.JevClassifierProvider
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.PromptSelectionFailReason
+import com.brycewg.asrkb.store.apiKey
 import com.brycewg.asrkb.store.jevModelId
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -30,13 +31,16 @@ internal data class JevSelectionResult(
     val matchProbability: Double? = null
 )
 
-/** Native System One client for Jev's decision-only choice API. */
+/** Client for decision-only choice APIs used by automatic prompt selection. */
 internal class JevClassifier(
     private val client: OkHttpClient = LlmPostProcessor.defaultSharedHttpClient().newBuilder()
         .callTimeout(PromptSelector.TOTAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .build()
 ) {
     companion object {
+        const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/decisions"
+        const val LIQUID_ENDPOINT = "https://api.liquid.ai/decisions/v1/systemone"
+        const val BASETEN_ENDPOINT = "https://inference.baseten.co/v1/systemone"
         private const val TAG = "JevClassifier"
         private const val QUESTION_ID = "selected_prompt"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
@@ -152,55 +156,63 @@ internal class JevClassifier(
                 .put("instructions", prefs.getLocalizedString(R.string.prompt_selection_jev_instructions))
                 .put("criteria", criteria)
         )
-        val state = asrText
         val model = jevModelId(prefs, provider)
-        val payload = when (provider) {
-            JevClassifierProvider.TYPESAFE,
-            JevClassifierProvider.OPENROUTER,
-            JevClassifierProvider.CUSTOM -> JSONObject()
-                .put("model", model)
-                .put("state", state)
-                .put("questions", questions)
-
-            JevClassifierProvider.CLOUDFLARE -> JSONObject()
-                .put("model", model)
-                .put(
-                    "input",
-                    JSONObject()
-                        .put("state", state)
-                        .put("questions", questions)
-                )
-        }
-        val (url, apiKey) = when (provider) {
-            JevClassifierProvider.TYPESAFE ->
-                "https://api.typesafe.ai/v1/systemone" to prefs.jevTypesafeApiKey
-            JevClassifierProvider.OPENROUTER ->
-                "https://openrouter.ai/api/alpha/decisions" to prefs.jevOpenRouterApiKey
-            JevClassifierProvider.CLOUDFLARE ->
-                "https://api.cloudflare.com/client/v4/accounts/${prefs.jevCloudflareAccountId}/ai/run/$model" to
-                    prefs.jevCloudflareApiKey
-            JevClassifierProvider.CUSTOM -> prefs.jevCustomEndpoint.trim() to prefs.jevCustomApiKey
-        }
-        val payloadModel = model
+        val payload = JSONObject().put("model", model)
         val requestStructure = when (provider) {
-            JevClassifierProvider.CLOUDFLARE ->
+            JevClassifierProvider.GEMINI -> {
+                payload.put("input", asrText).put("questions", questions)
+                "json object keys=model, input, questions"
+            }
+
+            JevClassifierProvider.CLOUDFLARE -> {
+                payload.put("input", JSONObject().put("state", asrText).put("questions", questions))
                 "json object keys=model,input; input keys=state,questions"
+            }
+
             JevClassifierProvider.TYPESAFE,
+            JevClassifierProvider.LIQUID,
+            JevClassifierProvider.BASETEN,
             JevClassifierProvider.OPENROUTER,
-            JevClassifierProvider.CUSTOM ->
+            JevClassifierProvider.CUSTOM -> {
+                payload.put("state", asrText).put("questions", questions)
                 "json object keys=model, state, questions"
+            }
         }
-        return Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $apiKey")
+        val url = when (provider) {
+            JevClassifierProvider.TYPESAFE -> "https://api.typesafe.ai/v1/systemone"
+            JevClassifierProvider.GEMINI -> GEMINI_ENDPOINT
+            JevClassifierProvider.LIQUID -> LIQUID_ENDPOINT
+            JevClassifierProvider.BASETEN -> BASETEN_ENDPOINT
+            JevClassifierProvider.OPENROUTER -> "https://openrouter.ai/api/alpha/decisions"
+            JevClassifierProvider.CLOUDFLARE ->
+                "https://api.cloudflare.com/client/v4/accounts/${prefs.jevCloudflareAccountId}/ai/run/$model"
+            JevClassifierProvider.CUSTOM -> prefs.jevCustomEndpoint.trim()
+        }
+        val apiKey = provider.apiKey(prefs)
+        val request = Request.Builder().url(url)
+        if (provider == JevClassifierProvider.GEMINI) {
+            request.header("x-goog-api-key", apiKey)
+        } else {
+            request.header("Authorization", "Bearer $apiKey")
+        }
+        val logVendor = when (provider) {
+            JevClassifierProvider.GEMINI,
+            JevClassifierProvider.LIQUID,
+            JevClassifierProvider.BASETEN -> provider.id
+            else -> LlmVendor.TYPESAFE.id
+        }
+        return request
             .header("Content-Type", "application/json")
             .tag(
                 ApiLogMeta::class.java,
                 ApiLogRecorder.meta(
                     category = "LLM",
-                    vendor = LlmVendor.TYPESAFE.id,
-                    model = payloadModel,
-                    requestStructure = "$requestStructure; channel=${provider.id}"
+                    vendor = logVendor,
+                    model = model,
+                    requestStructure = "$requestStructure; channel=${provider.id}",
+                    redactErrorBody = provider == JevClassifierProvider.GEMINI ||
+                        provider == JevClassifierProvider.LIQUID ||
+                        provider == JevClassifierProvider.BASETEN
                 )
             )
             .post(payload.toString().toRequestBody(JSON_MEDIA))

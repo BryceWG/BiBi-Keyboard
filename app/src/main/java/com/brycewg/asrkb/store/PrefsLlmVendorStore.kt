@@ -177,15 +177,7 @@ internal object PrefsLlmVendorStore {
         customProviderId: String? = null
     ): Prefs.EffectiveLlmConfig? = when (vendor) {
         LlmVendor.TYPESAFE -> {
-            val configured = when (prefs.jevClassifierProvider) {
-                JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey.isNotBlank()
-                JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey.isNotBlank()
-                JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareApiKey.isNotBlank() &&
-                    prefs.jevCloudflareAccountId.isNotBlank()
-                JevClassifierProvider.CUSTOM -> prefs.jevCustomEndpoint.isNotBlank() &&
-                    prefs.jevCustomApiKey.isNotBlank() &&
-                    prefs.jevCustomModel.isNotBlank()
-            }
+            val configured = prefs.jevClassifierProvider.isConfigured(prefs)
             if (!configured) {
                 null
             } else {

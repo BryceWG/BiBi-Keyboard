@@ -1035,6 +1035,18 @@ class Prefs(context: Context) {
             ?: JevClassifierProvider.TYPESAFE
         set(value) = sp.edit { putString(KEY_JEV_PROVIDER, value.id) }
 
+    var jevGeminiApiKey: String by stringPref(KEY_JEV_GEMINI_API_KEY)
+
+    var jevGeminiModel: String by stringPref(KEY_JEV_GEMINI_MODEL)
+
+    var jevLiquidApiKey: String by stringPref(KEY_JEV_LIQUID_API_KEY)
+
+    var jevLiquidModel: String by stringPref(KEY_JEV_LIQUID_MODEL)
+
+    var jevBasetenApiKey: String by stringPref(KEY_JEV_BASETEN_API_KEY)
+
+    var jevBasetenModel: String by stringPref(KEY_JEV_BASETEN_MODEL)
+
     var jevOpenRouterApiKey: String
         get() = sp.getString(KEY_JEV_OPENROUTER_API_KEY, "") ?: ""
         set(value) = sp.edit { putString(KEY_JEV_OPENROUTER_API_KEY, value.trim()) }

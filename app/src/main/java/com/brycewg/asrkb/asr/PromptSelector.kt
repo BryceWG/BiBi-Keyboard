@@ -7,7 +7,6 @@ package com.brycewg.asrkb.asr
 
 import android.util.Log
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.store.JevClassifierProvider
 import com.brycewg.asrkb.store.LlmFeatureModelRef
 import com.brycewg.asrkb.store.LlmModelConfigResolver
 import com.brycewg.asrkb.store.LlmModelResolution
@@ -16,6 +15,7 @@ import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.PromptSelectionCandidate
 import com.brycewg.asrkb.store.PromptSelectionFailReason
 import com.brycewg.asrkb.store.PromptSelectionStatus
+import com.brycewg.asrkb.store.isConfigured
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -156,16 +156,7 @@ internal object PromptSelector {
 
         if (modelRef is LlmFeatureModelRef.Builtin && modelRef.vendorId == LlmVendor.TYPESAFE.id) {
             val provider = prefs.jevClassifierProvider
-            val credentialsReady = when (provider) {
-                JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey.isNotBlank()
-                JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey.isNotBlank()
-                JevClassifierProvider.CLOUDFLARE ->
-                    prefs.jevCloudflareApiKey.isNotBlank() && prefs.jevCloudflareAccountId.isNotBlank()
-                JevClassifierProvider.CUSTOM ->
-                    prefs.jevCustomEndpoint.isNotBlank() &&
-                        prefs.jevCustomApiKey.isNotBlank() &&
-                        prefs.jevCustomModel.isNotBlank()
-            }
+            val credentialsReady = provider.isConfigured(prefs)
             if (!credentialsReady) {
                 return PromptSelectionOutcome(
                     status = PromptSelectionStatus.failure(

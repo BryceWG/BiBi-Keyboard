@@ -183,15 +183,7 @@ object LlmModelConfigResolver {
                     return LlmModelResolution.Unavailable(LlmModelUnavailableReason.PROVIDER_MISSING)
                 }
                 if (vendor == LlmVendor.TYPESAFE) {
-                    val configured = when (prefs.jevClassifierProvider) {
-                        JevClassifierProvider.TYPESAFE -> prefs.jevTypesafeApiKey.isNotBlank()
-                        JevClassifierProvider.OPENROUTER -> prefs.jevOpenRouterApiKey.isNotBlank()
-                        JevClassifierProvider.CLOUDFLARE -> prefs.jevCloudflareApiKey.isNotBlank() &&
-                            prefs.jevCloudflareAccountId.isNotBlank()
-                        JevClassifierProvider.CUSTOM -> prefs.jevCustomEndpoint.isNotBlank() &&
-                            prefs.jevCustomApiKey.isNotBlank() &&
-                            prefs.jevCustomModel.isNotBlank()
-                    }
+                    val configured = prefs.jevClassifierProvider.isConfigured(prefs)
                     return if (configured) {
                         LlmModelResolution.Resolved(
                             ResolvedLlmModelConfig(
@@ -300,6 +292,10 @@ object LlmModelConfigResolver {
             is LlmFeatureModelRef.Builtin -> {
                 val vendor = LlmVendor.builtinVendors().firstOrNull { it.id == ref.vendorId }
                     ?: return emptyList()
+                if (vendor == LlmVendor.TYPESAFE) {
+                    val model = jevModelId(prefs, prefs.jevClassifierProvider)
+                    return listOfNotNull(model.takeIf(String::isNotBlank))
+                }
                 if (vendor.id == LlmVendor.CUSTOM.id) emptyList() else prefs.getLlmVendorModels(vendor)
             }
 
