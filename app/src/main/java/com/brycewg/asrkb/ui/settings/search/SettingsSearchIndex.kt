@@ -434,6 +434,7 @@ object SettingsSearchIndex {
             add(DeclarativeEntry(title, screen, route, section, keywords.toList()))
         }
         item(R.string.about_auto_update_check)
+        item(R.string.about_contact_author, null, "contact", "feedback", "email", "反馈", "邮箱", "回饋", "電子郵件", "メール", "البريد")
         item(R.string.about_open_github)
         item(R.string.about_open_website)
         item(R.string.about_open_docs)

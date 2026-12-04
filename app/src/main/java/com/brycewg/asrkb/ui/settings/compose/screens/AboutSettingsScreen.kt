@@ -7,6 +7,9 @@
 
 package com.brycewg.asrkb.ui.settings.compose.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.StopCircle
@@ -32,6 +36,8 @@ import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLongTextDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLongTextDialogState
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreferenceGroup
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
@@ -53,6 +59,7 @@ fun AboutSettingsScreen(
     val latestExitInfo = remember(appContext) { buildLatestExitInfo(context) }
     var autoUpdateCheck by remember { mutableStateOf(prefs.autoUpdateCheckEnabled) }
     var debugRecording by remember { mutableStateOf(DebugLogManager.isRecording()) }
+    var contactDialog by remember { mutableStateOf<SettingsMessageDialogState?>(null) }
     var licensesDialog by remember { mutableStateOf<SettingsLongTextDialogState?>(null) }
 
     AboutScaffold(uiMode = uiMode, onBack = onBack) { innerPadding, scrollModifier ->
@@ -88,6 +95,25 @@ fun AboutSettingsScreen(
                             onCheckedChange = {
                                 autoUpdateCheck = it
                                 prefs.autoUpdateCheckEnabled = it
+                            }
+                        ),
+                        SettingsEntry.Action(
+                            id = "about_contact_author",
+                            titleRes = R.string.about_contact_author,
+                            icon = Icons.Rounded.Email,
+                            onClick = {
+                                val email = context.getString(R.string.about_contact_email)
+                                val title = context.getString(R.string.about_contact_author)
+                                contactDialog = SettingsMessageDialogState(
+                                    title = title,
+                                    message = email,
+                                    confirmText = context.getString(R.string.btn_copy),
+                                    dismissText = context.getString(R.string.btn_close),
+                                    onConfirm = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText(title, email))
+                                    }
+                                )
                             }
                         ),
                         SettingsEntry.Action(
@@ -175,6 +201,11 @@ fun AboutSettingsScreen(
             }
         }
     }
+    SettingsMessageDialog(
+        state = contactDialog,
+        uiMode = uiMode,
+        onDismiss = { contactDialog = null }
+    )
     SettingsLongTextDialog(
         state = licensesDialog,
         uiMode = uiMode,

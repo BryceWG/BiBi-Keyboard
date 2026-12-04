@@ -505,6 +505,7 @@
   <string name="payment_qr_wechat">WeChat</string>
   <string name="payment_qr_alipay">Alipay</string>
   <string name="payment_qr_save">Save</string>
+  <string name="payment_qr_feedback_email" translatable="false">bibi-pro@brycewg.com</string>
   <string name="payment_qr_email_label">Copy author email</string>
   <string name="payment_qr_email_tap_copy">Tap to copy</string>
   <string name="payment_qr_email_copied">Email copied to clipboard</string>

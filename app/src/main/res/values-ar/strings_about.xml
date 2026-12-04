@@ -8,6 +8,7 @@
     <string name="about_version">الإصدار: %1$s</string>
     <string name="about_package">الحزمة: %1$s</string>
     <string name="about_auto_update_check">التحقق التلقائي من التحديثات</string>
+    <string name="about_contact_author">تواصل مع المطوّر</string>
     <string name="about_open_github">فتح صفحة المشروع</string>
     <string name="about_project_url">https://github.com/BryceWG/BiBi-Keyboard</string>
     <string name="about_open_website">فتح موقع المشروع</string>

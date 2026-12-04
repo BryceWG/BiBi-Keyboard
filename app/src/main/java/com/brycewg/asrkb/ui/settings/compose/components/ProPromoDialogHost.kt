@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -77,7 +78,7 @@ internal fun ProPromoDialogHost(
             content = {
                 PaymentQrDialogContent(
                     uiMode = uiMode,
-                    authorEmail = ProPromoDialog.authorEmail,
+                    authorEmail = stringResource(R.string.payment_qr_feedback_email),
                     actions = PaymentQrDialogActions(
                         onSaveWechat = {
                             showPaymentMessage(

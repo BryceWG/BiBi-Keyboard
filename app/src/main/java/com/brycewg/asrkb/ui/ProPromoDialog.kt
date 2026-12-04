@@ -30,12 +30,6 @@ object ProPromoDialog {
     // Telegram 群链接
     private const val TELEGRAM_URL = "https://t.me/+UGFobXqi2bYzMDFl"
 
-    // 作者邮箱
-    private const val AUTHOR_EMAIL = "bryce1577006721@gmail.com"
-
-    val authorEmail: String
-        get() = AUTHOR_EMAIL
-
     fun openPlayStore(context: Context): Int? = openUrl(context, PLAY_STORE_URL)
 
     fun openTelegram(context: Context): Int? = openUrl(context, TELEGRAM_URL)
@@ -58,7 +52,7 @@ object ProPromoDialog {
     fun copyEmailToClipboard(context: Context): Int? {
         try {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("email", AUTHOR_EMAIL)
+            val clip = ClipData.newPlainText("email", context.getString(R.string.payment_qr_feedback_email))
             clipboard.setPrimaryClip(clip)
             return R.string.payment_qr_email_copied
         } catch (e: Throwable) {
