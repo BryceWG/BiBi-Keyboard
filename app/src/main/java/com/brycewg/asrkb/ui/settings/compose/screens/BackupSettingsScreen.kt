@@ -32,7 +32,7 @@ import com.brycewg.asrkb.clipboard.ClipboardSyncRuntimeService
 import com.brycewg.asrkb.ime.AsrKeyboardService
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.AsrAccessibilityService
-import com.brycewg.asrkb.ui.icon.applyAppIconColor
+import com.brycewg.asrkb.ui.icon.applyAppIconStyle
 import com.brycewg.asrkb.ui.settings.backup.WebDavBackupHelper
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
@@ -385,7 +385,7 @@ private suspend fun downloadFromWebdav(
 }
 
 private fun Context.refreshImeUi(prefs: Prefs) {
-    applyAppIconColor(this, prefs.appIconColor)
+    applyAppIconStyle(this, prefs.appIconStyle, prefs.appIconColor)
     try {
         ClipboardSyncRuntimeService.notifyConfigChanged(this)
     } catch (e: Exception) {

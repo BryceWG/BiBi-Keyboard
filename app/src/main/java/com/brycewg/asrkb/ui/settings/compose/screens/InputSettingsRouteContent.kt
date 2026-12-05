@@ -523,7 +523,7 @@ internal fun InputMainUiSettingsSection(
                 }
             ),
             index = 0,
-            count = 5
+            count = 6
         )
         SettingsPreference(
             entry = SettingsEntry.Dropdown(
@@ -535,7 +535,7 @@ internal fun InputMainUiSettingsSection(
                 onSelectedOptionChange = { onSetUiMode(BibiUiMode.fromId(it)) }
             ),
             index = 1,
-            count = 5
+            count = 6
         )
         SettingsPreference(
             entry = SettingsEntry.Dropdown(
@@ -546,9 +546,10 @@ internal fun InputMainUiSettingsSection(
                 onSelectedOptionChange = onSetThemeMode
             ),
             index = 2,
-            count = 5
+            count = 6
         )
-        InputAppIconColorPreference(prefs = prefs, index = 3, count = 5)
+        InputAppIconStylePreference(prefs = prefs, index = 3, count = 6)
+        InputAppIconColorPreference(prefs = prefs, index = 4, count = 6)
         InputExplainedSwitch(
             id = "hide_recent_task_card",
             titleRes = R.string.label_hide_recent_task_card,
@@ -565,8 +566,8 @@ internal fun InputMainUiSettingsSection(
                     { applyExcludeFromRecents(context, it) }
                 ) { prefs.hideRecentTaskCard = it }
             },
-            index = 4,
-            count = 5
+            index = 5,
+            count = 6
         )
     }
 }

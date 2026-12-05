@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.icon.AppIconColor
-import com.brycewg.asrkb.ui.icon.applyAppIconColor
+import com.brycewg.asrkb.ui.icon.applyAppIconStyle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
@@ -43,7 +43,7 @@ internal fun InputAppIconColorPreference(
                 iconColorId = id
                 if (id != prefs.appIconColor) {
                     prefs.appIconColor = id
-                    applyAppIconColor(context, id)
+                    applyAppIconStyle(context, prefs.appIconStyle, id)
                 }
             }
         ),

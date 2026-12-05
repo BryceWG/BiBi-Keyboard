@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
-import com.brycewg.asrkb.ui.icon.applyAppIconColor
+import com.brycewg.asrkb.ui.icon.applyAppIconStyle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTestInputSheet
@@ -106,7 +106,7 @@ class SettingsHostActivity : BaseActivity() {
 
         prefs = Prefs(this)
         // 清数据/恢复备份后偏好与 alias 启用状态可能不一致，进设置页时对齐一次
-        applyAppIconColor(this, prefs.appIconColor)
+        applyAppIconStyle(this, prefs.appIconStyle, prefs.appIconColor)
 
         // 初始化状态机和工具类
         setupStateMachine = SetupStateMachine(this, ::showSetupStateMessage)

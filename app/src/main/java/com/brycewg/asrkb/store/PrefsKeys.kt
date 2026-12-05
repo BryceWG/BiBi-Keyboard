@@ -96,6 +96,7 @@ internal const val KEY_ASR_RECOMMENDATION_LANGUAGE_TAG = "asr_recommendation_lan
 internal const val KEY_SETTINGS_UI_MODE = "settings_ui_mode"
 internal const val KEY_SETTINGS_THEME_MODE = "settings_theme_mode"
 internal const val KEY_APP_ICON_COLOR = "app_icon_color"
+internal const val KEY_APP_ICON_STYLE = "app_icon_style"
 internal const val KEY_AUTO_UPDATE_CHECK_ENABLED = "auto_update_check_enabled"
 internal const val KEY_LAST_UPDATE_CHECK_DATE = "last_update_check_date"
 internal const val KEY_LLM_ENDPOINT = "llm_endpoint"

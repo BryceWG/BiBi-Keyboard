@@ -549,6 +549,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_APP_ICON_COLOR, APP_ICON_COLOR_SYSTEM) ?: APP_ICON_COLOR_SYSTEM
         set(value) = sp.edit { putString(KEY_APP_ICON_COLOR, value) }
 
+    // 应用图标造型（classic / rat / ox ...，默认常规款）
+    var appIconStyle: String
+        get() = sp.getString(KEY_APP_ICON_STYLE, APP_ICON_STYLE_CLASSIC) ?: APP_ICON_STYLE_CLASSIC
+        set(value) = sp.edit { putString(KEY_APP_ICON_STYLE, value) }
+
     // 自动检查更新开关（用于“每天首次进入设置页自动检查”）
     var autoUpdateCheckEnabled: Boolean
         get() = sp.getBoolean(KEY_AUTO_UPDATE_CHECK_ENABLED, true)
@@ -2432,6 +2437,7 @@ class Prefs(context: Context) {
         const val DEFAULT_SETTINGS_UI_MODE = "miuix"
         const val SETTINGS_THEME_MODE_SYSTEM = "system"
         const val APP_ICON_COLOR_SYSTEM = "system"
+        const val APP_ICON_STYLE_CLASSIC = "classic"
         const val SETTINGS_THEME_MODE_LIGHT = "light"
         const val SETTINGS_THEME_MODE_DARK = "dark"
         const val DEFAULT_KEEP_ALIVE_NOTIFICATION_CLICK_ROUTE = "history"

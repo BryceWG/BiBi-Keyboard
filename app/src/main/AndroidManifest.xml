@@ -62,7 +62,7 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- 默认 alias 保留旧组件名以兼容图标包；设置宿主始终启用。见 AppIconColor。 -->
+        <!-- 默认 alias 保留旧组件名以兼容图标包；设置宿主始终启用。见 AppIconStyle / AppIconColor。 -->
         <activity-alias
             android:name=".ui.SettingsActivity"
             android:targetActivity=".ui.SettingsHostActivity"
@@ -214,6 +214,1737 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- BEGIN GENERATED ICON ALIASES: 由 scripts/generate_app_icons.py 生成，勿手改 -->
+        <activity-alias
+            android:name=".ui.icon.IconRatSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat"
+            android:roundIcon="@mipmap/ic_launcher_rat"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRatBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rat_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_rat_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox"
+            android:roundIcon="@mipmap/ic_launcher_ox"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconOxBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_ox_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_ox_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger"
+            android:roundIcon="@mipmap/ic_launcher_tiger"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconTigerBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_tiger_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_tiger_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit"
+            android:roundIcon="@mipmap/ic_launcher_rabbit"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRabbitBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rabbit_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_rabbit_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon"
+            android:roundIcon="@mipmap/ic_launcher_dragon"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDragonBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dragon_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_dragon_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake"
+            android:roundIcon="@mipmap/ic_launcher_snake"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakePurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconSnakeBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_snake_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_snake_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse"
+            android:roundIcon="@mipmap/ic_launcher_horse"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorsePurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconHorseBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_horse_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_horse_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat"
+            android:roundIcon="@mipmap/ic_launcher_goat"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconGoatBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_goat_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_goat_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeySystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey"
+            android:roundIcon="@mipmap/ic_launcher_monkey"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeySlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconMonkeyBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_monkey_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_monkey_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster"
+            android:roundIcon="@mipmap/ic_launcher_rooster"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconRoosterBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_rooster_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_rooster_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog"
+            android:roundIcon="@mipmap/ic_launcher_dog"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconDogBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_dog_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_dog_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigSystem"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig"
+            android:roundIcon="@mipmap/ic_launcher_pig"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigBlue"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_blue"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_blue"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigGreen"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_green"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_green"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigOrange"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_orange"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_orange"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigRed"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_red"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_red"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigPurple"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_purple"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_purple"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigSlate"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_slate"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_slate"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigWhite"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_white"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_white"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.icon.IconPigBlack"
+            android:targetActivity=".ui.SettingsHostActivity"
+            android:icon="@mipmap/ic_launcher_pig_bg_black"
+            android:roundIcon="@mipmap/ic_launcher_pig_bg_black"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- END GENERATED ICON ALIASES -->
 
         <activity
             android:name=".ui.ClipboardFileShareActivity"

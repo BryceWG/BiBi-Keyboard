@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+  <group android:scaleX="0.58"
+      android:scaleY="0.58"
+      android:translateX="107.52"
+      android:translateY="129.27">
+    <path
+        android:pathData="M76.753 276.333 L102 202 C88 182 94 150 124 136 C118 110 138 82 176 80 C204 78 228 86 244 98 L260 54 C266 42 280 46 284 62 L290 92 L308 62 C315 52 328 58 326 74 L322 108 C362 122 396 152 420 192 L432 214 C442 230 432 252 412 258 C396 263 384 264 380.812 274.73 L422.286 348.067 A28.1 28.1 0 0 1 397.827 390 H249.886 C262.038 377.173 271.575 361.679 277.496 344.228 L281.033 333.8 H349.391 L319.232 280.47 C334 252 346 240 364 236 C384 232 400 226 402 214 C404 204 394 190 378 172 C352 144 316 128 274 128 C220 128 176 160 156 218 L130.183 294.6 C123.546 313.805 137.893 333.8 158.309 333.8 C171.07 333.8 182.408 325.703 186.488 313.678 L197.412 281.481 C204.2 261.5 216.0 249.5 238.0 249.5 H267.896 L240.023 331.649 C228.191 366.521 195.312 390 158.309 390 C99.1054 390 57.5074 332.023 76.7531 276.333 Z"
+        android:fillColor="@color/ic_launcher_foreground_on_color"
+        android:fillType="evenOdd"/>
+    <path
+        android:pathData="M302.0 166.0A12.0 12.0 0 1 0 326.0 166.0A12.0 12.0 0 1 0 302.0 166.0Z"
+        android:fillColor="@color/ic_launcher_foreground_on_color"/>
+    <group android:rotation="-28" android:pivotX="382" android:pivotY="198">
+      <path
+          android:pathData="M376.0 198.0A6.0 9.0 0 1 0 388.0 198.0A6.0 9.0 0 1 0 376.0 198.0Z"
+          android:fillColor="@color/ic_launcher_foreground_on_color"/>
+    </group>
+    <path
+        android:pathData="M328 214 C344 224 364 224 378 216"
+        android:strokeColor="@color/ic_launcher_foreground_on_color"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"/>
+  </group>
+</vector>
