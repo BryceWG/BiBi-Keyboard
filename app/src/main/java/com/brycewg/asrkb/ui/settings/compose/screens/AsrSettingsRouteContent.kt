@@ -154,7 +154,7 @@ internal fun AsrSettingsRouteContent(
                             customEndpointVisible =
                             normalizeDashRegion(onlineState.dashRegion) == DashScopePrefsCompat.DASH_REGION_CUSTOM,
                             onOpenGuide = {
-                                onOpenUrl(DASH_SCOPE_ASR_GUIDE_URL)
+                                onOpenUrl(AsrGuideDocs.section(context, "alibaba-qwen"))
                             },
                             primaryIndexOffset = 1,
                             primaryGroupCount = vendorGroupCount
@@ -318,10 +318,10 @@ internal fun AsrSettingsRouteContent(
                         localModelState = localModelState,
                         viewModel = viewModel,
                         onOpenGuide = {
-                            onOpenUrl(context.getString(R.string.local_model_guide_config_doc_url))
+                            onOpenUrl(AsrGuideDocs.section(context, localModelGuideAnchor(uiState.selectedVendor)))
                         },
                         onOpenPunctuationGuide = {
-                            onOpenUrl(PUNCTUATION_MODEL_GUIDE_URL)
+                            onOpenUrl(AsrGuideDocs.section(context, "punctuation"))
                         },
                         applySwitch = applyVolcSwitch,
                         primaryIndexOffset = 1,
@@ -350,8 +350,16 @@ internal fun AsrSettingsRouteContent(
     }
 }
 
-private const val PUNCTUATION_MODEL_GUIDE_URL =
-    "https://bibidocs.brycewg.com/getting-started/asr-providers.html#%E9%80%9A%E7%94%A8%E6%A0%87%E7%82%B9%E6%A8%A1%E5%9E%8B-%E5%8F%AF%E9%80%89"
+private fun localModelGuideAnchor(vendor: AsrVendor): String = when (vendor) {
+    AsrVendor.SenseVoice -> "sensevoice"
+    AsrVendor.FunAsrNano -> "funasr-nano"
+    AsrVendor.Qwen3Asr -> "qwen3-asr"
+    AsrVendor.Parakeet -> "parakeet"
+    AsrVendor.GigaAm -> "gigaam"
+    AsrVendor.FireRedAsr -> "fireredasr"
+    AsrVendor.XAsr -> "x-asr"
+    else -> "local-model-setup"
+}
 
 private fun currentAsrVendorPrimaryItemCount(
     selectedVendor: AsrVendor,

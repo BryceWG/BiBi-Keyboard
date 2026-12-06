@@ -265,7 +265,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(ELEVEN_ASR_GUIDE_URL) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "elevenlabs")) }
             )
         }
 
@@ -357,7 +357,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(STEPAUDIO_KEY_URL) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "stepaudio")) }
             )
         }
 
@@ -404,7 +404,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = primaryIndexOffset + 1,
                 count = itemCount,
-                onClick = { onOpenGuide("https://platform.deepseek.com/api_keys") }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "deepseek-asr")) }
             )
         }
 
@@ -472,7 +472,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(COHERE_DASHBOARD_URL) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "cohere")) }
             )
         }
 
@@ -561,7 +561,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(GEMINI_ASR_GUIDE_URL) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "gemini")) }
             )
         }
 
@@ -587,7 +587,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(OPENROUTER_KEY_URL) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "openrouter")) }
             )
         }
 
@@ -677,7 +677,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(mimoGuideUrl(mimoEndpointPreset)) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "mimo-xiaomi")) }
             )
         }
 
@@ -707,7 +707,7 @@ internal fun CurrentAsrVendorConfig(
                 onPromptChange = onOpenAiPromptChange,
                 language = openAiLanguage,
                 onLanguageChange = onOpenAiLanguageChange,
-                onOpenGuide = { onOpenGuide(OPENAI_ASR_GUIDE_URL) },
+                onOpenGuide = { onOpenGuide(AsrGuideDocs.section(context, "openai-compatible-endpoints")) },
                 primaryIndexOffset = primaryIndexOffset,
                 primaryGroupCount = primaryGroupCount
             )
@@ -726,7 +726,7 @@ internal fun CurrentAsrVendorConfig(
                 onChooseLanguages = onChooseSonioxLanguages,
                 languageStrict = sonioxLanguageStrict,
                 onLanguageStrictChange = onSonioxLanguageStrictChange,
-                onOpenGuide = { onOpenGuide(SONIOX_ASR_GUIDE_URL) },
+                onOpenGuide = { onOpenGuide(AsrGuideDocs.section(context, "soniox")) },
                 primaryIndexOffset = primaryIndexOffset,
                 primaryGroupCount = primaryGroupCount
             )
@@ -802,7 +802,7 @@ internal fun CurrentAsrVendorConfig(
                 titleRes = R.string.btn_get_api_key_guide,
                 index = itemIndex,
                 count = itemCount,
-                onClick = { onOpenGuide(TENCENT_KEY_GUIDE_URL) }
+                onClick = { onOpenGuide(AsrGuideDocs.section(context, "tencent-cloud-asr")) }
             )
         }
 
@@ -1289,18 +1289,6 @@ private fun mimoPrimaryItemCount(
 
 private fun stepAudioPrimaryItemCount(customEndpointVisible: Boolean, customModelVisible: Boolean): Int = 6 + (if (customEndpointVisible) 1 else 0) + (if (customModelVisible) 1 else 0)
 
-private fun mimoGuideUrl(endpointPreset: String): String = if (
-    endpointPreset == Prefs.MIMO_ENDPOINT_PRESET_PAYGO ||
-    endpointPreset == Prefs.MIMO_ENDPOINT_PRESET_CUSTOM
-) {
-    MIMO_PAYGO_GUIDE_URL
-} else {
-    MIMO_TP_GUIDE_URL
-}
-
-internal const val MIMO_TP_GUIDE_URL = "https://platform.xiaomimimo.com/console/plan-manage"
-internal const val MIMO_PAYGO_GUIDE_URL = "https://platform.xiaomimimo.com/console/api-keys"
-
 internal fun elevenLanguageOptions(context: Context): List<OnlineVendorChoice> = listOf(
     OnlineVendorChoice("", context.getString(R.string.eleven_lang_auto)),
     OnlineVendorChoice("zh", context.getString(R.string.eleven_lang_zh)),
@@ -1411,19 +1399,8 @@ internal data class OnlineVendorChoice(
     val label: String
 )
 
-private const val OPENAI_ASR_GUIDE_URL =
-    "https://bibidocs.brycewg.com/getting-started/asr-providers.html#openai-%E5%85%BC%E5%AE%B9%E6%8E%A5%E5%8F%A3"
-private const val SONIOX_ASR_GUIDE_URL =
-    "https://bibidocs.brycewg.com/getting-started/asr-providers.html#soniox"
-private const val GEMINI_ASR_GUIDE_URL =
-    "https://bibidocs.brycewg.com/getting-started/asr-providers.html#gemini"
-private const val ELEVEN_ASR_GUIDE_URL =
-    "https://bibidocs.brycewg.com/getting-started/asr-providers.html#elevenlabs"
 private const val COHERE_DASHBOARD_URL = "https://dashboard.cohere.com/api-keys"
 internal const val COHERE_CUSTOM_MODEL_OPTION_ID = "__custom__"
-private const val OPENROUTER_KEY_URL = "https://openrouter.ai/settings/keys"
-private const val STEPAUDIO_KEY_URL = "https://platform.stepfun.com"
-private const val TENCENT_KEY_GUIDE_URL = "https://console.cloud.tencent.com/cam/capi"
 
 private fun openAiProfileDisplayName(
     context: Context,
