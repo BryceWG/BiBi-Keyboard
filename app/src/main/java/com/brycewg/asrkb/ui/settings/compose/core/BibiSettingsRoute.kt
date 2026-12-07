@@ -32,6 +32,10 @@ sealed interface BibiSettingsRoute {
         override val id: String = "floating"
     }
 
+    data object FloatingWriteCompatibility : BibiSettingsRoute {
+        override val id: String = "floating_write_compatibility"
+    }
+
     data object Asr : BibiSettingsRoute {
         override val id: String = "asr"
     }
@@ -93,6 +97,7 @@ sealed interface BibiSettingsRoute {
             KeyboardLayout.id -> KeyboardLayout
             RecordingTest.id -> RecordingTest
             Floating.id -> Floating
+            FloatingWriteCompatibility.id -> FloatingWriteCompatibility
             Asr.id -> Asr
             Ai.id -> Ai
             Translation.id -> Translation

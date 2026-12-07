@@ -8,7 +8,6 @@
 package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,28 +46,16 @@ import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val FLOATING_TAG = "FloatingSettingsScreen"
 
-private data class FloatingPackageEdits(
-    val compat: String,
-    val paste: String,
-    val compatChanged: Boolean,
-    val pasteChanged: Boolean
-)
-
-private class FloatingPackagePersistState {
-    var compat: String? = null
-    var paste: String? = null
-}
-
 @Composable
 fun FloatingSettingsScreen(
     uiMode: BibiUiMode,
     onBack: () -> Unit,
+    onOpenWriteCompatibility: () -> Unit,
     actions: SettingsActionController
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -80,10 +66,7 @@ fun FloatingSettingsScreen(
     val imeBridgeClient = remember(appContext) { ImeBridgeClient(appContext) }
     val scope = rememberCoroutineScope()
     var uiState by remember(appContext) { mutableStateOf(FloatingSettingsUiState.placeholder) }
-    var compatPackages by remember(appContext) { mutableStateOf("") }
-    var pastePackages by remember(appContext) { mutableStateOf("") }
     var imeBridgeStatusText by remember(appContext) { mutableStateOf("") }
-    val persistedPackages = remember(appContext) { FloatingPackagePersistState() }
     var settingsLoaded by remember(appContext) { mutableStateOf(false) }
     var pendingAsrEnable by remember { mutableStateOf(false) }
     var pendingAsrPermission by remember { mutableStateOf<FloatingPermissionRequest?>(null) }
@@ -92,22 +75,6 @@ fun FloatingSettingsScreen(
     var autoAccessibilityRequested by remember { mutableStateOf(false) }
     var featureExplainerDialog by remember { mutableStateOf<SettingsFeatureExplainerDialogState?>(null) }
     var messageDialog by remember { mutableStateOf<SettingsMessageDialogState?>(null) }
-    val latestCompatPackages by rememberUpdatedState(compatPackages)
-    val latestPastePackages by rememberUpdatedState(pastePackages)
-    val latestSettingsLoaded by rememberUpdatedState(settingsLoaded)
-
-    fun applySnapshot(snapshot: FloatingSettingsPrefsSnapshot) {
-        if (uiState != snapshot.uiState) uiState = snapshot.uiState
-        if (compatPackages != snapshot.compatPackages) compatPackages = snapshot.compatPackages
-        if (pastePackages != snapshot.pastePackages) pastePackages = snapshot.pastePackages
-        persistedPackages.compat = snapshot.compatPackages
-        persistedPackages.paste = snapshot.pastePackages
-        if (!settingsLoaded) settingsLoaded = true
-    }
-
-    suspend fun loadSnapshot(): FloatingSettingsPrefsSnapshot = withContext(Dispatchers.IO) {
-        FloatingSettingsPrefsSnapshot.fromPrefs(prefs)
-    }
 
     suspend fun loadUiState(): FloatingSettingsUiState = withContext(Dispatchers.IO) {
         FloatingSettingsUiState.fromPrefs(prefs)
@@ -118,27 +85,8 @@ fun FloatingSettingsScreen(
     }
 
     LaunchedEffect(prefs) {
-        applySnapshot(loadSnapshot())
-    }
-
-    LaunchedEffect(compatPackages, settingsLoaded) {
-        if (!settingsLoaded) return@LaunchedEffect
-        if (compatPackages == persistedPackages.compat) return@LaunchedEffect
-        delay(300)
-        withContext(Dispatchers.IO) {
-            prefs.floatingWriteCompatPackages = compatPackages
-        }
-        persistedPackages.compat = compatPackages
-    }
-
-    LaunchedEffect(pastePackages, settingsLoaded) {
-        if (!settingsLoaded) return@LaunchedEffect
-        if (pastePackages == persistedPackages.paste) return@LaunchedEffect
-        delay(300)
-        withContext(Dispatchers.IO) {
-            prefs.floatingWritePastePackages = pastePackages
-        }
-        persistedPackages.paste = pastePackages
+        applyUiState(loadUiState())
+        settingsLoaded = true
     }
 
     fun refreshState() {
@@ -329,50 +277,15 @@ fun FloatingSettingsScreen(
     }
 
     DisposableEffect(lifecycleOwner) {
-        fun pendingPackageEdits(): FloatingPackageEdits? {
-            if (!latestSettingsLoaded) return null
-            val compat = latestCompatPackages
-            val paste = latestPastePackages
-            val compatChanged = compat != persistedPackages.compat
-            val pasteChanged = paste != persistedPackages.paste
-            if (!compatChanged && !pasteChanged) return null
-            return FloatingPackageEdits(
-                compat = compat,
-                paste = paste,
-                compatChanged = compatChanged,
-                pasteChanged = pasteChanged
-            )
-        }
-
-        fun flushPackageEditsAsync() {
-            val edits = pendingPackageEdits() ?: return
-            scope.launch {
-                withContext(Dispatchers.IO) {
-                    if (edits.compatChanged) prefs.floatingWriteCompatPackages = edits.compat
-                    if (edits.pasteChanged) prefs.floatingWritePastePackages = edits.paste
-                }
-                if (edits.compatChanged) persistedPackages.compat = edits.compat
-                if (edits.pasteChanged) persistedPackages.paste = edits.paste
-            }
-        }
-
-        fun flushPackageEditsNow() {
-            val edits = pendingPackageEdits() ?: return
-            if (edits.compatChanged) prefs.floatingWriteCompatPackages = edits.compat
-            if (edits.pasteChanged) prefs.floatingWritePastePackages = edits.paste
-        }
-
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> syncAsrToggleAfterPermissions()
-                Lifecycle.Event.ON_PAUSE -> flushPackageEditsAsync()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            flushPackageEditsNow()
         }
     }
 
@@ -792,82 +705,15 @@ fun FloatingSettingsScreen(
                         )
                     }
                     FloatingSubsectionGap(compact = !uiState.imeBridgeEnabled)
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        FloatingExplainedSwitch(
-                            id = "floating_a11y_android13_api",
-                            titleRes = R.string.label_floating_a11y_android13_api,
-                            checked = uiState.a11yAndroid13ApiEnabled,
-                            onToggle = { target ->
-                                applyExplainedSwitch(
-                                    current = uiState.a11yAndroid13ApiEnabled,
-                                    target = target,
-                                    titleRes = R.string.label_floating_a11y_android13_api,
-                                    offDescRes = R.string.feature_floating_a11y_android13_api_off_desc,
-                                    onDescRes = R.string.feature_floating_a11y_android13_api_on_desc,
-                                    preferenceKey = "floating_a11y_android13_api_explained"
-                                ) { prefs.floatingA11yAndroid13ApiEnabled = it }
-                            },
-                            index = 0,
-                            count = 1
-                        )
-                        FloatingSubsectionGap()
-                    }
-                    FloatingExplainedSwitch(
-                        id = "floating_write_compat",
-                        titleRes = R.string.label_floating_write_compat,
-                        checked = uiState.writeCompatEnabled,
-                        onToggle = { target ->
-                            applyExplainedSwitch(
-                                current = uiState.writeCompatEnabled,
-                                target = target,
-                                titleRes = R.string.label_floating_write_compat,
-                                offDescRes = R.string.feature_floating_write_compat_off_desc,
-                                onDescRes = R.string.feature_floating_write_compat_on_desc,
-                                preferenceKey = "floating_write_compat_explained"
-                            ) { prefs.floatingWriteTextCompatEnabled = it }
-                        },
+                    SettingsPreference(
+                        entry = SettingsEntry.Action(
+                            id = "floating_write_compatibility_apps",
+                            titleRes = R.string.label_floating_write_compatibility_apps,
+                            summaryRes = R.string.desc_floating_write_compatibility_apps,
+                            onClick = onOpenWriteCompatibility
+                        ),
                         index = 0,
-                        count = 2
-                    )
-                    FloatingPackagesField(
-                        value = compatPackages,
-                        onValueChange = {
-                            compatPackages = it
-                        },
-                        label = stringResource(R.string.label_floating_write_compat_pkgs),
-                        helper = stringResource(R.string.hint_floating_write_compat_pkgs),
-                        uiMode = uiMode,
-                        index = 1,
-                        count = 2
-                    )
-                    FloatingSubsectionGap()
-                    FloatingExplainedSwitch(
-                        id = "floating_write_paste",
-                        titleRes = R.string.label_floating_write_paste,
-                        checked = uiState.writePasteEnabled,
-                        onToggle = { target ->
-                            applyExplainedSwitch(
-                                current = uiState.writePasteEnabled,
-                                target = target,
-                                titleRes = R.string.label_floating_write_paste,
-                                offDescRes = R.string.feature_floating_write_paste_off_desc,
-                                onDescRes = R.string.feature_floating_write_paste_on_desc,
-                                preferenceKey = "floating_write_paste_explained"
-                            ) { prefs.floatingWriteTextPasteEnabled = it }
-                        },
-                        index = 0,
-                        count = 2
-                    )
-                    FloatingPackagesField(
-                        value = pastePackages,
-                        onValueChange = {
-                            pastePackages = it
-                        },
-                        label = stringResource(R.string.label_floating_write_paste_pkgs),
-                        helper = stringResource(R.string.hint_floating_write_paste_pkgs),
-                        uiMode = uiMode,
-                        index = 1,
-                        count = 2
+                        count = 1
                     )
                 }
             }

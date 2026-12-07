@@ -12,21 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSliderPreference
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsValuePreference
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -145,39 +141,6 @@ internal fun FloatingResetButton(
                 bottom = SettingsLayoutMetrics.ActionButtonRowBottomPadding
             ),
         leadingIcon = Icons.Rounded.RestartAlt
-    )
-}
-
-@Composable
-internal fun FloatingPackagesField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    helper: String,
-    uiMode: BibiUiMode,
-    index: Int = 0,
-    count: Int = 1
-) {
-    SettingsTextField(
-        uiMode = uiMode,
-        value = value,
-        onValueChange = onValueChange,
-        label = label,
-        helper = helper,
-        singleLine = false,
-        minLines = 3,
-        maxLines = 6,
-        keyboardType = KeyboardType.Text,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Text,
-            imeAction = ImeAction.None
-        ),
-        index = index,
-        count = count,
-        contentPadding = PaddingValues(
-            horizontal = SettingsLayoutMetrics.TextFieldHorizontalPadding,
-            vertical = SettingsLayoutMetrics.TextFieldLooseVerticalPadding
-        )
     )
 }
 

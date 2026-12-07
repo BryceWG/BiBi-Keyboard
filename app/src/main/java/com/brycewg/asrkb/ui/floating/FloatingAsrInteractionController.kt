@@ -16,6 +16,7 @@ import com.brycewg.asrkb.asr.AsrErrorMessageMapper
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
+import com.brycewg.asrkb.store.floatingWritePackageNames
 import com.brycewg.asrkb.ui.AsrAccessibilityService
 import com.brycewg.asrkb.ui.AsrVendorUi
 import com.brycewg.asrkb.ui.SettingsHostActivity
@@ -189,15 +190,21 @@ internal class FloatingAsrInteractionController(
 
         if (!canStartRecording()) return false
 
+        val useA11yCompatibility = if (isImeBridgeEnabled()) {
+            false
+        } else {
+            val foregroundPackage = AsrAccessibilityService.getForegroundAppPackage()
+            foregroundPackage in floatingWritePackageNames(prefs.floatingWriteCompatibilityPackages)
+        }
         handler.removeCallbacks(recordingStopFeedbackRunnable)
         // 先播开始音再开麦，避免提示音被录入或被音频焦点截断。
         playRecordingFeedback(starting = true) {
-            beginRecording(fromVolumeKey, fromShake)
+            beginRecording(fromVolumeKey, fromShake, useA11yCompatibility)
         }
         return true
     }
 
-    private fun beginRecording(fromVolumeKey: Boolean, fromShake: Boolean) {
+    private fun beginRecording(fromVolumeKey: Boolean, fromShake: Boolean, useA11yCompatibility: Boolean) {
         if (!startRecordingForeground()) {
             Log.w(tag, "Failed to enter microphone foreground state")
             logRecordingStartPath(
@@ -217,7 +224,7 @@ internal class FloatingAsrInteractionController(
             success = true
         )
 
-        startAsrRecording(fromVolumeKey = fromVolumeKey, fromShake = fromShake)
+        startAsrRecording(fromVolumeKey, fromShake, useA11yCompatibility)
     }
 
     private fun canStartRecording(): Boolean {
@@ -236,7 +243,11 @@ internal class FloatingAsrInteractionController(
         return true
     }
 
-    private fun startAsrRecording(fromVolumeKey: Boolean, fromShake: Boolean): Boolean {
+    private fun startAsrRecording(
+        fromVolumeKey: Boolean,
+        fromShake: Boolean,
+        useA11yCompatibility: Boolean
+    ): Boolean {
         // 开始录音前切换为激活态图标
         try {
             viewManager.getBallView()?.findViewById<android.widget.ImageView>(R.id.ballIcon)
@@ -254,7 +265,7 @@ internal class FloatingAsrInteractionController(
             success = true
         )
         try {
-            asrSessionManager.startRecording()
+            asrSessionManager.startRecording(useA11yCompatibility)
         } catch (t: Throwable) {
             Log.e(tag, "Failed to start ASR recording", t)
             volumeKeySessionActive = false
@@ -1540,6 +1551,22 @@ internal class FloatingAsrInteractionController(
         1.0f
     }
 
+    private fun compatibilityMenuItem(): FloatingMenuHelper.MenuItem? {
+        if (isImeBridgeEnabled()) return null
+        val packageName = AsrAccessibilityService.getRecentForegroundAppPackage() ?: return null
+        val name = context.packageManager.floatingWriteAppLabel(packageName) ?: return null
+        val enabled = packageName in floatingWritePackageNames(prefs.floatingWriteCompatibilityPackages)
+        val label = context.getString(
+            if (enabled) R.string.label_radial_disable_compatibility else R.string.label_radial_enable_compatibility,
+            name
+        )
+        return FloatingMenuHelper.MenuItem(R.drawable.ic_floating_compatibility_allowlist, label, label) {
+            val packages = floatingWritePackageNames(prefs.floatingWriteCompatibilityPackages)
+            val updated = if (enabled) packages - packageName else packages + packageName
+            prefs.floatingWriteCompatibilityPackages = updated.joinToString("\n")
+        }
+    }
+
     private fun buildRadialMenuItems(): List<FloatingMenuHelper.MenuItem> = buildList {
         add(
             FloatingMenuHelper.MenuItem(
@@ -1608,6 +1635,8 @@ internal class FloatingAsrInteractionController(
                 context.getString(R.string.label_radial_open_history)
             ) { showHistoryPanelFromMenu() }
         )
+
+        compatibilityMenuItem()?.let { add(it) }
 
         if (try {
                 prefs.syncClipboardEnabled

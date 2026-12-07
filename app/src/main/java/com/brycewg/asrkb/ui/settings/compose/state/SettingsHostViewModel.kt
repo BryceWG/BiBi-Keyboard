@@ -72,22 +72,7 @@ class SettingsHostViewModel(
     }
 
     fun openRoute(route: BibiSettingsRoute, highlightTargetId: String?) {
-        if (route == BibiSettingsRoute.Home) {
-            _uiState.update {
-                it.copy(
-                    highlightTargetId = highlightTargetId,
-                    backStack = listOf(BibiSettingsRoute.Home)
-                )
-            }
-            return
-        }
-        _uiState.update { state ->
-            state.copy(
-                selectedHomeTab = route.homeTabIndex(),
-                highlightTargetId = highlightTargetId,
-                backStack = listOf(BibiSettingsRoute.Home, route)
-            )
-        }
+        _uiState.update { it.openedFromOutside(route).copy(highlightTargetId = highlightTargetId) }
     }
 
     /**
@@ -110,7 +95,11 @@ class SettingsHostViewModel(
         return copy(
             selectedHomeTab = route.homeTabIndex(),
             highlightTargetId = null,
-            backStack = listOf(BibiSettingsRoute.Home, route)
+            backStack = if (route == BibiSettingsRoute.FloatingWriteCompatibility) {
+                listOf(BibiSettingsRoute.Home, BibiSettingsRoute.Floating, route)
+            } else {
+                listOf(BibiSettingsRoute.Home, route)
+            }
         )
     }
 
@@ -126,7 +115,8 @@ class SettingsHostViewModel(
         BibiSettingsRoute.UiSettings,
         BibiSettingsRoute.KeyboardLayout,
         BibiSettingsRoute.RecordingTest,
-        BibiSettingsRoute.Floating -> 0
+        BibiSettingsRoute.Floating,
+        BibiSettingsRoute.FloatingWriteCompatibility -> 0
 
         BibiSettingsRoute.Asr,
         BibiSettingsRoute.Ai,

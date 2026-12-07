@@ -208,12 +208,7 @@ internal object PrefsBackup {
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to export onboarding guide state", t)
         }
-        // 写入兼容/粘贴方案
-        o.put(KEY_FLOATING_WRITE_COMPAT_ENABLED, floatingWriteTextCompatEnabled)
-        o.put(KEY_FLOATING_WRITE_COMPAT_PACKAGES, floatingWriteCompatPackages)
-        o.put(KEY_FLOATING_WRITE_PASTE_ENABLED, floatingWriteTextPasteEnabled)
-        o.put(KEY_FLOATING_WRITE_PASTE_PACKAGES, floatingWritePastePackages)
-        o.put(KEY_FLOATING_A11Y_ANDROID13_API_ENABLED, floatingA11yAndroid13ApiEnabled)
+        o.put(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES, floatingWriteCompatibilityPackages)
         o.put(KEY_FLOATING_IME_BRIDGE_ENABLED, floatingImeBridgeEnabled)
         o.put(KEY_IME_BRIDGE_PCM_RECORDING_ENABLED, imeBridgePcmRecordingEnabled)
         // 允许外部输入法联动（AIDL）
@@ -474,11 +469,15 @@ internal object PrefsBackup {
                     it
             }
 
-            optBool(KEY_FLOATING_WRITE_COMPAT_ENABLED)?.let { floatingWriteTextCompatEnabled = it }
-            optString(KEY_FLOATING_WRITE_COMPAT_PACKAGES)?.let { floatingWriteCompatPackages = it }
-            optBool(KEY_FLOATING_WRITE_PASTE_ENABLED)?.let { floatingWriteTextPasteEnabled = it }
-            optString(KEY_FLOATING_WRITE_PASTE_PACKAGES)?.let { floatingWritePastePackages = it }
-            optBool(KEY_FLOATING_A11Y_ANDROID13_API_ENABLED)?.let { floatingA11yAndroid13ApiEnabled = it }
+            val importedCompatibilityPackages = optString(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES)
+            val legacyCompatibilityPackages = optString(KEY_LEGACY_FLOATING_WRITE_COMPAT_PACKAGES)
+            val legacyPastePackages = optString(KEY_LEGACY_FLOATING_WRITE_PASTE_PACKAGES)
+            if (importedCompatibilityPackages != null) {
+                floatingWriteCompatibilityPackages = importedCompatibilityPackages
+            } else if (legacyCompatibilityPackages != null || legacyPastePackages != null) {
+                floatingWriteCompatibilityPackages =
+                    mergeLegacyFloatingWritePackages(legacyCompatibilityPackages, legacyPastePackages)
+            }
             optBool(KEY_FLOATING_IME_BRIDGE_ENABLED)?.let { floatingImeBridgeEnabled = it }
             optBool(KEY_IME_BRIDGE_PCM_RECORDING_ENABLED)?.let {
                 imeBridgePcmRecordingEnabled = it

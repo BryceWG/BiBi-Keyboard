@@ -52,6 +52,7 @@ internal object PrefsInitTasks {
     fun run(appContext: Context, sp: SharedPreferences) {
         registerGlobalToggleListenerIfNeeded(sp)
         migrateFloatingRecordingSettings(sp)
+        migrateFloatingWriteCompatibilityPackages(sp)
         migrateRecordingAutoStopModeIfNeeded(sp)
         migrateSileroVadSettings(sp)
         migrateOnboardingGuideStateIfNeeded(sp)
@@ -140,6 +141,30 @@ internal object PrefsInitTasks {
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to migrate SyncClipboard receive mode", t)
+        }
+    }
+
+    @Synchronized
+    private fun migrateFloatingWriteCompatibilityPackages(sp: SharedPreferences) {
+        val legacyKeys = listOf(
+            KEY_LEGACY_FLOATING_WRITE_COMPAT_ENABLED,
+            KEY_LEGACY_FLOATING_WRITE_PASTE_ENABLED,
+            KEY_LEGACY_FLOATING_A11Y_ANDROID13_API_ENABLED,
+            KEY_LEGACY_FLOATING_WRITE_COMPAT_PACKAGES,
+            KEY_LEGACY_FLOATING_WRITE_PASTE_PACKAGES
+        )
+        if (legacyKeys.none { sp.contains(it) }) return
+        sp.edit {
+            if (!sp.contains(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES)) {
+                putString(
+                    KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES,
+                    mergeLegacyFloatingWritePackages(
+                        compatibility = sp.getString(KEY_LEGACY_FLOATING_WRITE_COMPAT_PACKAGES, null),
+                        paste = sp.getString(KEY_LEGACY_FLOATING_WRITE_PASTE_PACKAGES, null)
+                    )
+                )
+            }
+            legacyKeys.forEach { remove(it) }
         }
     }
 

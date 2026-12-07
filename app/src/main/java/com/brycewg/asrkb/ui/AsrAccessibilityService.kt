@@ -2,9 +2,11 @@ package com.brycewg.asrkb.ui
 
 import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -14,13 +16,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import com.brycewg.asrkb.LocaleHelper
+import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.ui.floating.FloatingAsrService
@@ -43,9 +48,9 @@ class AsrAccessibilityService :
      * - prefix：选区前文本
      * - suffix：选区后文本
      */
-    data class FocusContext(val prefix: String, val suffix: String)
+    internal data class FocusContext(val prefix: String, val suffix: String)
 
-    enum class InsertPath(val id: String) {
+    internal enum class InsertPath(val id: String) {
         IME("ime"),
         SET_TEXT("set_text"),
         PASTE("paste"),
@@ -56,9 +61,7 @@ class AsrAccessibilityService :
 
     companion object {
         private const val TAG = "AsrAccessibilityService"
-        private const val CLIPBOARD_RESTORE_DELAY_MS = 150L
-        const val ACTION_INSERT_TEXT = "com.brycewg.asrkb.action.INSERT_TEXT"
-        const val EXTRA_TEXT = "text"
+        private const val CLIPBOARD_RESTORE_DELAY_MS = 5_000L
 
         private var instance: AsrAccessibilityService? = null
 
@@ -68,120 +71,23 @@ class AsrAccessibilityService :
 
         fun isEnabled(): Boolean = instance != null
 
-        /**
-         * 读取当前焦点可编辑节点的文本与选区，转换为前后缀快照；
-         * 若无可编辑焦点，则返回 null（不进行预览）。
-         */
-        fun getCurrentFocusContext(): FocusContext? {
-            val svc = instance ?: return null
-            return svc.withFocusedEditableNode { focused ->
-                val text = focused.text?.toString()
-                val full = if (isNodeShowingHint(focused, text)) "" else (text ?: "")
-
-                val selStart = focused.textSelectionStart.takeIf { it >= 0 } ?: full.length
-                val selEnd = focused.textSelectionEnd.takeIf { it >= 0 } ?: full.length
-                val start = selStart.coerceIn(0, full.length)
-                val end = selEnd.coerceIn(0, full.length)
-                val s = minOf(start, end)
-                val e = maxOf(start, end)
-
-                FocusContext(
-                    prefix = full.substring(0, s),
-                    suffix = full.substring(e, full.length)
-                )
+        internal fun getCurrentFocusContext(): FocusContext? = try {
+            instance?.withDeliveryTarget { node ->
+                if (node.isEditable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT }) {
+                    readFocusContext(node)
+                } else {
+                    null
+                }
             }
-        }
-
-        /**
-         * 读取当前焦点输入框中的完整文本；若节点正在显示 hint，则按空文本处理。
-         */
-        fun getCurrentFocusedText(): String? {
-            val svc = instance ?: return null
-            return svc.withFocusedEditableNode { focused ->
-                val text = focused.text?.toString()
-                if (isNodeShowingHint(focused, text)) "" else (text ?: "")
-            }
-        }
-
-        /**
-         * 判断节点当前是否显示提示文本（而非用户输入内容）。
-         * 三重检查：
-         * 1. 标准 isShowingHintText API
-         * 2. 文本与 hintText 相同
-         * 3. 文本与 contentDescription 相同 (Telegram 等应用的非标准实现)
-         */
-        private fun isNodeShowingHint(node: AccessibilityNodeInfo, text: String?): Boolean {
-            if (node.isShowingHintText) return true
-            if (text.isNullOrEmpty()) return false
-
-            val hint = try {
-                node.hintText?.toString()
-            } catch (e: Throwable) {
-                Log.e(TAG, "Error getting hint text from node", e)
-                null
-            }
-
-            val desc = try {
-                node.contentDescription?.toString()
-            } catch (e: Throwable) {
-                Log.e(TAG, "Error getting content description from node", e)
-                null
-            }
-
-            return (text == hint) || (text == desc)
-        }
-
-        /**
-         * 将识别增量写入当前焦点。
-         * [delta] 为识别结果；[prefix]/[suffix] 仅用于 ACTION_SET_TEXT 整段替换。
-         */
-        fun insertText(
-            context: Context,
-            delta: String,
-            prefix: String = "",
-            suffix: String = ""
-        ): InsertPath {
-            Log.d(
-                TAG,
-                "insertText called, deltaLen=${delta.length}, service enabled: ${instance != null}"
-            )
-            val service = instance
-            if (service == null) {
-                Log.w(TAG, "Accessibility service not enabled, copying to clipboard")
-                DebugLogManager.log(
-                    "insert",
-                    "write",
-                    mapOf(
-                        "ok" to false,
-                        "path" to InsertPath.CLIPBOARD.id,
-                        "reason" to "a11y_disabled"
-                    )
-                )
-                copyToClipboard(context, delta)
-                Toast.makeText(
-                    context,
-                    context.getString(com.brycewg.asrkb.R.string.floating_asr_copied),
-                    Toast.LENGTH_SHORT
-                ).show()
-                return InsertPath.CLIPBOARD
-            }
-
-            return service.performInsertText(delta, prefix, suffix)
-        }
-
-        /**
-         * 静默写入文本：不弹 Toast、不复制到剪贴板（用于中间结果预览）。
-         * 返回是否写入成功。
-         */
-        fun insertTextSilent(text: String): Boolean {
-            val service = instance ?: return false
-            return service.performInsertTextSilent(text)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read focused text for preview", e)
+            null
         }
 
         /**
          * 获取当前活动窗口的包名（尽力而为）。
          */
-        fun getActiveWindowPackage(): String? {
+        private fun getActiveWindowPackage(): String? {
             val service = instance ?: return null
             return try {
                 val ws = service.windows
@@ -223,33 +129,103 @@ class AsrAccessibilityService :
             }
         }
 
-        /**
-         * 静默粘贴文本：临时放入剪贴板并对焦点输入框执行 PASTE 动作。
-         * 成功返回 true，不弹 Toast、不修改用户可见状态。
-         */
-        fun pasteTextSilent(text: String): Boolean {
-            val service = instance ?: return false
-            return service.performPasteTextSilent(text)
+        internal fun getForegroundAppPackage(): String? = instance?.refreshForegroundAppPackage()
+
+        internal fun getRecentForegroundAppPackage(): String? = instance?.let { service ->
+            service.refreshForegroundAppPackage()
+            service.recentForegroundAppPackage
         }
 
-        /**
-         * 静默设置当前焦点输入框的选区（通常用于把光标移到指定位置）。
-         * - start/end 以字符索引计（闭区间左端、开区间右端），若仅需设置光标请传相同值。
-         * - 返回是否设置成功（目标节点存在且支持 ACTION_SET_SELECTION）。
-         */
-        fun setSelectionSilent(start: Int, end: Int = start): Boolean {
-            val service = instance ?: return false
-            return service.performSetSelectionSilent(start, end)
+        internal fun writePreview(text: String, focus: FocusContext): Boolean = try {
+            instance?.writeSetText(text, focus) == true
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to write accessibility preview", e)
+            false
         }
 
-        private fun copyToClipboard(context: Context, text: String) {
+        internal fun rollbackPreview(text: String, focus: FocusContext) {
             try {
-                val clipboard = context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText("ASR Result", text)
-                clipboard.setPrimaryClip(clip)
-            } catch (e: Throwable) {
-                Log.e(TAG, "Error copying to clipboard", e)
+                instance?.withDeliveryTarget { node ->
+                    if (readFocusedText(node) == focus.prefix + text + focus.suffix) {
+                        setTextAndCursor(node, focus.prefix + focus.suffix, focus.prefix.length)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to roll back accessibility preview", e)
             }
+        }
+
+        internal fun insertText(
+            context: Context,
+            text: String,
+            focus: FocusContext?,
+            compatibilityWrite: Boolean,
+            hasWrittenPreview: Boolean
+        ): InsertPath {
+            val service = instance
+            var reason = "a11y_disabled"
+            if (service != null) {
+                try {
+                    if (!compatibilityWrite) {
+                        if (service.writeSetText(text, focus)) return logWrite(InsertPath.SET_TEXT)
+                        reason = "set_text_failed_after_preview"
+                    }
+                    if (compatibilityWrite || !hasWrittenPreview) {
+                        if (service.tryCommitViaA11yIme(text)) return logWrite(InsertPath.IME)
+                        if (service.pasteText(text)) return logWrite(InsertPath.PASTE)
+                        reason = "paste_failed"
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to deliver accessibility text", e)
+                    reason = e.javaClass.simpleName
+                }
+                service.cancelClipboardRestore()
+            }
+
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard.setPrimaryClip(ClipData.newPlainText("ASR Result", text))
+            Toast.makeText(context, R.string.floating_asr_paste_manually, Toast.LENGTH_SHORT).show()
+            return logWrite(InsertPath.CLIPBOARD, reason)
+        }
+
+        private fun logWrite(path: InsertPath, reason: String? = null): InsertPath {
+            DebugLogManager.log(
+                "insert",
+                "write",
+                mapOf("ok" to path.ok, "path" to path.id, "reason" to reason)
+            )
+            return path
+        }
+
+        private fun readFocusedText(node: AccessibilityNodeInfo): String = if (node.isShowingHintText) {
+            ""
+        } else {
+            node.text?.toString().orEmpty()
+        }
+
+        private fun readFocusContext(node: AccessibilityNodeInfo): FocusContext {
+            val text = readFocusedText(node)
+            val start = node.textSelectionStart.takeIf { it >= 0 }?.coerceAtMost(text.length) ?: text.length
+            val end = node.textSelectionEnd.takeIf { it >= 0 }?.coerceAtMost(text.length) ?: text.length
+            return FocusContext(text.substring(0, minOf(start, end)), text.substring(maxOf(start, end)))
+        }
+
+        private fun setTextAndCursor(node: AccessibilityNodeInfo, text: String, cursor: Int): Boolean {
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+
+            val selection = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+            }
+            try {
+                node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to move cursor after writing accessibility text", e)
+            }
+            return true
         }
     }
 
@@ -261,7 +237,10 @@ class AsrAccessibilityService :
         updateShakeSensorRegistration()
         // 刚连接时推送一次当前输入场景状态
         try {
-            handler.post { tryDispatchImeVisibilityHint() }
+            handler.post {
+                refreshForegroundAppPackage()
+                tryDispatchImeVisibilityHint()
+            }
         } catch (e: Throwable) {
             Log.e(TAG, "Error posting initial IME visibility hint", e)
         }
@@ -269,6 +248,7 @@ class AsrAccessibilityService :
 
     override fun onDestroy() {
         unregisterShakeSensor()
+        cancelClipboardRestore()
         super.onDestroy()
         instance = null
         Log.d(TAG, "Accessibility service destroyed")
@@ -286,6 +266,7 @@ class AsrAccessibilityService :
     private var shakeSensorRegistered = false
     private val shakeDetector = ShakeRecordingDetector()
     private var pendingClipboardRestore: Runnable? = null
+    private var recentForegroundAppPackage: String? = null
     private val prefsOrNull: Prefs? by lazy(LazyThreadSafetyMode.NONE) {
         try {
             Prefs(this)
@@ -311,6 +292,11 @@ class AsrAccessibilityService :
         // 现用于辅助判断"仅在输入法面板显示时显示悬浮球"的场景
         // 为避免频繁遍历树，做轻量节流
         if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED
+        ) {
+            refreshForegroundAppPackage()
+        }
 
         if (DebugLogManager.isRecording()) {
             // 事件计数（1s 聚合输出一次）
@@ -629,328 +615,91 @@ class AsrAccessibilityService :
         // 服务被中断
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_INSERT_TEXT) {
-            val text = intent.getStringExtra(EXTRA_TEXT)
-            if (!text.isNullOrEmpty()) {
-                performInsertText(text)
-            }
-        }
-        return START_NOT_STICKY
+    private fun refreshForegroundAppPackage(): String? {
+        val applicationWindows = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val window = applicationWindows.firstOrNull { it.isFocused }
+            ?: applicationWindows.firstOrNull { it.isActive }
+            ?: return null
+        val root = window.root ?: return null
+        val foreground = try {
+            root.packageName?.toString()
+        } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
+        } ?: return null
+
+        if (foreground == packageName || foreground == "com.android.systemui" || foreground == "android") return null
+        if (foreground == recentForegroundAppPackage) return foreground
+
+        val imeManager = getSystemService(InputMethodManager::class.java)
+        if (imeManager.inputMethodList.any { it.packageName == foreground }) return null
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(foreground)
+        if (packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY) != null) return null
+
+        recentForegroundAppPackage = foreground
+        return foreground
     }
 
-    private fun performInsertText(
-        delta: String,
-        prefix: String = "",
-        suffix: String = ""
-    ): InsertPath {
+    private inline fun <T> withDeliveryTarget(action: (AccessibilityNodeInfo) -> T): T? {
+        val node = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
         try {
-            Log.d(TAG, "performInsertText called")
-            if (isPasteOnlyTarget()) {
-                copyDeltaAndToast(delta, "paste_only")
-                return InsertPath.CLIPBOARD
-            }
-
-            val useImeApi = shouldUseA11yAndroid13Api()
-            if (useImeApi && tryCommitViaA11yIme(delta)) {
-                logWrite(ok = true, path = InsertPath.IME.id)
-                return InsertPath.IME
-            }
-
-            val rootNode = rootInActiveWindow
-            val target = findInsertTargetNode()
-            val setTextPayload = prefix + delta + suffix
-            try {
-                if (target != null) {
-                    Log.d(TAG, "Found insert target node; trying write/paste")
-                    logInsertCapabilities(target, delta.length, setTextPayload.length, useImeApi)
-                    try {
-                        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "Error focusing target node", e)
-                    }
-
-                    val beforeLen = try {
-                        target.text?.length ?: 0
-                    } catch (_: Throwable) {
-                        -1
-                    }
-                    val args = Bundle().apply {
-                        putCharSequence(
-                            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                            setTextPayload
-                        )
-                    }
-                    val setOk = try {
-                        target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "Error performing ACTION_SET_TEXT", e)
-                        false
-                    }
-
-                    if (setOk) {
-                        if (DebugLogManager.isRecording()) {
-                            val afterLen = try {
-                                target.refresh()
-                                target.text?.length ?: -1
-                            } catch (_: Throwable) {
-                                -1
-                            }
-                            DebugLogManager.log(
-                                "insert",
-                                "path_set_text",
-                                mapOf(
-                                    "toWriteLen" to setTextPayload.length,
-                                    "deltaLen" to delta.length,
-                                    "beforeLen" to beforeLen,
-                                    "afterLen" to afterLen,
-                                    "lenDelta" to if (afterLen >= 0 && beforeLen >= 0) {
-                                        afterLen - beforeLen
-                                    } else {
-                                        -1
-                                    }
-                                )
-                            )
-                        }
-                        logWrite(ok = true, path = InsertPath.SET_TEXT.id)
-                        return InsertPath.SET_TEXT
-                    }
-
-                    Log.w(TAG, "ACTION_SET_TEXT skipped or failed; try clipboard paste fallback")
-                    val pasteOk = performPasteFallback(target, delta)
-                    if (pasteOk) {
-                        DebugLogManager.log("insert", "path_paste_fallback")
-                        logWrite(ok = true, path = InsertPath.PASTE.id)
-                        return InsertPath.PASTE
-                    }
-                    copyDeltaAndToast(delta, "paste_failed")
-                    return InsertPath.CLIPBOARD
-                }
-
-                Log.w(TAG, "No focused editable-like or input-focus node found")
-                val clipboardReason = if (rootNode == null) "root_null" else "no_target"
-                copyDeltaAndToast(delta, clipboardReason)
-                return InsertPath.CLIPBOARD
-            } finally {
-                recycleNodeQuietly(target)
-            }
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error inserting text", e)
-            DebugLogManager.log(
-                "insert",
-                "fallback_clipboard",
-                mapOf(
-                    "reason" to (e::class.java.simpleName),
-                    "msg" to (e.message?.take(80) ?: "")
-                )
-            )
-            logWrite(
-                ok = false,
-                path = InsertPath.CLIPBOARD.id,
-                extras = mapOf("reason" to (e::class.java.simpleName))
-            )
-            copyToClipboard(this, delta)
-            Toast.makeText(
-                this,
-                getString(com.brycewg.asrkb.R.string.floating_asr_copied),
-                Toast.LENGTH_SHORT
-            ).show()
-            return InsertPath.CLIPBOARD
+            return action(node)
+        } finally {
+            @Suppress("DEPRECATION")
+            node.recycle()
         }
     }
 
-    // 静默版本：仅尝试设置文本，不做 Toast/复制
-    private fun performInsertTextSilent(text: String): Boolean = withFocusedEditableNode { focusedNode ->
-        val beforeLen = try {
-            focusedNode.text?.length ?: 0
-        } catch (_: Throwable) {
-            -1
-        }
-        val arguments = Bundle()
-        arguments.putCharSequence(
-            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-            text
-        )
-        val ok = focusedNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
-        if (DebugLogManager.isRecording()) {
-            val afterLen = try {
-                focusedNode.refresh()
-                focusedNode.text?.length ?: -1
-            } catch (_: Throwable) {
-                -1
+    private fun writeSetText(text: String, focus: FocusContext?): Boolean = withDeliveryTarget { node ->
+        val parts = focus ?: readFocusContext(node)
+        setTextAndCursor(node, parts.prefix + text + parts.suffix, parts.prefix.length + text.length)
+    } == true
+
+    private fun pasteText(text: String): Boolean {
+        cancelClipboardRestore()
+        return withDeliveryTarget { node ->
+            val clipboard = getSystemService(ClipboardManager::class.java)
+            val previous = try {
+                clipboard.primaryClip
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read clipboard before accessibility paste", e)
+                null
             }
-            try {
-                DebugLogManager.log(
-                    "insert",
-                    "silent_set_text",
-                    mapOf(
-                        "ok" to ok,
-                        "toWriteLen" to text.length,
-                        "beforeLen" to beforeLen,
-                        "afterLen" to afterLen,
-                        "delta" to if (afterLen >= 0 && beforeLen >= 0) afterLen - beforeLen else -1
-                    )
-                )
-            } catch (_: Throwable) { }
-        }
-        ok
-    } ?: false
-
-    // 静默粘贴：使用剪贴板 + ACTION_PASTE，尽量不干扰用户当前剪贴板内容
-    private fun performPasteTextSilent(text: String): Boolean = withFocusedEditableNode { focusedNode ->
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val previous = try {
-            clipboard.primaryClip
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error getting primary clip", e)
-            null
-        }
-
-        val clip = ClipData.newPlainText("ASR Paste", text)
-        clipboard.setPrimaryClip(clip)
-
-        val ok = focusedNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-
-        // 恢复之前的剪贴板（尽最大努力）；若没有之前内容则尝试清空
-        restoreClipboard(clipboard, previous)
-
-        ok
-    } ?: false
-
-    /**
-     * 恢复剪贴板内容或清空。
-     */
-    private fun restoreClipboard(clipboard: ClipboardManager, previous: ClipData?) {
-        try {
-            if (previous != null) {
-                clipboard.setPrimaryClip(previous)
+            val temporaryClip = ClipData.newPlainText("ASR Paste", text)
+            val sensitiveKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ClipDescription.EXTRA_IS_SENSITIVE
             } else {
-                try {
-                    clipboard.clearPrimaryClip()
-                } catch (e: Throwable) {
-                    Log.e(TAG, "Error clearing primary clip", e)
-                }
+                "android.content.extra.IS_SENSITIVE"
             }
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error restoring clipboard", e)
-            try {
-                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-            } catch (e2: Throwable) {
-                Log.e(TAG, "Error setting empty clip", e2)
+            temporaryClip.description.extras = PersistableBundle().apply { putBoolean(sensitiveKey, true) }
+            clipboard.setPrimaryClip(temporaryClip)
+            val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            if (pasted && previous != null) {
+                scheduleClipboardRestore(clipboard, previous, text)
             }
-        }
+            pasted
+        } == true
     }
 
-    /**
-     * ACTION_PASTE 可能异步读剪贴板，立刻恢复会粘回旧内容。
-     */
-    private fun scheduleClipboardRestore(clipboard: ClipboardManager, previous: ClipData?) {
+    private fun cancelClipboardRestore() {
         pendingClipboardRestore?.let { handler.removeCallbacks(it) }
+        pendingClipboardRestore = null
+    }
+
+    private fun scheduleClipboardRestore(clipboard: ClipboardManager, previous: ClipData, text: String) {
         val task = Runnable {
             pendingClipboardRestore = null
-            restoreClipboard(clipboard, previous)
+            try {
+                val current = clipboard.primaryClip
+                if (current?.itemCount == 1 && current.getItemAt(0).text?.toString() == text) {
+                    clipboard.setPrimaryClip(previous)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to restore clipboard after accessibility paste", e)
+            }
         }
         pendingClipboardRestore = task
         handler.postDelayed(task, CLIPBOARD_RESTORE_DELAY_MS)
-    }
-
-    // 静默设置选区：不提示、不改剪贴板
-    private fun performSetSelectionSilent(start: Int, end: Int): Boolean = withFocusedEditableNode { target ->
-        val args = Bundle().apply {
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
-            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
-        }
-        try {
-            target.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args)
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error setting selection", e)
-            false
-        }
-    } ?: false
-
-    /**
-     * 高阶函数：查找焦点可编辑节点、执行操作、回收节点并统一处理异常。
-     * @param action 对找到的节点执行的操作，返回操作结果
-     * @return 操作成功返回结果，失败或未找到节点返回 null
-     */
-    private fun <T> withFocusedEditableNode(action: (AccessibilityNodeInfo) -> T): T? {
-        return try {
-            val rootNode = rootInActiveWindow ?: return null
-            val focusedNode = findFocusedEditableNode(rootNode)
-            if (focusedNode != null) {
-                try {
-                    @Suppress("UNCHECKED_CAST")
-                    val result = action(focusedNode)
-                    result
-                } finally {
-                    @Suppress("DEPRECATION")
-                    focusedNode.recycle()
-                }
-            } else {
-                null
-            }
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error in withFocusedEditableNode", e)
-            null
-        }
-    }
-
-    /**
-     * 写入目标：优先各应用窗口中的可编辑焦点；找不到时回退到任意 FOCUS_INPUT。
-     * 终端、WebView、自绘输入框经常有焦点但不声明 editable / SET_TEXT / PASTE。
-     */
-    private fun findInsertTargetNode(): AccessibilityNodeInfo? {
-        var focusFallback: AccessibilityNodeInfo? = null
-        try {
-            val ws = windows
-            if (ws != null) {
-                for (w in ws) {
-                    try {
-                        if (w?.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
-                        val root = w.root ?: continue
-                        val editable = findFocusedEditableNode(root)
-                        if (editable != null) {
-                            recycleNodeQuietly(focusFallback)
-                            return editable
-                        }
-                        val focus = try {
-                            root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                        } catch (_: Throwable) {
-                            null
-                        } ?: continue
-                        val prefer = w.isActive || w.isFocused
-                        if (focusFallback == null || prefer) {
-                            recycleNodeQuietly(focusFallback)
-                            focusFallback = focus
-                        } else {
-                            recycleNodeQuietly(focus)
-                        }
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "Error searching insert target in app window", t)
-                    }
-                }
-            }
-            if (focusFallback != null) return focusFallback
-            val root = rootInActiveWindow ?: return null
-            findFocusedEditableNode(root)?.let { return it }
-            return try {
-                root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            } catch (_: Throwable) {
-                null
-            }
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error finding insert target", e)
-            return focusFallback
-        }
-    }
-
-    private fun recycleNodeQuietly(node: AccessibilityNodeInfo?) {
-        if (node == null) return
-        try {
-            @Suppress("DEPRECATION")
-            node.recycle()
-        } catch (_: Throwable) {
-        }
     }
 
     private fun findFocusedEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -998,145 +747,13 @@ class AsrAccessibilityService :
     private fun tryCommitViaA11yIme(text: String): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
         return try {
-            val ime = getInputMethod() ?: return false
-            if (!ime.currentInputStarted) {
-                DebugLogManager.log("insert", "ime_not_started")
-                return false
-            }
-            val ic = ime.currentInputConnection ?: return false
-            ic.commitText(text, 1, null)
-            DebugLogManager.log("insert", "path_ime_commit")
+            val connection = getInputMethod()?.currentInputConnection ?: return false
+            connection.commitText(text, 1, null)
             true
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error committing text via a11y IME", e)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to commit text via accessibility input connection", e)
             false
         }
-    }
-
-    private fun shouldUseA11yAndroid13Api(): Boolean {
-        val prefs = prefsOrNull ?: return false
-        return prefs.shouldUseA11yAndroid13Api()
-    }
-
-    private fun isPasteOnlyTarget(): Boolean {
-        val prefs = prefsOrNull ?: return false
-        if (!prefs.floatingWriteTextPasteEnabled) return false
-        val pkg = getActiveWindowPackage() ?: return false
-        val rules = prefs.floatingWritePastePackages
-            .split('\n')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        if (rules.any { it.equals("all", ignoreCase = true) }) return true
-        return rules.any { rule -> pkg == rule || pkg.startsWith("$rule.") }
-    }
-
-    private fun logWrite(ok: Boolean, path: String, extras: Map<String, Any?> = emptyMap()) {
-        DebugLogManager.log("insert", "write", extras + mapOf("ok" to ok, "path" to path))
-    }
-
-    private fun copyDeltaAndToast(delta: String, reason: String) {
-        DebugLogManager.log("insert", "fallback_clipboard", mapOf("reason" to reason))
-        logWrite(ok = false, path = InsertPath.CLIPBOARD.id, extras = mapOf("reason" to reason))
-        copyToClipboard(this, delta)
-        Toast.makeText(
-            this,
-            getString(com.brycewg.asrkb.R.string.floating_asr_copied),
-            Toast.LENGTH_SHORT
-        ).show()
-    }
-
-    private fun logInsertCapabilities(
-        target: AccessibilityNodeInfo,
-        deltaLen: Int,
-        setTextLen: Int,
-        useImeApi: Boolean
-    ) {
-        try {
-            val nodeClass = try {
-                target.className?.toString()
-            } catch (_: Throwable) {
-                null
-            } ?: ""
-            val editable = try {
-                target.isEditable
-            } catch (_: Throwable) {
-                false
-            }
-            val hasSetText = nodeHasAction(target, AccessibilityNodeInfo.ACTION_SET_TEXT)
-            val hasPaste = nodeHasAction(target, AccessibilityNodeInfo.ACTION_PASTE)
-            val textLen = try {
-                target.text?.length ?: 0
-            } catch (_: Throwable) {
-                0
-            }
-            val selStart = try {
-                target.textSelectionStart
-            } catch (_: Throwable) {
-                -1
-            }
-            val selEnd = try {
-                target.textSelectionEnd
-            } catch (_: Throwable) {
-                -1
-            }
-            DebugLogManager.log(
-                "insert",
-                "cap",
-                mapOf(
-                    "nodeClass" to nodeClass,
-                    "editable" to editable,
-                    "hasSetText" to hasSetText,
-                    "hasPaste" to hasPaste,
-                    "textLen" to textLen,
-                    "deltaLen" to deltaLen,
-                    "setTextLen" to setTextLen,
-                    "selStart" to selStart,
-                    "selEnd" to selEnd,
-                    "useImeApi" to useImeApi
-                )
-            )
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to log insert capabilities", t)
-        }
-    }
-
-    private fun performPasteFallback(
-        target: AccessibilityNodeInfo,
-        text: String
-    ): Boolean = try {
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val previous = try {
-            clipboard.primaryClip
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error getting clip for paste fallback", e)
-            null
-        }
-
-        val clip = ClipData.newPlainText("ASR PasteFallback", text)
-        try {
-            clipboard.setPrimaryClip(clip)
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error setting clip for paste fallback", e)
-        }
-
-        try {
-            target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error focusing target for paste fallback", e)
-        }
-        val ok = try {
-            target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error performing ACTION_PASTE", e)
-            false
-        }
-        if (ok) {
-            scheduleClipboardRestore(clipboard, previous)
-        }
-        ok
-    } catch (e: Throwable) {
-        Log.e(TAG, "Error in paste fallback", e)
-        false
     }
 
     private fun hasEditableFocusNow(): Boolean {

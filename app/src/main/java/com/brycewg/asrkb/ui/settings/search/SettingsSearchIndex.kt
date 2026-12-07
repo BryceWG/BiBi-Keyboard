@@ -196,17 +196,15 @@ object SettingsSearchIndex {
         item(R.string.label_shake_recording, R.string.section_shake_recording, "shake", "摇一摇", "振って")
         item(R.string.label_shake_recording_sensitivity, R.string.section_shake_recording, "shake", "灵敏度", "感度")
         item(R.string.label_floating_recording_feedback, R.string.section_floating_recording_shared, "sound", "声音", "提示音", "反馈", "震动", "haptic", "feedback")
-        item(
-            R.string.label_floating_a11y_android13_api,
-            R.string.section_floating_compat,
-            "Android 13",
-            "commitText",
-            "新版 API"
+        add(
+            DeclarativeEntry(
+                R.string.label_floating_write_compatibility_apps,
+                screen,
+                BibiSettingsRoute.FloatingWriteCompatibility,
+                R.string.section_floating_compat,
+                listOf("commitText", "compatible writing", "白名单", "兼容写入")
+            )
         )
-        item(R.string.label_floating_write_compat, R.string.section_floating_compat)
-        item(R.string.label_floating_write_compat_pkgs, R.string.section_floating_compat)
-        item(R.string.label_floating_write_paste, R.string.section_floating_compat)
-        item(R.string.label_floating_write_paste_pkgs, R.string.section_floating_compat)
     }
 
     private fun MutableList<DeclarativeEntry>.addAsrEntries() {

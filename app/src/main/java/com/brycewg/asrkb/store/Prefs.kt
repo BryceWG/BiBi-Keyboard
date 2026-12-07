@@ -7,7 +7,6 @@ package com.brycewg.asrkb.store
 
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
 import android.os.LocaleList
 import android.util.Log
 import androidx.annotation.StringRes
@@ -688,36 +687,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_FLOATING_KEEP_ALIVE_PRIVILEGED_ENABLED, false)
         set(value) = sp.edit { putBoolean(KEY_FLOATING_KEEP_ALIVE_PRIVILEGED_ENABLED, value) }
 
-    // 悬浮球：写入文字兼容性模式（统一控制使用“全选+粘贴”等策略），默认开启
-    var floatingWriteTextCompatEnabled: Boolean
-        get() = sp.getBoolean(KEY_FLOATING_WRITE_COMPAT_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_FLOATING_WRITE_COMPAT_ENABLED, value) }
-
-    // 兼容目标包名（每行一个；支持前缀匹配，例如 org.telegram）
-    var floatingWriteCompatPackages: String
-        get() = sp.getString(
-            KEY_FLOATING_WRITE_COMPAT_PACKAGES,
-            DEFAULT_FLOATING_WRITE_COMPAT_PACKAGES
-        )
-            ?: DEFAULT_FLOATING_WRITE_COMPAT_PACKAGES
-        set(value) = sp.edit { putString(KEY_FLOATING_WRITE_COMPAT_PACKAGES, value) }
-
-    // 悬浮球：写入采取粘贴方案（根据包名将结果仅复制到粘贴板），默认关闭
-    var floatingWriteTextPasteEnabled: Boolean
-        get() = sp.getBoolean(KEY_FLOATING_WRITE_PASTE_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_FLOATING_WRITE_PASTE_ENABLED, value) }
-
-    // 粘贴方案目标包名（每行一个；all 表示全局生效；支持前缀匹配）
-    var floatingWritePastePackages: String
-        get() = sp.getString(KEY_FLOATING_WRITE_PASTE_PACKAGES, "") ?: ""
-        set(value) = sp.edit { putString(KEY_FLOATING_WRITE_PASTE_PACKAGES, value) }
-
-    // 无障碍写入：优先走 Android 13 Accessibility IME commitText，默认关闭
-    var floatingA11yAndroid13ApiEnabled: Boolean
-        get() = sp.getBoolean(KEY_FLOATING_A11Y_ANDROID13_API_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_FLOATING_A11Y_ANDROID13_API_ENABLED, value) }
-
-    fun shouldUseA11yAndroid13Api(): Boolean = floatingA11yAndroid13ApiEnabled && Build.VERSION.SDK_INT >= 33
+    internal var floatingWriteCompatibilityPackages: String
+        get() = sp.getString(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES, null) ?: DEFAULT_FLOATING_WRITE_COMPATIBILITY_PACKAGES
+        set(value) = sp.edit { putString(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES, value) }
 
     // 输入法 Hook 模块总开关：可见性 / 文字插入 / PCM / 剪贴板 Actor，默认关闭
     var floatingImeBridgeEnabled: Boolean
@@ -2597,9 +2569,6 @@ class Prefs(context: Context) {
             VOLUME_KEY_MODE_UP_START_DOWN_STOP,
             VOLUME_KEY_MODE_DOWN_START_UP_STOP
         )
-
-        // 悬浮写入兼容：默认目标包名（每行一个；支持前缀匹配）
-        const val DEFAULT_FLOATING_WRITE_COMPAT_PACKAGES = "org.telegram.messenger\nnu.gpu.nagram"
 
         // Soniox 默认端点
         const val SONIOX_API_BASE_URL = "https://api.soniox.com"

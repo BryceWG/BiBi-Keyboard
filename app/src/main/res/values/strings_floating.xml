@@ -11,6 +11,11 @@
     <string name="section_floating_recording_shared">Shared recording settings</string>
     <string name="toast_need_recording_overlay_perm">Grant display over other apps permission to enable the recording screen animation.</string>
     <string name="section_floating_compat">Advanced</string>
+    <string name="label_floating_write_compatibility_apps">Compatibility write allowlist</string>
+    <string name="desc_floating_write_compatibility_apps">Fixes text insertion failures, mixed-up text, or formatting issues in some apps. Apps on this list skip live previews and use compatibility mode to insert only the final result.</string>
+    <string name="floating_write_compatibility_no_apps">No apps to select.</string>
+    <string name="hint_floating_write_compatibility_search">Search by app name or package name</string>
+    <string name="floating_write_compatibility_no_matches">No matching apps</string>
     <string name="section_floating_keep_alive">Background Keep-Alive</string>
     <string name="label_floating_only_when_ime_visible">Only show floating ball when keyboard is visible</string>
     <string name="label_floating_hold_to_record">Hold the floating ball to record</string>
@@ -53,16 +58,8 @@
     <string name="status_floating_ime_bridge_last_failure_mic_permission">Last failure: target keyboard cannot record audio. Check its microphone permission. (%1$s)</string>
     <string name="status_floating_ime_bridge_last_failure_injection_unsupported">Last failure: this keyboard window does not support the generic bottom trigger. (%1$s)</string>
     <string name="floating_ime_bridge_sensitive_field">Sensitive input field blocked. Text was not inserted.</string>
+    <string name="floating_ime_bridge_sensitive_recording_blocked">Voice recording is blocked in sensitive input fields.</string>
     <string name="floating_ime_bridge_insert_failed">IME bridge insertion failed: %1$s</string>
-    <string name="label_floating_a11y_android13_api">Use Android 13 Accessibility IME API</string>
-    <string name="label_floating_write_compat">Accessibility write compatibility optimization</string>
-    <string name="desc_floating_write_compat">Some apps expose background placeholder text to Accessibility, which contaminates final insertion. When enabled, in target apps the floating ball switches to Select-All + Paste with an invisible marker to avoid placeholder issues. The clipboard may be used temporarily (best-effort restore). Works for Telegram, Douyin, etc.</string>
-    <string name="label_floating_write_compat_pkgs">Target package names (one per line)</string>
-    <string name="hint_floating_write_compat_pkgs">Enter package or prefix (e.g., org.telegram). A trailing * means prefix match (e.g., org.telegram.*).</string>
-    <string name="label_floating_write_paste">Accessibility: copy result to clipboard only</string>
-    <string name="desc_floating_write_paste">Applies only to the packages below: in these apps, when using floating voice input, copy the result to the clipboard instead of inserting via Accessibility APIs. If a line contains all, it applies globally.</string>
-    <string name="label_floating_write_paste_pkgs">Target packages (one per line)</string>
-    <string name="hint_floating_write_paste_pkgs">Enter exact package names (e.g., com.tencent.mm). To apply globally, add a single line with all.</string>
     <string name="toast_need_accessibility_perm">Please enable Accessibility Service in system settings to support this feature</string>
     <string name="label_volume_key_recording">Use volume keys for voice recognition</string>
     <string name="label_volume_key_recording_mode">Volume key action</string>
@@ -91,6 +88,7 @@
     <!-- Floating ASR status messages -->
     <string name="floating_asr_error">Recognition failed: %1$s</string>
     <string name="floating_asr_copied">Copied to clipboard</string>
+    <string name="floating_asr_paste_manually">Copied to the clipboard. Paste the result manually.</string>
     <string name="accessibility_service_description">Allow floating ball, volume-key, and shake recording to insert ASR results into the current input field. No data is collected or uploaded.</string>
 
     <!-- Floating radial menu -->
@@ -103,6 +101,8 @@
     <string name="label_radial_clipboard_pull">Pull Clipboard</string>
     <string name="label_radial_toggle_silence_autostop">Toggle auto-stop on silence</string>
     <string name="label_radial_open_history">ASR History</string>
+    <string name="label_radial_enable_compatibility">Enable compatibility writing for “%1$s”</string>
+    <string name="label_radial_disable_compatibility">Disable compatibility writing for “%1$s”</string>
     <string name="label_radial_open_settings">Settings</string>
     <string name="label_choose_asr_vendor">Choose ASR provider</string>
     <string name="toast_move_mode_on">Move mode enabled. Tap the ball to exit.</string>
@@ -163,14 +163,8 @@
     <string name="feature_floating_ime_bridge_on_desc">Enables IME visibility, text insertion, recording, and clipboard capabilities provided by a compatible LSPosed/LSPatch module on the client side. Module settings and status are unaffected.</string>
     <string name="feature_ime_bridge_pcm_recording_off_desc">The bridge can still enter recognition results, but long-press recording inside a third-party keyboard is unavailable.</string>
     <string name="feature_ime_bridge_pcm_recording_on_desc">You can long-press to record in a compatible third-party keyboard and send the recording to BiBi Keyboard for recognition. If recording fails, it does not automatically switch to the floating ball or this app\'s microphone.</string>
-    <string name="feature_floating_a11y_android13_api_off_desc">Recognition results are written with the traditional Accessibility API. Streaming preview stays available and works with write-compatibility optimization. This is for typical apps and older systems.</string>
-    <string name="feature_floating_a11y_android13_api_on_desc">On Android 13 and later, results are inserted first via the new Accessibility API. This works better in terminals, editors, and similar special cases. Write-compatibility optimization is disabled automatically, and streaming preview is turned off.</string>
-    <string name="feature_floating_write_compat_off_desc">Recognition results are entered directly into the text field. This works for most apps.</string>
-    <string name="feature_floating_write_compat_on_desc">In apps you select, the current text is selected before the result is pasted to avoid including placeholder text. The clipboard is used temporarily, and the app attempts to restore its previous contents afterward.</string>
 
     <!-- Floating write paste -->
-    <string name="feature_floating_write_paste_off_desc">Recognition results are entered automatically into the current text field.</string>
-    <string name="feature_floating_write_paste_on_desc">In apps you select, recognition results are only copied to the clipboard and are not entered automatically. You need to paste them yourself.</string>
 
     <!-- Floating keep alive -->
     <string name="feature_floating_keep_alive_off_desc">The app is more likely to be stopped after running in the background for a while, so floating-ball and volume-key features may become unavailable.</string>

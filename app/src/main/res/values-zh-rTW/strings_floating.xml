@@ -11,6 +11,11 @@
     <string name="section_floating_recording_shared">共用錄音設定</string>
     <string name="toast_need_recording_overlay_perm">請授予「顯示在其他應用程式上層」權限以啟用錄音螢幕動畫。</string>
     <string name="section_floating_compat">進階功能</string>
+    <string name="label_floating_write_compatibility_apps">相容寫入白名單</string>
+    <string name="desc_floating_write_compatibility_apps">解決部分應用程式無法插入、文字混雜或排版錯亂的問題。清單內的應用程式不顯示串流預覽，僅以相容模式寫入最終結果。</string>
+    <string name="floating_write_compatibility_no_apps">目前沒有可選擇的應用程式</string>
+    <string name="hint_floating_write_compatibility_search">搜尋應用程式名稱或套件名稱</string>
+    <string name="floating_write_compatibility_no_matches">找不到符合的應用程式</string>
     <string name="section_floating_keep_alive">背景保活</string>
     <string name="label_floating_only_when_ime_visible">僅在鍵盤顯示時顯示懸浮球</string>
     <string name="label_floating_hold_to_record">長按懸浮球錄音</string>
@@ -53,16 +58,8 @@
     <string name="status_floating_ime_bridge_last_failure_mic_permission">最近失敗：目標輸入法無法錄音。請檢查它的麥克風權限。（%1$s）</string>
     <string name="status_floating_ime_bridge_last_failure_injection_unsupported">最近失敗：該輸入法視窗不支援通用底部觸發區。（%1$s）</string>
     <string name="floating_ime_bridge_sensitive_field">已阻止敏感輸入欄位，未寫入文字。</string>
+    <string name="floating_ime_bridge_sensitive_recording_blocked">敏感輸入欄位不允許開始錄音。</string>
     <string name="floating_ime_bridge_insert_failed">輸入法橋接寫入失敗：%1$s</string>
-    <string name="label_floating_a11y_android13_api">使用 Android13 新版 API</string>
-    <string name="label_floating_write_compat">無障礙寫入文字相容優化</string>
-    <string name="desc_floating_write_compat">部分應用程式會向無障礙服務暴露背景預留位置文字，這會污染最終插入。啟用後，在目標應用程式中，懸浮球會切換為全選 + 貼上並使用不可見標記來避免預留位置問題。剪貼簿可能會暫時被使用（盡力恢復）。適用於 Telegram、抖音等。</string>
-    <string name="label_floating_write_compat_pkgs">相容目標套件名稱（每行一個）</string>
-    <string name="hint_floating_write_compat_pkgs">請填寫完整套件名稱，採用前綴匹配（例如 org.telegram.messenger）。</string>
-    <string name="label_floating_write_paste">無障礙識別結果僅寫入剪貼簿</string>
-    <string name="desc_floating_write_paste">僅對下方指定的應用程式生效：在這些應用程式內，使用懸浮球語音輸入時將結果複製到剪貼簿，不嘗試透過無障礙 API 插入文字。若清單中包含 all，則全域生效。</string>
-    <string name="label_floating_write_paste_pkgs">目標套件名稱（每行一個）</string>
-    <string name="hint_floating_write_paste_pkgs">請填寫完整套件名稱進行精確匹配（例如 com.tencent.mm）。如需全域生效，單獨新增一行 all。</string>
     <string name="toast_need_accessibility_perm">請在系統設定中授予「無障礙服務」權限以支援此功能</string>
     <string name="label_volume_key_recording">使用音量鍵進行語音識別</string>
     <string name="label_volume_key_recording_mode">音量鍵操作方式</string>
@@ -91,6 +88,7 @@
     <!-- Floating ASR status messages -->
     <string name="floating_asr_error">識別失敗：%1$s</string>
     <string name="floating_asr_copied">已複製到剪貼簿</string>
+    <string name="floating_asr_paste_manually">已複製到剪貼簿，請手動貼上</string>
     <string name="accessibility_service_description">允許說點啥懸浮球、音量鍵和搖一搖錄音將語音識別結果自動插入到目前輸入欄位中。不會收集或上傳任何資料。</string>
 
     <!-- Floating radial menu -->
@@ -103,6 +101,8 @@
     <string name="label_radial_clipboard_pull">拉取剪貼簿</string>
     <string name="label_radial_toggle_silence_autostop">錄音判停</string>
     <string name="label_radial_open_history">查看識別歷史</string>
+    <string name="label_radial_enable_compatibility">為「%1$s」啟用相容寫入</string>
+    <string name="label_radial_disable_compatibility">取消「%1$s」的相容寫入</string>
     <string name="label_radial_open_settings">設定</string>
     <string name="label_choose_asr_vendor">選擇 ASR 供應商</string>
     <string name="toast_move_mode_on">已進入移動模式，再次點擊懸浮球退出</string>
@@ -163,14 +163,8 @@
     <string name="feature_floating_ime_bridge_on_desc">在用戶端啟用相容 LSPosed/LSPatch 模組提供的輸入法可見性、文字插入、錄音與剪貼簿能力，不影響模組自身設定與狀態。</string>
     <string name="feature_ime_bridge_pcm_recording_off_desc">橋接模組仍可輸入辨識結果，但無法在第三方輸入法中長按錄音。</string>
     <string name="feature_ime_bridge_pcm_recording_on_desc">可在相容的第三方輸入法中長按錄音，並將錄音交給說點啥辨識。錄音失敗時不會自動改用懸浮球或本應用程式的麥克風。</string>
-    <string name="feature_floating_a11y_android13_api_off_desc">辨識結果透過傳統無障礙 API 寫入，並保留串流預覽，與相容優化功能配合，適用於一般應用程式和舊系統。</string>
-    <string name="feature_floating_a11y_android13_api_on_desc">在 Android 13 及以上優先透過新的無障礙 API 插入辨識結果，在終端機、編輯器等特殊場景有更好的表現。寫入文字相容優化功能自動失效，但會關閉串流預覽功能。</string>
-    <string name="feature_floating_write_compat_off_desc">辨識結果會直接寫入輸入框，適用於大多數應用程式。</string>
-    <string name="feature_floating_write_compat_on_desc">在你指定的相容應用程式中，會先選取輸入框內容，再透過貼上寫入辨識結果，以避免混入提示文字。期間會暫時使用剪貼簿，完成後會嘗試恢復原內容。</string>
 
     <!-- 懸浮球識別結果僅寫入剪貼簿 -->
-    <string name="feature_floating_write_paste_off_desc">辨識結果會自動輸入到目前的輸入框。</string>
-    <string name="feature_floating_write_paste_on_desc">在你指定的應用程式中，辨識結果只會複製到剪貼簿，不會自動輸入；你需要自行貼上。</string>
 
     <!-- 前台保活 -->
     <string name="feature_floating_keep_alive_off_desc">應用程式在背景執行一段時間後更容易被系統停止，懸浮球與音量鍵功能可能因此失效。</string>

@@ -11,6 +11,11 @@
     <string name="section_floating_recording_shared">共享录音设置</string>
     <string name="toast_need_recording_overlay_perm">请授予“在其他应用上层显示”权限以启用录音屏幕动画。</string>
     <string name="section_floating_compat">高级功能</string>
+    <string name="label_floating_write_compatibility_apps">兼容写入白名单</string>
+    <string name="desc_floating_write_compatibility_apps">解决部分应用无法插入、串字或排版错乱的问题。列表内应用不显示流式预览，仅以兼容模式写入最终结果。</string>
+    <string name="floating_write_compatibility_no_apps">暂无可选择的应用</string>
+    <string name="hint_floating_write_compatibility_search">搜索应用名称或包名</string>
+    <string name="floating_write_compatibility_no_matches">没有匹配的应用</string>
     <string name="section_floating_keep_alive">后台保活</string>
     <string name="label_floating_only_when_ime_visible">仅在键盘显示时显示悬浮球</string>
     <string name="label_floating_hold_to_record">长按悬浮球录音</string>
@@ -53,16 +58,8 @@
     <string name="status_floating_ime_bridge_last_failure_mic_permission">最近失败：目标输入法无法录音。请检查它的麦克风权限。（%1$s）</string>
     <string name="status_floating_ime_bridge_last_failure_injection_unsupported">最近失败：该输入法窗口不支持通用底部触发区。（%1$s）</string>
     <string name="floating_ime_bridge_sensitive_field">已阻止敏感输入框，未写入文字。</string>
+    <string name="floating_ime_bridge_sensitive_recording_blocked">敏感输入框不允许开始录音。</string>
     <string name="floating_ime_bridge_insert_failed">输入法桥接写入失败：%1$s</string>
-    <string name="label_floating_a11y_android13_api">使用 Android13 新版 API</string>
-    <string name="label_floating_write_compat">无障碍写入文字兼容优化</string>
-    <string name="desc_floating_write_compat">在部分应用中文本框会出现背景文字被误识别，导致通过无障碍服务插入文字时会附带背景文字的情况。开启此模式后，在目标软件中使用悬浮球时会尝试"全选+粘贴"写入一个不可见字符，以屏蔽背景文字。</string>
-    <string name="label_floating_write_compat_pkgs">兼容目标包名（每行一个）</string>
-    <string name="hint_floating_write_compat_pkgs">请填写完整包名，采用前缀匹配（例如 org.telegram.messenger）。</string>
-    <string name="label_floating_write_paste">无障碍识别结果仅写入粘贴板</string>
-    <string name="desc_floating_write_paste">仅对下方指定的应用生效：在这些应用内，使用悬浮球语音输入时将结果复制到剪贴板，不尝试通过无障碍 API 插入文字。若列表中包含 all，则全局生效。</string>
-    <string name="label_floating_write_paste_pkgs">目标包名（每行一个）</string>
-    <string name="hint_floating_write_paste_pkgs">请填写完整包名进行精确匹配（例如 com.tencent.mm）。如需全局生效，单独添加一行 all。</string>
     <string name="toast_need_accessibility_perm">请在系统设置中授予"无障碍服务"权限以支持此功能</string>
     <string name="label_volume_key_recording">使用音量键进行语音识别</string>
     <string name="label_volume_key_recording_mode">音量键操作方式</string>
@@ -91,6 +88,7 @@
     <!-- Floating ASR status messages -->
     <string name="floating_asr_error">识别失败: %1$s</string>
     <string name="floating_asr_copied">已复制到剪贴板</string>
+    <string name="floating_asr_paste_manually">已复制到剪贴板，请手动粘贴</string>
     <string name="accessibility_service_description">允许说点啥悬浮球、音量键和摇一摇录音将语音识别结果自动插入到当前输入框中。不会收集或上传任何数据。</string>
 
     <!-- Floating radial menu -->
@@ -103,6 +101,8 @@
     <string name="label_radial_clipboard_pull">拉取粘贴板</string>
     <string name="label_radial_toggle_silence_autostop">录音判停</string>
     <string name="label_radial_open_history">查看识别历史</string>
+    <string name="label_radial_enable_compatibility">为「%1$s」开启兼容写入</string>
+    <string name="label_radial_disable_compatibility">取消「%1$s」的兼容写入</string>
     <string name="label_radial_open_settings">设置</string>
     <string name="label_choose_asr_vendor">选择 ASR 供应商</string>
     <string name="toast_move_mode_on">已进入移动模式，再次点击悬浮球退出</string>
@@ -163,14 +163,8 @@
     <string name="feature_floating_ime_bridge_on_desc">在客户端侧启用兼容 LSPosed/LSPatch 模块提供的输入法可见性、文字插入、录音和剪贴板能力，不影响模块自身设置和状态。</string>
     <string name="feature_ime_bridge_pcm_recording_off_desc">桥接模块仍可输入识别结果，但无法在第三方键盘中长按录音。</string>
     <string name="feature_ime_bridge_pcm_recording_on_desc">可在兼容的第三方键盘中长按录音，并将录音交给说点啥识别。录音失败时不会自动改用悬浮球或本应用的麦克风。</string>
-    <string name="feature_floating_a11y_android13_api_off_desc">识别结果通过传统无障碍 API 写入，并保留流式预览，与兼容优化功能配合，适用于一般应用和旧系统。</string>
-    <string name="feature_floating_a11y_android13_api_on_desc">在 Android 13 及以上优先通过新的无障碍 API 插入识别结果，在终端、编辑器等特殊场景有更好的表现。写入文字兼容优化功能自动失效，但会关闭流式预览功能。</string>
-    <string name="feature_floating_write_compat_off_desc">识别结果会直接写入输入框，适用于大多数应用。</string>
-    <string name="feature_floating_write_compat_on_desc">在你指定的兼容应用中，会先选中输入框内容，再通过粘贴写入识别结果，以避免混入提示文字。期间会暂时使用剪贴板，并在完成后尝试恢复原内容。</string>
 
     <!-- 悬浮球识别结果仅写入粘贴板 -->
-    <string name="feature_floating_write_paste_off_desc">识别结果会自动输入到当前输入框。</string>
-    <string name="feature_floating_write_paste_on_desc">在你指定的应用中，识别结果只会复制到剪贴板，不会自动输入；你需要在输入框中手动粘贴。</string>
 
     <!-- 前台保活 -->
     <string name="feature_floating_keep_alive_off_desc">应用在后台运行一段时间后更容易被系统停止，悬浮球和音量键功能可能因此失效。</string>
