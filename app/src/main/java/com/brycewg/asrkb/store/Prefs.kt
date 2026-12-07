@@ -2664,6 +2664,7 @@ class Prefs(context: Context) {
         val ok = PrefsBackup.importJsonString(this, json)
         if (!ok) return false
         PrefsInitTasks.migrateFunAsrFromSenseVoiceIfNeeded(sp)
+        PrefsInitTasks.migrateSiliconFlowAsrModelsIfNeeded(sp)
         Log.i(TAG, "Successfully imported settings from JSON")
         return true
     }

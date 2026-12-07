@@ -64,6 +64,7 @@ internal object PrefsInitTasks {
         normalizeXAsrVariantIfNeeded(sp)
         migrateVolcAsrModelIfNeeded(sp)
         normalizeStepAudioModelIfNeeded(sp)
+        migrateSiliconFlowAsrModelsIfNeeded(sp)
         migrateFunAsrFromSenseVoiceIfNeeded(sp)
         ensureFunAsrItnDefaultIfMissing(sp)
         normalizeFunAsrVariantIfNeeded(sp)
@@ -97,6 +98,16 @@ internal object PrefsInitTasks {
             if (stored != sp.getString(KEY_STEPAUDIO_MODEL, null)) {
                 sp.edit { putString(KEY_STEPAUDIO_MODEL, stored) }
             }
+        }
+    }
+
+    internal fun migrateSiliconFlowAsrModelsIfNeeded(sp: SharedPreferences) {
+        val freeModel = sp.getString(KEY_SF_FREE_ASR_MODEL, Prefs.DEFAULT_SF_FREE_ASR_MODEL)
+        if (freeModel !in Prefs.SF_FREE_ASR_MODELS) {
+            sp.edit { putString(KEY_SF_FREE_ASR_MODEL, Prefs.DEFAULT_SF_FREE_ASR_MODEL) }
+        }
+        if (sp.getString(KEY_SF_MODEL, Prefs.DEFAULT_SF_MODEL) == "TeleAI/TeleSpeechASR") {
+            sp.edit { putString(KEY_SF_MODEL, Prefs.DEFAULT_SF_MODEL) }
         }
     }
 
