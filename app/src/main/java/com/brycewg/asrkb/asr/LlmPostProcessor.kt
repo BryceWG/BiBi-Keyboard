@@ -207,7 +207,10 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         val reasoningParamsOnJson: String,
         val reasoningParamsOffJson: String,
         val requestModeCapabilityKey: String
-    )
+    ) {
+        val expectsReasoning: Boolean
+            get() = enableReasoning || vendor.alwaysUsesReasoning(model)
+    }
 
     companion object {
         private const val TAG = "LlmPostProcessor"
@@ -454,24 +457,65 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                 body.put("enable_thinking", config.enableReasoning)
                 return
             }
-            LlmVendor.VOLCENGINE, LlmVendor.ZHIPU -> {
-                // 火山/智谱：通过 thinking.type 控制开关
+            LlmVendor.DEEPSEEK, LlmVendor.VOLCENGINE -> {
                 val type = if (config.enableReasoning) "enabled" else "disabled"
                 body.put("thinking", JSONObject().put("type", type))
                 return
             }
-            LlmVendor.GEMINI -> {
-                // Gemini Pro 只能将预算调低；flash 系列可关闭
-                if (config.enableReasoning) return
-                val modelLower = config.model.lowercase()
-                val effort = if (modelLower.contains("pro") ||
-                    modelLower.startsWith("gemini-3")
-                ) {
-                    "low"
+            LlmVendor.ZHIPU -> {
+                if (vendor.alwaysUsesReasoning(config.model)) {
+                    if (!config.enableReasoning) {
+                        val effort = if (config.model == "glm-5.3-flash") "high" else "low"
+                        body.put("reasoning_effort", effort)
+                    }
                 } else {
-                    "none"
+                    val type = if (config.enableReasoning) "enabled" else "disabled"
+                    body.put("thinking", JSONObject().put("type", type))
                 }
-                body.put("reasoning_effort", effort)
+                return
+            }
+            LlmVendor.OPENAI -> {
+                if (!config.enableReasoning) {
+                    val effort = when (config.model) {
+                        "gpt-6-luna", "gpt-6.1-terra" -> "none"
+                        else -> "low"
+                    }
+                    body.put("reasoning_effort", effort)
+                }
+                return
+            }
+            LlmVendor.MOONSHOT -> {
+                if (!config.enableReasoning) {
+                    body.put("reasoning_effort", "low")
+                }
+                return
+            }
+            LlmVendor.GEMINI -> {
+                when (config.model) {
+                    // 旧 Gemini 2.5 Flash ID 已由 3.5 Flash-Lite 提供服务。
+                    "gemini-3.5-flash-lite", "gemini-2.5-flash" -> {
+                        body.put("reasoning_effort", if (config.enableReasoning) "medium" else "minimal")
+                    }
+                    "gemini-2.5-flash-lite" -> {
+                        body.put("reasoning_effort", if (config.enableReasoning) "medium" else "none")
+                    }
+                    else -> if (!config.enableReasoning) {
+                        body.put("reasoning_effort", "low")
+                    }
+                }
+                return
+            }
+            LlmVendor.OHMYGPT -> {
+                if (!config.enableReasoning) {
+                    val effort = if (config.model.startsWith("google/gemini-4-") ||
+                        config.model.startsWith("openai/gpt-6.2-")
+                    ) {
+                        "low"
+                    } else {
+                        "none"
+                    }
+                    body.put("reasoning_effort", effort)
+                }
                 return
             }
             LlmVendor.GROQ -> {
@@ -487,11 +531,9 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                 return
             }
             LlmVendor.CEREBRAS -> {
-                // Cerebras 仅 gpt-oss-120b 支持 reasoning_effort，且最小为 low
-                val isGptOss120b = config.model.equals("gpt-oss-120b", ignoreCase = true)
-                if (!isGptOss120b) return
                 if (!config.enableReasoning) {
-                    body.put("reasoning_effort", "low")
+                    val effort = if (config.model == "qwen-3.8-27b") "none" else "low"
+                    body.put("reasoning_effort", effort)
                 }
                 return
             }
@@ -502,6 +544,9 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                 // - GPT-OSS: 只支持 low/medium/high，不支持 none
                 val modelLower = config.model.lowercase()
                 when {
+                    modelLower.startsWith("accounts/fireworks/models/deepseek-v4p1-flash") -> {
+                        body.put("reasoning_effort", if (config.enableReasoning) "high" else "none")
+                    }
                     modelLower.contains("deepseek") -> {
                         // DeepSeek: 开启发送 medium，关闭发送 none
                         body.put(
@@ -564,11 +609,14 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
     ): Request {
         val url = resolveUrl(config.endpoint)
 
+        val supportsTemperature = config.vendor.supportsTemperature(config.model)
         val reqJson = JSONObject().apply {
             if (config.model.isNotBlank()) {
                 put("model", config.model)
             }
-            put("temperature", kotlin.math.round(config.temperature * 100) / 100)
+            if (supportsTemperature) {
+                put("temperature", kotlin.math.round(config.temperature * 100) / 100)
+            }
             put("messages", messages)
             put("stream", streaming)
 
@@ -585,7 +633,11 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                     category = "LLM",
                     vendor = logVendorId(config),
                     model = config.model,
-                    requestStructure = "json object keys=model, temperature, messages, stream"
+                    requestStructure = if (supportsTemperature) {
+                        "json object keys=model, temperature, messages, stream"
+                    } else {
+                        "json object keys=model, messages, stream"
+                    }
                 )
             )
             .addHeader("Content-Type", "application/json")
@@ -1552,13 +1604,13 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         val budget = if (totalTimeoutMs != null) {
             LlmPostprocessTimeouts.totalBudget(
                 totalMs = totalTimeoutMs,
-                reasoningEnabled = config.enableReasoning,
+                reasoningEnabled = config.expectsReasoning,
                 inputCharCount = userContent.length,
                 nowNs = t0
             )
         } else {
             LlmPostprocessTimeouts.budget(
-                reasoningEnabled = config.enableReasoning,
+                reasoningEnabled = config.expectsReasoning,
                 inputCharCount = userContent.length
             )
         }
@@ -1626,7 +1678,7 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         }
 
         val timeoutBudget = LlmPostprocessTimeouts.connectivityBudget(
-            reasoningEnabled = active.enableReasoning
+            reasoningEnabled = active.expectsReasoning
         )
         val probe = ensureRequestMode(prefs, active, timeoutBudget)
         val requestMode = probe.mode
@@ -1793,7 +1845,7 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
 
         val t0 = System.nanoTime()
         val timeoutBudget = LlmPostprocessTimeouts.budget(
-            reasoningEnabled = config.enableReasoning,
+            reasoningEnabled = config.expectsReasoning,
             inputCharCount = input.length
         )
         val result = performChatWithRetry(
@@ -1889,7 +1941,7 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
 
         val t0 = System.nanoTime()
         val timeoutBudget = LlmPostprocessTimeouts.budget(
-            reasoningEnabled = config.enableReasoning,
+            reasoningEnabled = config.expectsReasoning,
             inputCharCount = original.length
         )
         val result = performChatWithRetry(

@@ -238,18 +238,19 @@ internal fun AiPostProcessModelSection(
         else -> {
             val model = builtinConfig.model.ifBlank { selectedVendor.defaultModel }
             val showCustomReasoningParams =
-                model.isNotBlank() && !selectedVendor.models.contains(model)
+                model.isNotBlank() && !selectedVendor.modelsWithLegacyPresets.contains(model)
             val showReasoning =
                 selectedVendor.supportsReasoningControl(model) || showCustomReasoningParams
             AiModelAdvancedParamsDialog(
                 visible = showAdvancedParams,
                 uiMode = uiMode,
-                showTemperature = true,
+                showTemperature = selectedVendor.supportsTemperature(model),
                 temperature = builtinConfig.temperature,
                 temperatureRange = selectedVendor.temperatureMin..selectedVendor.temperatureMax,
                 temperatureSteps = temperatureSteps(selectedVendor),
                 onTemperatureChange = onBuiltinTemperatureChange,
                 showReasoning = showReasoning,
+                alwaysUsesReasoning = selectedVendor.alwaysUsesReasoning(model),
                 reasoningThreshold = builtinConfig.reasoningCharThreshold,
                 showCustomReasoningParams = showCustomReasoningParams,
                 customReasoningParamsEnabled = builtinConfig.customReasoningParamsEnabled,

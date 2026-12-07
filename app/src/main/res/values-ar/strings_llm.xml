@@ -116,6 +116,9 @@
     <string name="label_reasoning_mode">تفعيل التفكير العميق</string>
     <string name="title_ai_reasoning_threshold">عتبة أحرف التفكير العميق</string>
     <string name="helper_ai_reasoning_threshold">يعتمد التفكير العميق على عدد أحرف التعرّف. القيمة 0 تفعّله دائماً، والقيمة القصوى تعطّله دائماً، والقيم الوسطى تفعّله عندما يتجاوز الطول العتبة.</string>
+    <string name="helper_ai_reasoning_effort_threshold">يستخدم هذا النموذج الاستدلال دائماً. عند تجاوز حد الأحرف يستخدم مستوى استدلال أعلى، وإلا يستخدم مستوى أقل.</string>
+    <string name="value_ai_reasoning_higher_effort">مستوى أعلى</string>
+    <string name="value_ai_reasoning_reduced_effort">مستوى أقل</string>
     <string name="value_ai_reasoning_always">مفعّل</string>
     <string name="value_ai_reasoning_never">غير مفعّل</string>
     <string name="label_custom_reasoning_params">معلمات تفكير مخصصة</string>

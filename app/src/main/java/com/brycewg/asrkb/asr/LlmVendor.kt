@@ -9,7 +9,7 @@ enum class ReasoningMode {
     /** No reasoning control support */
     NONE,
 
-    /** Control via model selection (DeepSeek, Moonshot) */
+    /** Control via model selection */
     MODEL_SELECTION,
 
     /** SiliconFlow: enable_thinking parameter */
@@ -41,7 +41,8 @@ enum class LlmVendor(
     /** How this vendor controls reasoning/thinking mode */
     val reasoningMode: ReasoningMode = ReasoningMode.NONE,
     /** Models that support reasoning control (empty = all models) */
-    val reasoningModels: Set<String> = emptySet()
+    val reasoningModels: Set<String> = emptySet(),
+    legacyPresetModels: List<String> = emptyList()
 ) {
     /** SiliconFlow - supports free tier and paid API */
     SF_FREE(
@@ -50,18 +51,17 @@ enum class LlmVendor(
         endpoint = "https://api.siliconflow.cn/v1",
         defaultModel = "Qwen/Qwen3-8B",
         models = listOf(
+            "Qwen/Qwen3.8-27B",
+            "deepseek-ai/DeepSeek-V4.1-Flash",
             "Qwen/Qwen3-8B",
             "Qwen/Qwen3-14B",
             "Qwen/Qwen3-32B",
             "Qwen/Qwen3-30B-A3B-Instruct-2507",
-            "Qwen/Qwen3-30B-A3B-Thinking-2507",
-            "Qwen/Qwen3-235B-A22B-Instruct-2507",
             "Qwen/Qwen3-235B-A22B-Thinking-2507",
             "Qwen/Qwen3-Next-80B-A3B-Instruct",
             "Qwen/Qwen3-Next-80B-A3B-Thinking",
             "deepseek-ai/DeepSeek-V3.1-Terminus",
-            "deepseek-ai/DeepSeek-V3.2",
-            "zai-org/GLM-4.6"
+            "deepseek-ai/DeepSeek-V3.2"
         ),
         registerUrl = "https://cloud.siliconflow.cn/i/g8thUcWa",
         guideUrl = "https://docs.siliconflow.cn/cn/api-reference/chat-completions/chat-completions",
@@ -69,6 +69,7 @@ enum class LlmVendor(
         temperatureMax = 2f,
         reasoningMode = ReasoningMode.ENABLE_THINKING,
         reasoningModels = setOf(
+            "Qwen/Qwen3.8-27B",
             "Qwen/Qwen3-8B",
             "Qwen/Qwen3-14B",
             "Qwen/Qwen3-32B",
@@ -78,6 +79,11 @@ enum class LlmVendor(
             "Qwen/Qwen3-235B-A22B-Thinking-2507",
             "deepseek-ai/DeepSeek-V3.1-Terminus",
             "deepseek-ai/DeepSeek-V3.2",
+            "zai-org/GLM-4.6"
+        ),
+        legacyPresetModels = listOf(
+            "Qwen/Qwen3-30B-A3B-Thinking-2507",
+            "Qwen/Qwen3-235B-A22B-Instruct-2507",
             "zai-org/GLM-4.6"
         )
     ),
@@ -87,13 +93,23 @@ enum class LlmVendor(
         id = "openai",
         displayNameResId = R.string.llm_vendor_openai,
         endpoint = "https://api.openai.com/v1",
-        defaultModel = "gpt-4o-mini",
-        models = listOf("gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"),
+        defaultModel = "gpt-6-luna",
+        models = listOf(
+            "gpt-6-luna",
+            "gpt-6.1-terra",
+            "gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-4o-mini",
+            "gpt-4o",
+            "gpt-4.1-mini",
+            "gpt-4.1"
+        ),
         registerUrl = "https://platform.openai.com/signup",
         guideUrl = "https://platform.openai.com/docs/quickstart",
         temperatureMin = 0f,
         temperatureMax = 2f,
-        reasoningMode = ReasoningMode.NONE
+        reasoningMode = ReasoningMode.REASONING_EFFORT,
+        reasoningModels = setOf("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra")
     ),
 
     /** Google Gemini */
@@ -101,14 +117,13 @@ enum class LlmVendor(
         id = "gemini",
         displayNameResId = R.string.llm_vendor_gemini,
         endpoint = "https://generativelanguage.googleapis.com/v1beta/openai",
-        defaultModel = "gemini-2.0-flash",
+        defaultModel = "gemini-3.5-flash-lite",
         models = listOf(
-            "gemini-2.0-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-2.5-pro",
-            "gemini-3-flash-preview",
-            "gemini-3-pro-preview"
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
+            "gemini-4-carbon",
+            "gemini-3.8-flash"
         ),
         registerUrl = "https://aistudio.google.com/apikey",
         guideUrl = "https://ai.google.dev/gemini-api/docs/openai?hl=zh-cn",
@@ -116,6 +131,19 @@ enum class LlmVendor(
         temperatureMax = 2f,
         reasoningMode = ReasoningMode.REASONING_EFFORT,
         reasoningModels = setOf(
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
+            "gemini-4-carbon",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-3-flash-preview",
+            "gemini-3-pro-preview"
+        ),
+        legacyPresetModels = listOf(
+            "gemini-2.0-flash",
             "gemini-2.5-flash-lite",
             "gemini-2.5-flash",
             "gemini-2.5-pro",
@@ -124,19 +152,28 @@ enum class LlmVendor(
         )
     ),
 
-    /** DeepSeek - V3.2 models */
+    /** DeepSeek */
     DEEPSEEK(
         id = "deepseek",
         displayNameResId = R.string.llm_vendor_deepseek,
         endpoint = "https://api.deepseek.com/v1",
-        defaultModel = "deepseek-chat",
-        models = listOf("deepseek-chat", "deepseek-reasoner"),
+        defaultModel = "deepseek-flash",
+        models = listOf("deepseek-flash", "deepseek-v4-pro"),
         registerUrl = "https://platform.deepseek.com/",
         guideUrl = "https://api-docs.deepseek.com/",
         temperatureMin = 0f,
         temperatureMax = 2f,
-        reasoningMode = ReasoningMode.MODEL_SELECTION, // chat=non-thinking, reasoner=thinking
-        reasoningModels = setOf("deepseek-reasoner")
+        reasoningMode = ReasoningMode.THINKING_TYPE,
+        reasoningModels = setOf(
+            "deepseek-flash",
+            "deepseek-v4-flash",
+            "deepseek-v4-flash-vision-exp",
+            "deepseek-v4-pro"
+        ),
+        legacyPresetModels = listOf(
+            "deepseek-chat",
+            "deepseek-reasoner"
+        )
     ),
 
     /** Moonshot (Kimi) */
@@ -144,17 +181,22 @@ enum class LlmVendor(
         id = "moonshot",
         displayNameResId = R.string.llm_vendor_moonshot,
         endpoint = "https://api.moonshot.cn/v1",
-        defaultModel = "kimi-k2-0905-preview",
+        defaultModel = "kimi-k3",
         models = listOf(
-            "kimi-k2-0905-preview",
-            "kimi-k2-thinking"
+            "kimi-k3",
+            "kimi-k3.1-pro",
+            "kimi-k3.1-pro-highspeed"
         ),
-        registerUrl = "https://platform.moonshot.cn/console/api-keys",
-        guideUrl = "https://platform.moonshot.cn/docs/api/chat",
+        registerUrl = "https://platform.kimi.com/console/api-keys",
+        guideUrl = "https://platform.kimi.com/docs/models",
         temperatureMin = 0f,
         temperatureMax = 1f,
-        reasoningMode = ReasoningMode.MODEL_SELECTION,
-        reasoningModels = setOf("kimi-k2-thinking")
+        reasoningMode = ReasoningMode.REASONING_EFFORT,
+        reasoningModels = setOf("kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"),
+        legacyPresetModels = listOf(
+            "kimi-k2-0905-preview",
+            "kimi-k2-thinking"
+        )
     ),
 
     /** Zhipu GLM */
@@ -162,8 +204,12 @@ enum class LlmVendor(
         id = "zhipu",
         displayNameResId = R.string.llm_vendor_zhipu,
         endpoint = "https://open.bigmodel.cn/api/paas/v4",
-        defaultModel = "glm-4.6",
+        defaultModel = "glm-5.3-flash",
         models = listOf(
+            "glm-5.3-flash",
+            "glm-5.4",
+            "glm-5.3",
+            "glm-5.2",
             "glm-4.7",
             "glm-4.6",
             "glm-4.5",
@@ -177,7 +223,17 @@ enum class LlmVendor(
         temperatureMin = 0f,
         temperatureMax = 1f,
         reasoningMode = ReasoningMode.THINKING_TYPE,
-        reasoningModels = setOf("glm-4.7", "glm-4.6", "glm-4.5", "glm-4.5-air", "glm-4.5-flash")
+        reasoningModels = setOf(
+            "glm-5.4",
+            "glm-5.3",
+            "glm-5.3-flash",
+            "glm-5.2",
+            "glm-4.7",
+            "glm-4.6",
+            "glm-4.5",
+            "glm-4.5-air",
+            "glm-4.5-flash"
+        )
     ),
 
     /** Volcengine (火山引擎) */
@@ -185,13 +241,12 @@ enum class LlmVendor(
         id = "volcengine",
         displayNameResId = R.string.llm_vendor_volcengine,
         endpoint = "https://ark.cn-beijing.volces.com/api/v3",
-        defaultModel = "doubao-seed-1-6-flash-250828",
+        defaultModel = "doubao-seed-2-1-lite-260915",
         models = listOf(
-            "doubao-seed-1-6-lite-251015",
-            "doubao-seed-1-6-251015",
-            "doubao-seed-1-6-flash-250828",
-            "deepseek-v3-1-terminus",
-            "deepseek-v3-2-251201"
+            "doubao-seed-2-1-lite-260915",
+            "doubao-seed-2-1-pro-260915",
+            "doubao-seed-2-1-turbo-260628",
+            "doubao-seed-2-0-mini-260428"
         ),
         registerUrl = "https://console.volcengine.com/ark",
         guideUrl = "https://www.volcengine.com/docs/82379/1399328",
@@ -199,6 +254,17 @@ enum class LlmVendor(
         temperatureMax = 1f,
         reasoningMode = ReasoningMode.THINKING_TYPE,
         reasoningModels = setOf(
+            "doubao-seed-2-1-lite-260915",
+            "doubao-seed-2-1-pro-260915",
+            "doubao-seed-2-1-turbo-260628",
+            "doubao-seed-2-0-mini-260428",
+            "doubao-seed-1-6-lite-251015",
+            "doubao-seed-1-6-251015",
+            "doubao-seed-1-6-flash-250828",
+            "deepseek-v3-1-terminus",
+            "deepseek-v3-2-251201"
+        ),
+        legacyPresetModels = listOf(
             "doubao-seed-1-6-lite-251015",
             "doubao-seed-1-6-251015",
             "doubao-seed-1-6-flash-250828",
@@ -212,14 +278,10 @@ enum class LlmVendor(
         id = "groq",
         displayNameResId = R.string.llm_vendor_groq,
         endpoint = "https://api.groq.com/openai/v1",
-        defaultModel = "llama-3.3-70b-versatile",
+        defaultModel = "openai/gpt-oss-20b",
         models = listOf(
-            "moonshotai/kimi-k2-instruct-0905",
-            "qwen/qwen3-32b",
-            "openai/gpt-oss-120b",
             "openai/gpt-oss-20b",
-            "llama-3.3-70b-versatile",
-            "meta-llama/llama-4-maverick-17b-128e-instruct"
+            "openai/gpt-oss-120b"
         ),
         registerUrl = "https://console.groq.com/keys",
         guideUrl = "https://console.groq.com/docs/api-reference#chat-create",
@@ -230,6 +292,12 @@ enum class LlmVendor(
             "qwen/qwen3-32b",
             "openai/gpt-oss-120b",
             "openai/gpt-oss-20b"
+        ),
+        legacyPresetModels = listOf(
+            "moonshotai/kimi-k2-instruct-0905",
+            "qwen/qwen3-32b",
+            "llama-3.3-70b-versatile",
+            "meta-llama/llama-4-maverick-17b-128e-instruct"
         )
     ),
 
@@ -238,21 +306,21 @@ enum class LlmVendor(
         id = "cerebras",
         displayNameResId = R.string.llm_vendor_cerebras,
         endpoint = "https://api.cerebras.ai/v1",
-        defaultModel = "llama-3.3-70b",
-        models = listOf(
-            "llama3.1-8b",
-            "llama-3.3-70b",
-            "qwen-3-32b",
-            "qwen-3-235b-a22b-instruct-2507",
-            "gpt-oss-120b",
-            "zai-glm-4.6"
-        ),
+        defaultModel = "gpt-oss-120b",
+        models = listOf("gpt-oss-120b", "qwen-3.8-27b"),
         registerUrl = "https://cloud.cerebras.ai/platform",
         guideUrl = "https://inference-docs.cerebras.ai/api-reference/chat-completions",
         temperatureMin = 0f,
         temperatureMax = 1.5f,
         reasoningMode = ReasoningMode.REASONING_EFFORT,
-        reasoningModels = setOf("gpt-oss-120b")
+        reasoningModels = setOf("gpt-oss-120b", "qwen-3.8-27b"),
+        legacyPresetModels = listOf(
+            "llama3.1-8b",
+            "llama-3.3-70b",
+            "qwen-3-32b",
+            "qwen-3-235b-a22b-instruct-2507",
+            "zai-glm-4.6"
+        )
     ),
 
     /** OhMyGPT - multi-provider relay */
@@ -260,8 +328,37 @@ enum class LlmVendor(
         id = "ohmygpt",
         displayNameResId = R.string.llm_vendor_ohmygpt,
         endpoint = "https://cn2us02.opapi.win/v1",
-        defaultModel = "gpt-4o-mini",
+        defaultModel = "openai/gpt-4o-mini",
         models = listOf(
+            "openai/gpt-4o-mini",
+            "openai/gpt-4.1-mini",
+            "openai/gpt-6.2-sol",
+            "openai/gpt-6.2-astra",
+            "google/gemini-4-hydrogen",
+            "google/gemini-4-neon",
+            "google/gemini-4-carbon",
+            "anthropic/claude-haiku-5-5",
+            "anthropic/claude-sonnet-5-5"
+        ),
+        registerUrl = "https://x.dogenet.win/i/CXuHm49s",
+        guideUrl = "https://docs.ohmygpt.com/zh",
+        temperatureMin = 0f,
+        temperatureMax = 2f,
+        reasoningMode = ReasoningMode.REASONING_EFFORT,
+        reasoningModels = setOf(
+            "openai/gpt-6.2-sol",
+            "openai/gpt-6.2-astra",
+            "google/gemini-4-hydrogen",
+            "google/gemini-4-neon",
+            "google/gemini-4-carbon",
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "claude-haiku-4-5",
+            "claude-sonnet-4-5",
+            "gpt-5-mini",
+            "gpt-5-nano"
+        ),
+        legacyPresetModels = listOf(
             "gpt-4o-mini",
             "gpt-4o",
             "gpt-4.1-mini",
@@ -274,19 +371,6 @@ enum class LlmVendor(
             "gemini-2.5-flash",
             "claude-haiku-4-5",
             "claude-sonnet-4-5"
-        ),
-        registerUrl = "https://x.dogenet.win/i/CXuHm49s",
-        guideUrl = "https://docs.ohmygpt.com/zh",
-        temperatureMin = 0f,
-        temperatureMax = 2f,
-        reasoningMode = ReasoningMode.REASONING_EFFORT,
-        reasoningModels = setOf(
-            "gemini-2.5-flash-lite",
-            "gemini-2.5-flash",
-            "claude-haiku-4-5",
-            "claude-sonnet-4-5",
-            "gpt-5-mini",
-            "gpt-5-nano"
         )
     ),
 
@@ -295,8 +379,14 @@ enum class LlmVendor(
         id = "fireworks",
         displayNameResId = R.string.llm_vendor_fireworks,
         endpoint = "https://api.fireworks.ai/inference/v1",
-        defaultModel = "accounts/fireworks/models/deepseek-v3p2",
+        defaultModel = "accounts/fireworks/models/deepseek-v4p1-flash",
         models = listOf(
+            "accounts/fireworks/models/deepseek-v4p1-flash",
+            "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+            "accounts/fireworks/models/kimi-k3",
+            "accounts/fireworks/models/kimi-k3p1-pro",
+            "accounts/fireworks/models/glm-5p3",
+            "accounts/fireworks/models/glm-5p3-flash",
             // DeepSeek models
             "accounts/fireworks/models/deepseek-v3p2",
             "accounts/fireworks/models/deepseek-v3p1-terminus",
@@ -316,6 +406,8 @@ enum class LlmVendor(
         temperatureMax = 2f,
         reasoningMode = ReasoningMode.REASONING_EFFORT,
         reasoningModels = setOf(
+            "accounts/fireworks/models/deepseek-v4p1-flash",
+            "accounts/fireworks/models/deepseek-v4p1-flash-1017",
             // DeepSeek V3.1/V3.2: binary on/off, default off
             "accounts/fireworks/models/deepseek-v3p1-terminus",
             "accounts/fireworks/models/deepseek-v3p2",
@@ -333,8 +425,12 @@ enum class LlmVendor(
         id = "dashscope",
         displayNameResId = R.string.llm_vendor_dashscope,
         endpoint = "https://maas.qianwenaiapi.com/compatible-mode/v1",
-        defaultModel = "qwen3.5-plus",
+        defaultModel = "qwen3.7-plus",
         models = listOf(
+            "qwen3.7-plus",
+            "qwen3.8-flash",
+            "qwen3.8-max",
+            "qwen4-max",
             "qwen3.5-plus",
             "qwen3.5-397b-a17b",
             "qwen3-max"
@@ -345,6 +441,10 @@ enum class LlmVendor(
         temperatureMax = 2f,
         reasoningMode = ReasoningMode.ENABLE_THINKING,
         reasoningModels = setOf(
+            "qwen3.7-plus",
+            "qwen3.8-flash",
+            "qwen3.8-max",
+            "qwen4-max",
             "qwen3.5-plus",
             "qwen3.5-397b-a17b",
             "qwen3-max"
@@ -385,6 +485,31 @@ enum class LlmVendor(
 
     val classifierOnly: Boolean
         get() = this == TYPESAFE
+
+    // 已移出选择器的预设仍使用内置参数，避免套用为其他模型保存的自定义 JSON。
+    internal val modelsWithLegacyPresets: List<String> = models + legacyPresetModels
+
+    internal fun supportsTemperature(model: String): Boolean = when (this) {
+        OPENAI, MOONSHOT -> model !in reasoningModels
+        OHMYGPT -> !model.startsWith("openai/gpt-6.2-") &&
+            model != "anthropic/claude-haiku-5-5" &&
+            model != "anthropic/claude-sonnet-5-5"
+        else -> true
+    }
+
+    internal fun alwaysUsesReasoning(model: String): Boolean = when (this) {
+        OPENAI -> model == "gpt-6.2-sol" || model == "gpt-6.2-astra"
+        GEMINI -> model in reasoningModels && model != "gemini-2.5-flash-lite"
+        MOONSHOT -> model in reasoningModels
+        ZHIPU -> model == "glm-5.4" || model == "glm-5.3" || model == "glm-5.3-flash"
+        GROQ -> model == "openai/gpt-oss-20b" || model == "openai/gpt-oss-120b"
+        CEREBRAS -> model == "gpt-oss-120b"
+        OHMYGPT -> model.startsWith("google/gemini-4-") || model.startsWith("openai/gpt-6.2-")
+        FIREWORKS ->
+            model == "accounts/fireworks/models/gpt-oss-120b" ||
+                model == "accounts/fireworks/models/gpt-oss-20b"
+        else -> false
+    }
 
     /** Check if the current model supports reasoning control */
     fun supportsReasoningControl(model: String): Boolean = when (reasoningMode) {

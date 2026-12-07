@@ -327,13 +327,15 @@ internal fun BuiltinLlmSection(
             count = itemCount
         )
     }
-    AiActionPreference(
-        id = "more_params",
-        titleRes = R.string.label_llm_more_params,
-        index = itemIndex,
-        count = itemCount,
-        onClick = onShowAdvancedParams
-    )
+    if (builtinLlmAdvancedParamsVisible(vendor, displayModel)) {
+        AiActionPreference(
+            id = "more_params",
+            titleRes = R.string.label_llm_more_params,
+            index = itemIndex,
+            count = itemCount,
+            onClick = onShowAdvancedParams
+        )
+    }
     AiButtonRow(uiMode = uiMode) {
         if (vendor.registerUrl.isNotBlank()) {
             AiButton(uiMode = uiMode, textRes = R.string.btn_llm_register, onClick = onOpenRegister)
@@ -464,6 +466,7 @@ internal fun CustomLlmSection(
 internal fun ReasoningSection(
     uiMode: BibiUiMode,
     threshold: Int,
+    alwaysUsesReasoning: Boolean,
     showParams: Boolean,
     customParamsEnabled: Boolean,
     onThresholdChange: (Int) -> Unit,
@@ -475,8 +478,12 @@ internal fun ReasoningSection(
     index: Int,
     count: Int
 ) {
-    val alwaysLabel = stringResource(R.string.value_ai_reasoning_always)
-    val neverLabel = stringResource(R.string.value_ai_reasoning_never)
+    val alwaysLabel = stringResource(
+        if (alwaysUsesReasoning) R.string.value_ai_reasoning_higher_effort else R.string.value_ai_reasoning_always
+    )
+    val neverLabel = stringResource(
+        if (alwaysUsesReasoning) R.string.value_ai_reasoning_reduced_effort else R.string.value_ai_reasoning_never
+    )
     val coerced = LlmReasoningThreshold.coerce(threshold)
 
     AiSliderPreference(
@@ -497,7 +504,14 @@ internal fun ReasoningSection(
         count = count,
         onValueChange = { pos -> onThresholdChange(LlmReasoningThreshold.fromSlider(pos)) }
     )
-    AiBodyText(uiMode = uiMode, textRes = R.string.helper_ai_reasoning_threshold)
+    AiBodyText(
+        uiMode = uiMode,
+        textRes = if (alwaysUsesReasoning) {
+            R.string.helper_ai_reasoning_effort_threshold
+        } else {
+            R.string.helper_ai_reasoning_threshold
+        }
+    )
     if (showParams) {
         var itemIndex = 0
         val itemCount = 1 + (if (customParamsEnabled) 2 else 0)
@@ -582,8 +596,14 @@ internal fun builtinLlmPrimaryItemCount(
     val isPresetModel = displayModel.isNotBlank() && presetModels.contains(displayModel)
     val showCustomModel =
         customModelInputVisible || (displayModel.isNotBlank() && !isPresetModel)
-    return 3 + (if (showCustomModel) 1 else 0)
+    return 2 +
+        (if (showCustomModel) 1 else 0) +
+        (if (builtinLlmAdvancedParamsVisible(vendor, displayModel)) 1 else 0)
 }
+
+private fun builtinLlmAdvancedParamsVisible(vendor: LlmVendor, model: String): Boolean = vendor.supportsTemperature(model) ||
+    vendor.supportsReasoningControl(model) ||
+    model !in vendor.modelsWithLegacyPresets
 
 internal fun customLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 6 + (if (customModelInputVisible) 1 else 0)
 

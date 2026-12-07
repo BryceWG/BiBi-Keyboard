@@ -36,6 +36,7 @@ internal fun AiModelAdvancedParamsDialog(
     onTemperatureChange: (Float) -> Unit,
     onTemperatureChangeFinished: (Float) -> Unit = {},
     showReasoning: Boolean,
+    alwaysUsesReasoning: Boolean = false,
     reasoningThreshold: Int,
     showCustomReasoningParams: Boolean,
     customReasoningParamsEnabled: Boolean,
@@ -73,6 +74,7 @@ internal fun AiModelAdvancedParamsDialog(
                 ReasoningSection(
                     uiMode = uiMode,
                     threshold = reasoningThreshold,
+                    alwaysUsesReasoning = alwaysUsesReasoning,
                     showParams = showCustomReasoningParams,
                     customParamsEnabled = customReasoningParamsEnabled,
                     onThresholdChange = onReasoningChange,

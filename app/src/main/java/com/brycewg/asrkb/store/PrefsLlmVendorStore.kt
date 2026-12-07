@@ -298,7 +298,14 @@ internal object PrefsLlmVendorStore {
         }
     }
 
-    private fun defaultReasoningParamsOnJson(vendor: LlmVendor): String = when (vendor.reasoningMode) {
+    // 内置模型新增的推理协议不应自动套用到用户填写的模型。
+    private val LlmVendor.customReasoningMode: ReasoningMode
+        get() = when (this) {
+            LlmVendor.OPENAI, LlmVendor.DEEPSEEK, LlmVendor.MOONSHOT -> ReasoningMode.NONE
+            else -> reasoningMode
+        }
+
+    private fun defaultReasoningParamsOnJson(vendor: LlmVendor): String = when (vendor.customReasoningMode) {
         ReasoningMode.ENABLE_THINKING -> """{"enable_thinking":true}"""
         ReasoningMode.THINKING_TYPE -> """{"thinking":{"type":"enabled"}}"""
         ReasoningMode.REASONING_EFFORT -> """{"reasoning_effort":"medium"}"""
@@ -308,7 +315,7 @@ internal object PrefsLlmVendorStore {
 
     private fun defaultReasoningParamsOffJson(vendor: LlmVendor): String = when (vendor) {
         LlmVendor.CEREBRAS -> """{"reasoning_effort":"low"}"""
-        else -> when (vendor.reasoningMode) {
+        else -> when (vendor.customReasoningMode) {
             ReasoningMode.ENABLE_THINKING -> """{"enable_thinking":false}"""
             ReasoningMode.THINKING_TYPE -> """{"thinking":{"type":"disabled"}}"""
             ReasoningMode.REASONING_EFFORT -> """{"reasoning_effort":"none"}"""
@@ -336,6 +343,6 @@ internal object PrefsLlmVendorStore {
         if (vendor == LlmVendor.SF_FREE && !sfFreeLlmUsePaidKey) {
             return Prefs.SF_FREE_LLM_MODELS.contains(model)
         }
-        return vendor.models.contains(model)
+        return vendor.modelsWithLegacyPresets.contains(model)
     }
 }

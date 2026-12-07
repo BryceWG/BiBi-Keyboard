@@ -23,7 +23,7 @@ internal fun getSfPresetModels(prefs: Prefs): List<String> = if (prefs.sfFreeLlm
 }
 
 internal fun getSfStaticModels(prefs: Prefs): List<String> = if (prefs.sfFreeLlmUsePaidKey) {
-    LlmVendor.SF_FREE.models
+    LlmVendor.SF_FREE.modelsWithLegacyPresets
 } else {
     Prefs.SF_FREE_LLM_MODELS
 }
