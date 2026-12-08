@@ -35,10 +35,8 @@ internal fun AiModelAdvancedParamsDialog(
     temperatureSteps: Int,
     onTemperatureChange: (Float) -> Unit,
     onTemperatureChangeFinished: (Float) -> Unit = {},
-    showReasoning: Boolean,
     alwaysUsesReasoning: Boolean = false,
     reasoningThreshold: Int,
-    showCustomReasoningParams: Boolean,
     customReasoningParamsEnabled: Boolean,
     reasoningOnJson: String,
     reasoningOffJson: String,
@@ -70,23 +68,20 @@ internal fun AiModelAdvancedParamsDialog(
                     onValueChangeFinished = onTemperatureChangeFinished
                 )
             }
-            if (showReasoning) {
-                ReasoningSection(
-                    uiMode = uiMode,
-                    threshold = reasoningThreshold,
-                    alwaysUsesReasoning = alwaysUsesReasoning,
-                    showParams = showCustomReasoningParams,
-                    customParamsEnabled = customReasoningParamsEnabled,
-                    onThresholdChange = onReasoningChange,
-                    onCustomParamsEnabledChange = onCustomReasoningParamsEnabledChange,
-                    onJson = reasoningOnJson,
-                    offJson = reasoningOffJson,
-                    onOnJsonChange = onReasoningOnJsonChange,
-                    onOffJsonChange = onReasoningOffJsonChange,
-                    index = 0,
-                    count = 1
-                )
-            }
+            ReasoningSection(
+                uiMode = uiMode,
+                threshold = reasoningThreshold,
+                alwaysUsesReasoning = alwaysUsesReasoning,
+                customParamsEnabled = customReasoningParamsEnabled,
+                onThresholdChange = onReasoningChange,
+                onCustomParamsEnabledChange = onCustomReasoningParamsEnabledChange,
+                onJson = reasoningOnJson,
+                offJson = reasoningOffJson,
+                onOnJsonChange = onReasoningOnJsonChange,
+                onOffJsonChange = onReasoningOffJsonChange,
+                index = 0,
+                count = 1
+            )
         }
     }
 

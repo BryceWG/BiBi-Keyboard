@@ -36,6 +36,7 @@ import okhttp3.Response
 import okio.Buffer
 import okio.BufferedSource
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /**
@@ -427,19 +428,12 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
      */
     private fun addReasoningParams(body: JSONObject, config: LlmRequestConfig) {
         val vendor = config.vendor
-        if (config.useCustomReasoningParams) {
-            val raw = if (config.enableReasoning) config.reasoningParamsOnJson else config.reasoningParamsOffJson
-            val trimmed = raw.trim()
-            if (trimmed.isEmpty()) return
-            if (!trimmed.startsWith("{")) {
-                Log.w(TAG, "Reasoning params must be a JSON object: $trimmed")
-                return
-            }
+        val customParams = if (config.enableReasoning) config.reasoningParamsOnJson else config.reasoningParamsOffJson
+        if (config.useCustomReasoningParams && customParams.isNotBlank()) {
             val obj = try {
-                JSONObject(trimmed)
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed to parse reasoning params JSON: $trimmed", t)
-                return
+                JSONObject(customParams)
+            } catch (_: JSONException) {
+                throw IllegalArgumentException("Reasoning parameters must be a JSON object")
             }
             val keys = obj.keys()
             while (keys.hasNext()) {

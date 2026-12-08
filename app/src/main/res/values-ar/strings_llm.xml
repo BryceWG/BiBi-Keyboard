@@ -126,7 +126,7 @@
     <string name="hint_reasoning_not_supported">النموذج الحالي لا يدعم وضع التفكير</string>
     <string name="label_reasoning_params_on_json">معلمات التفكير (تشغيل، JSON)</string>
     <string name="label_reasoning_params_off_json">معلمات التفكير (إيقاف، JSON)</string>
-    <string name="hint_reasoning_params_json">أدخل كائن JSON، مثل {"thinking":{"type":"enabled"}}. اتركه فارغاً أو {} لعدم الإرسال.</string>
+    <string name="hint_reasoning_params_json">أدخل كائن JSON، مثل {"thinking":{"type":"enabled"}}. اترك الحقل فارغاً لاستخدام المعلمات المضمنة، أو أدخل {} لعدم إرسال معلمات إضافية.</string>
 
     <!-- SiliconFlow free/paid toggle -->
     <string name="label_sf_use_free_service">استخدام الخدمة المجانية</string>

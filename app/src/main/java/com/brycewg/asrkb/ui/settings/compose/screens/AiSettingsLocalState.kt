@@ -15,11 +15,7 @@ import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.PromptPreset
 import com.brycewg.asrkb.ui.settings.ai.AiPostSettingsViewModel
 
-internal class AiSettingsLocalState(
-    private val prefs: Prefs,
-    selectedVendor: LlmVendor,
-    builtinConfig: AiPostSettingsViewModel.BuiltinVendorConfig
-) {
+internal class AiSettingsLocalState(private val prefs: Prefs) {
     var postProcessEnabled by mutableStateOf(prefs.postProcessEnabled)
     var typewriterEnabled by mutableStateOf(prefs.postprocTypewriterEnabled)
     var aiEditPreferLastAsr by mutableStateOf(prefs.aiEditDefaultToLastAsr)
@@ -29,8 +25,6 @@ internal class AiSettingsLocalState(
     var sfUseFreeService by mutableStateOf(!prefs.sfFreeLlmUsePaidKey)
     var sfApiKey by mutableStateOf(prefs.getLlmVendorApiKey(LlmVendor.SF_FREE))
     var sfModel by mutableStateOf(currentSfModel(prefs))
-    var sfPresetModels by mutableStateOf(getSfPresetModels(prefs))
-    var sfStaticModels by mutableStateOf(getSfStaticModels(prefs))
     var sfReasoningCharThreshold by mutableStateOf(prefs.getLlmVendorReasoningCharThreshold(LlmVendor.SF_FREE))
     var sfReasoningOnJson by mutableStateOf(prefs.getLlmVendorReasoningParamsOnJson(LlmVendor.SF_FREE))
     var sfReasoningOffJson by mutableStateOf(prefs.getLlmVendorReasoningParamsOffJson(LlmVendor.SF_FREE))
@@ -38,16 +32,7 @@ internal class AiSettingsLocalState(
         prefs.getLlmVendorCustomReasoningParamsEnabled(LlmVendor.SF_FREE)
     )
     var sfTemperature by mutableStateOf(prefs.getLlmVendorTemperature(LlmVendor.SF_FREE).coerceIn(0f, 2f))
-    var sfCustomModelInputVisible by mutableStateOf(
-        sfModel.isNotBlank() && !sfPresetModels.contains(sfModel)
-    )
-    var typesafeChannel by mutableStateOf(prefs.jevClassifierProvider)
-    var builtinPresetModels by mutableStateOf(prefs.getLlmVendorModels(selectedVendor))
-    var builtinCustomModelInputVisible by mutableStateOf(
-        isBuiltinCustomModelVisible(prefs, selectedVendor, builtinConfig, builtinPresetModels)
-    )
-    var builtinReasoningOnJson by mutableStateOf(prefs.getLlmVendorReasoningParamsOnJson(selectedVendor))
-    var builtinReasoningOffJson by mutableStateOf(prefs.getLlmVendorReasoningParamsOffJson(selectedVendor))
+    var sfCustomModelInputVisible by mutableStateOf(false)
     var customModelInputVisible by mutableStateOf(false)
     var focusPromptTitleAfterAdd by mutableStateOf(false)
     var focusProfileNameAfterAdd by mutableStateOf(false)
@@ -56,32 +41,12 @@ internal class AiSettingsLocalState(
         sfUseFreeService = !prefs.sfFreeLlmUsePaidKey
         sfApiKey = prefs.getLlmVendorApiKey(LlmVendor.SF_FREE)
         sfModel = currentSfModel(prefs)
-        sfPresetModels = getSfPresetModels(prefs)
-        sfStaticModels = getSfStaticModels(prefs)
         sfReasoningCharThreshold = prefs.getLlmVendorReasoningCharThreshold(LlmVendor.SF_FREE)
         sfReasoningOnJson = prefs.getLlmVendorReasoningParamsOnJson(LlmVendor.SF_FREE)
         sfReasoningOffJson = prefs.getLlmVendorReasoningParamsOffJson(LlmVendor.SF_FREE)
         sfCustomReasoningParamsEnabled = prefs.getLlmVendorCustomReasoningParamsEnabled(LlmVendor.SF_FREE)
         sfTemperature = prefs.getLlmVendorTemperature(LlmVendor.SF_FREE).coerceIn(0f, 2f)
-        sfCustomModelInputVisible = sfModel.isNotBlank() && !sfPresetModels.contains(sfModel)
-    }
-
-    fun syncBuiltinVendor(
-        selectedVendor: LlmVendor,
-        builtinConfig: AiPostSettingsViewModel.BuiltinVendorConfig
-    ) {
-        builtinPresetModels = prefs.getLlmVendorModels(selectedVendor)
-        builtinCustomModelInputVisible =
-            isBuiltinCustomModelVisible(prefs, selectedVendor, builtinConfig, builtinPresetModels)
-        builtinReasoningOnJson = prefs.getLlmVendorReasoningParamsOnJson(selectedVendor)
-        builtinReasoningOffJson = prefs.getLlmVendorReasoningParamsOffJson(selectedVendor)
-    }
-
-    fun syncActiveProfile(provider: Prefs.LlmProvider?) {
-        val presetModels = customProviderModels(provider)
-        customModelInputVisible =
-            provider?.model.orEmpty().isNotBlank() &&
-            !presetModels.contains(provider?.model.orEmpty())
+        sfCustomModelInputVisible = false
     }
 
     fun toRouteState(
@@ -109,14 +74,7 @@ internal class AiSettingsLocalState(
         sfReasoningOffJson = sfReasoningOffJson,
         sfCustomReasoningParamsEnabled = sfCustomReasoningParamsEnabled,
         sfTemperature = sfTemperature,
-        sfPresetModels = sfPresetModels,
-        sfStaticModels = sfStaticModels,
-        builtinPresetModels = builtinPresetModels,
-        typesafeChannel = typesafeChannel,
         sfCustomModelInputVisible = sfCustomModelInputVisible,
-        builtinCustomModelInputVisible = builtinCustomModelInputVisible,
-        builtinReasoningOnJson = builtinReasoningOnJson,
-        builtinReasoningOffJson = builtinReasoningOffJson,
         customModelInputVisible = customModelInputVisible,
         focusProfileNameAfterAdd = focusProfileNameAfterAdd,
         focusPromptTitleAfterAdd = focusPromptTitleAfterAdd,
@@ -125,23 +83,6 @@ internal class AiSettingsLocalState(
 }
 
 @Composable
-internal fun rememberAiSettingsLocalState(
-    prefs: Prefs,
-    selectedVendor: LlmVendor,
-    builtinConfig: AiPostSettingsViewModel.BuiltinVendorConfig
-): AiSettingsLocalState = remember(prefs) {
-    AiSettingsLocalState(prefs, selectedVendor, builtinConfig)
-}
-
-private fun isBuiltinCustomModelVisible(
-    prefs: Prefs,
-    selectedVendor: LlmVendor,
-    builtinConfig: AiPostSettingsViewModel.BuiltinVendorConfig,
-    builtinPresetModels: List<String>
-): Boolean {
-    if (selectedVendor == LlmVendor.TYPESAFE) {
-        return typeSafeCustomModelVisible(prefs.jevClassifierProvider, builtinConfig.model, customModelInputVisible = false)
-    }
-    val displayModel = builtinConfig.model.ifBlank { selectedVendor.defaultModel }
-    return displayModel.isNotBlank() && !builtinPresetModels.contains(displayModel)
+internal fun rememberAiSettingsLocalState(prefs: Prefs): AiSettingsLocalState = remember(prefs) {
+    AiSettingsLocalState(prefs)
 }

@@ -126,7 +126,7 @@
     <string name="hint_reasoning_not_supported">目前模型不支援推理模式</string>
     <string name="label_reasoning_params_on_json">推理啟用參數（JSON）</string>
     <string name="label_reasoning_params_off_json">推理關閉參數（JSON）</string>
-    <string name="hint_reasoning_params_json">填寫 JSON 物件，例如：{"thinking":{"type":"enabled"}}；留空或 {} 表示不額外傳參。</string>
+    <string name="hint_reasoning_params_json">填寫 JSON 物件，例如：{"thinking":{"type":"enabled"}}。留空使用內建參數，填寫 {} 則不額外傳送參數。</string>
 
     <!-- 矽基流動免費/付費切換 -->
     <string name="label_sf_use_free_service">使用免費服務</string>

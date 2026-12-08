@@ -10,7 +10,6 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.LlmVendor
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.PromptPreset
-import com.brycewg.asrkb.store.jevModelId
 import com.brycewg.asrkb.ui.settings.ai.AiPostSettingsViewModel
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheetState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMultiChoiceSheetState
@@ -36,52 +35,48 @@ internal class AiSettingsPickerActions(
                 context = context,
                 prefs = prefs,
                 selectedVendor = selectedVendor,
-                onSelected = { vendor -> viewModel.selectVendor(prefs, vendor) }
+                onSelected = { vendor ->
+                    if (vendor != selectedVendor) {
+                        localState.sfCustomModelInputVisible = false
+                        localState.customModelInputVisible = false
+                        viewModel.selectVendor(prefs, vendor)
+                    }
+                }
             )
         )
     }
 
     fun showSfModelDialog() {
-        val presetModels = localState.sfPresetModels
         onChoiceSheetChange(
             aiModelChoiceSheetState(
                 context = context,
                 titleRes = R.string.label_sf_free_llm_model,
-                presetModels = presetModels,
+                presetModels = getSfPresetModels(prefs),
                 currentModel = localState.sfModel,
-                blankAsCustom = false,
-                onCustomSelected = { customModel ->
-                    localState.sfCustomModelInputVisible = true
-                    localState.sfModel = customModel
-                },
+                customModelInputVisible = localState.sfCustomModelInputVisible,
+                onCustomSelected = { localState.sfCustomModelInputVisible = true },
                 onModelSelected = { selected ->
-                    localState.sfCustomModelInputVisible = false
                     if (prefs.sfFreeLlmUsePaidKey) {
                         prefs.setLlmVendorModel(LlmVendor.SF_FREE, selected)
                     } else {
                         prefs.sfFreeLlmModel = selected
                     }
                     localState.sfModel = selected
+                    localState.sfCustomModelInputVisible = false
                 }
-            ) {
-                localState.refreshSfState()
-            }
+            )
         )
     }
 
     fun showBuiltinModelDialog() {
-        if (selectedVendor == LlmVendor.CUSTOM || selectedVendor == LlmVendor.SF_FREE) return
         val isTypesafe = selectedVendor == LlmVendor.TYPESAFE
-        val typesafeChannel = prefs.jevClassifierProvider
         val presetModels = if (isTypesafe) {
-            typesafeChannel.presetModelIds()
+            builtinConfig.classifierChannel.presetModelIds()
         } else {
-            localState.builtinPresetModels
+            prefs.getLlmVendorModels(selectedVendor)
         }
-        val currentModel = if (isTypesafe) {
-            jevModelId(prefs, typesafeChannel)
-        } else {
-            builtinConfig.model.ifBlank { selectedVendor.defaultModel }
+        val currentModel = builtinConfig.model.ifBlank {
+            if (isTypesafe) builtinConfig.classifierChannel.defaultModelId() else selectedVendor.defaultModel
         }
         onChoiceSheetChange(
             aiModelChoiceSheetState(
@@ -89,16 +84,9 @@ internal class AiSettingsPickerActions(
                 titleRes = R.string.label_llm_model_select,
                 presetModels = presetModels,
                 currentModel = currentModel,
-                onCustomSelected = { customModel ->
-                    localState.builtinCustomModelInputVisible = true
-                    if (customModel.isNotBlank()) {
-                        viewModel.updateBuiltinModel(prefs, customModel)
-                    }
-                },
-                onModelSelected = { selected ->
-                    localState.builtinCustomModelInputVisible = false
-                    viewModel.updateBuiltinModel(prefs, selected)
-                }
+                customModelInputVisible = builtinConfig.customModelInputVisible,
+                onCustomSelected = viewModel::editBuiltinCustomModel,
+                onModelSelected = { selected -> viewModel.updateBuiltinModel(prefs, selected) }
             )
         )
     }
@@ -124,10 +112,8 @@ internal class AiSettingsPickerActions(
                 titleRes = R.string.label_llm_model_select,
                 presetModels = presetModels,
                 currentModel = currentModel,
-                onCustomSelected = { customModel ->
-                    localState.customModelInputVisible = true
-                    viewModel.updateActiveLlmProvider(prefs) { it.copy(model = customModel) }
-                },
+                customModelInputVisible = localState.customModelInputVisible,
+                onCustomSelected = { localState.customModelInputVisible = true },
                 onModelSelected = { selected ->
                     localState.customModelInputVisible = false
                     viewModel.updateActiveLlmProvider(prefs) { it.copy(model = selected) }
@@ -158,18 +144,22 @@ internal class AiSettingsPickerActions(
                 onMessage(R.string.toast_llm_models_none_selected)
                 true
             } else {
-                val selectionResult = applyAiBuiltinModelsSelection(
-                    prefs = prefs,
-                    vendor = vendor,
-                    activeVendor = selectedVendor,
-                    selectedModels = selected
-                )
-                selectionResult.sfPresetModels?.let { localState.sfPresetModels = it }
-                selectionResult.sfStaticModels?.let { localState.sfStaticModels = it }
-                selectionResult.builtinPresetModels?.let { localState.builtinPresetModels = it }
-                selectionResult.sfModel?.let { localState.sfModel = it }
-                selectionResult.builtinModel?.let { viewModel.updateBuiltinModel(prefs, it) }
-                localState.refreshSfState()
+                prefs.setLlmVendorModels(vendor, selected)
+                val sfFreeRoute = vendor == LlmVendor.SF_FREE && !prefs.sfFreeLlmUsePaidKey
+                val currentModel = if (sfFreeRoute) prefs.sfFreeLlmModel else prefs.getLlmVendorModel(vendor)
+                val nextModel = nextSelectedModel(currentModel, selected)
+                when {
+                    vendor == LlmVendor.SF_FREE -> {
+                        if (sfFreeRoute) {
+                            prefs.sfFreeLlmModel = nextModel
+                        } else {
+                            prefs.setLlmVendorModel(vendor, nextModel)
+                        }
+                        localState.refreshSfState()
+                    }
+                    vendor == viewModel.builtinVendorConfig.value.vendor -> viewModel.updateBuiltinModel(prefs, nextModel)
+                    else -> prefs.setLlmVendorModel(vendor, nextModel)
+                }
                 true
             }
         }

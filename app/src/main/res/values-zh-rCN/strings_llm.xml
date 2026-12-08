@@ -127,7 +127,7 @@
     <string name="hint_reasoning_not_supported">当前模型不支持推理模式</string>
     <string name="label_reasoning_params_on_json">推理开启参数（JSON）</string>
     <string name="label_reasoning_params_off_json">推理关闭参数（JSON）</string>
-    <string name="hint_reasoning_params_json">填写 JSON 对象，例如：{"thinking":{"type":"enabled"}}；留空或 {} 表示不额外传参。</string>
+    <string name="hint_reasoning_params_json">填写 JSON 对象，例如：{"thinking":{"type":"enabled"}}。留空使用内置参数，填写 {} 则不额外传参。</string>
 
     <!-- 硅基流动免费/付费切换 -->
     <string name="label_sf_use_free_service">使用免费服务</string>

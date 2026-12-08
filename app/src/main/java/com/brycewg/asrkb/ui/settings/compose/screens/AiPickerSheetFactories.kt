@@ -74,32 +74,33 @@ internal fun aiModelChoiceSheetState(
     titleRes: Int,
     presetModels: List<String>,
     currentModel: String,
-    blankAsCustom: Boolean = true,
-    onCustomSelected: (String) -> Unit,
-    onModelSelected: (String) -> Unit,
-    onAfterSelected: () -> Unit = {}
+    customModelInputVisible: Boolean,
+    onCustomSelected: () -> Unit,
+    onModelSelected: (String) -> Unit
 ): SettingsChoiceSheetState? {
     val customOption = context.getString(R.string.option_custom_model)
-    val models = presetModels + customOption
-    val isCurrentCustom = (blankAsCustom && currentModel.isBlank()) ||
-        (currentModel.isNotBlank() && !presetModels.contains(currentModel))
-    val selectedIndex = if (isCurrentCustom) {
-        models.lastIndex
+    val modelOptions = if (currentModel.isNotBlank() && currentModel !in presetModels) {
+        presetModels + currentModel
     } else {
-        presetModels.indexOf(currentModel).coerceAtLeast(0)
+        presetModels
+    }
+    val items = modelOptions + customOption
+    val selectedIndex = if (customModelInputVisible || currentModel.isBlank()) {
+        items.lastIndex
+    } else {
+        modelOptions.indexOf(currentModel)
     }
     return aiSimpleChoiceSheetState(
         context = context,
         titleRes = titleRes,
-        items = models,
+        items = items,
         selectedIndex = selectedIndex
     ) { which ->
-        if (which == models.lastIndex) {
-            onCustomSelected(currentModel.takeIf { it.isNotBlank() && !presetModels.contains(it) }.orEmpty())
+        if (which == items.lastIndex) {
+            onCustomSelected()
         } else {
-            presetModels.getOrNull(which)?.let(onModelSelected)
+            modelOptions.getOrNull(which)?.let(onModelSelected)
         }
-        onAfterSelected()
     }
 }
 

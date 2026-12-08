@@ -34,14 +34,7 @@ internal fun AiPostProcessModelSection(
     sfReasoningOnJson: String,
     sfReasoningOffJson: String,
     sfTemperature: Float,
-    sfPresetModels: List<String>,
-    sfStaticModels: List<String>,
-    builtinPresetModels: List<String>,
     sfCustomModelInputVisible: Boolean,
-    builtinCustomModelInputVisible: Boolean,
-    typesafeChannel: JevClassifierProvider,
-    builtinReasoningOnJson: String,
-    builtinReasoningOffJson: String,
     sfCustomReasoningParamsEnabled: Boolean,
     customModelInputVisible: Boolean,
     focusProfileNameAfterAdd: Boolean,
@@ -81,26 +74,17 @@ internal fun AiPostProcessModelSection(
     AiSection(uiMode = uiMode, titleRes = R.string.section_post_process_model) {
         val primaryConfigItemCount = when (selectedVendor) {
             LlmVendor.TYPESAFE -> typeSafeLlmPrimaryItemCount(
-                channel = typesafeChannel,
-                model = builtinConfig.model,
-                customModelInputVisible = builtinCustomModelInputVisible
+                channel = builtinConfig.classifierChannel,
+                customModelInputVisible = builtinConfig.customModelInputVisible
             )
             LlmVendor.SF_FREE -> sfFreeLlmPrimaryItemCount(
-                presetModels = sfPresetModels,
-                staticModels = sfStaticModels,
                 sfUseFreeService = sfUseFreeService,
-                sfModel = sfModel,
                 customModelInputVisible = sfCustomModelInputVisible
             )
 
             LlmVendor.CUSTOM -> customLlmPrimaryItemCount(customModelInputVisible)
 
-            else -> builtinLlmPrimaryItemCount(
-                vendor = selectedVendor,
-                config = builtinConfig,
-                presetModels = builtinPresetModels,
-                customModelInputVisible = builtinCustomModelInputVisible
-            )
+            else -> builtinLlmPrimaryItemCount(builtinConfig.customModelInputVisible)
         }
         val primaryGroupCount = 1 + primaryConfigItemCount
         AiValuePreference(
@@ -116,10 +100,10 @@ internal fun AiPostProcessModelSection(
                 TypeSafeLlmSection(
                     uiMode = uiMode,
                     prefs = prefs,
-                    channel = typesafeChannel,
+                    channel = builtinConfig.classifierChannel,
                     onChannelChange = onTypesafeChannelChange,
                     model = builtinConfig.model,
-                    customModelInputVisible = builtinCustomModelInputVisible,
+                    customModelInputVisible = builtinConfig.customModelInputVisible,
                     onChooseModel = onChooseBuiltinModel,
                     onCustomModelChange = onBuiltinCustomModelChange,
                     primaryIndexOffset = 1,
@@ -128,8 +112,6 @@ internal fun AiPostProcessModelSection(
             }
             LlmVendor.SF_FREE -> SfFreeLlmSection(
                 uiMode = uiMode,
-                presetModels = sfPresetModels,
-                staticModels = sfStaticModels,
                 sfUseFreeService = sfUseFreeService,
                 sfApiKey = sfApiKey,
                 sfModel = sfModel,
@@ -167,8 +149,7 @@ internal fun AiPostProcessModelSection(
                 uiMode = uiMode,
                 vendor = selectedVendor,
                 config = builtinConfig,
-                presetModels = builtinPresetModels,
-                customModelInputVisible = builtinCustomModelInputVisible,
+                customModelInputVisible = builtinConfig.customModelInputVisible,
                 testEnabled = !llmTestRunning,
                 onApiKeyChange = onBuiltinApiKeyChange,
                 onChooseModel = onChooseBuiltinModel,
@@ -185,10 +166,6 @@ internal fun AiPostProcessModelSection(
 
     when (selectedVendor) {
         LlmVendor.SF_FREE -> {
-            val showCustomReasoningParams =
-                sfModel.isNotBlank() && !sfStaticModels.contains(sfModel)
-            val showReasoning =
-                selectedVendor.supportsReasoningControl(sfModel) || showCustomReasoningParams
             AiModelAdvancedParamsDialog(
                 visible = showAdvancedParams,
                 uiMode = uiMode,
@@ -198,9 +175,7 @@ internal fun AiPostProcessModelSection(
                 temperatureSteps = 19,
                 onTemperatureChange = sfActions.onTemperatureChange,
                 onTemperatureChangeFinished = { sfActions.onTestHaptic() },
-                showReasoning = showReasoning,
                 reasoningThreshold = sfReasoningCharThreshold,
-                showCustomReasoningParams = showCustomReasoningParams,
                 customReasoningParamsEnabled = sfCustomReasoningParamsEnabled,
                 reasoningOnJson = sfReasoningOnJson,
                 reasoningOffJson = sfReasoningOffJson,
@@ -221,10 +196,8 @@ internal fun AiPostProcessModelSection(
             temperatureRange = 0f..2f,
             temperatureSteps = 19,
             onTemperatureChange = onCustomTemperatureChange,
-            showReasoning = true,
             reasoningThreshold = activeProfile?.resolvedReasoningCharThreshold()
                 ?: com.brycewg.asrkb.asr.LlmReasoningThreshold.NEVER,
-            showCustomReasoningParams = true,
             customReasoningParamsEnabled = activeProfile?.useCustomReasoningParams ?: false,
             reasoningOnJson = activeProfile?.reasoningParamsOnJson.orEmpty(),
             reasoningOffJson = activeProfile?.reasoningParamsOffJson.orEmpty(),
@@ -235,12 +208,10 @@ internal fun AiPostProcessModelSection(
             onDismiss = { showAdvancedParams = false }
         )
 
+        LlmVendor.TYPESAFE -> Unit
+
         else -> {
             val model = builtinConfig.model.ifBlank { selectedVendor.defaultModel }
-            val showCustomReasoningParams =
-                model.isNotBlank() && !selectedVendor.modelsWithLegacyPresets.contains(model)
-            val showReasoning =
-                selectedVendor.supportsReasoningControl(model) || showCustomReasoningParams
             AiModelAdvancedParamsDialog(
                 visible = showAdvancedParams,
                 uiMode = uiMode,
@@ -249,13 +220,11 @@ internal fun AiPostProcessModelSection(
                 temperatureRange = selectedVendor.temperatureMin..selectedVendor.temperatureMax,
                 temperatureSteps = temperatureSteps(selectedVendor),
                 onTemperatureChange = onBuiltinTemperatureChange,
-                showReasoning = showReasoning,
                 alwaysUsesReasoning = selectedVendor.alwaysUsesReasoning(model),
                 reasoningThreshold = builtinConfig.reasoningCharThreshold,
-                showCustomReasoningParams = showCustomReasoningParams,
                 customReasoningParamsEnabled = builtinConfig.customReasoningParamsEnabled,
-                reasoningOnJson = builtinReasoningOnJson,
-                reasoningOffJson = builtinReasoningOffJson,
+                reasoningOnJson = builtinConfig.reasoningOnJson,
+                reasoningOffJson = builtinConfig.reasoningOffJson,
                 onReasoningChange = onBuiltinReasoningChange,
                 onCustomReasoningParamsEnabledChange =
                 onBuiltinCustomReasoningParamsEnabledChange,

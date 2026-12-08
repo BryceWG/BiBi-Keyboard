@@ -56,8 +56,8 @@ fun AiSettingsScreen(
     val prefs = remember(context) { Prefs(context) }
     val coroutineScope = rememberCoroutineScope()
     val viewModel: AiPostSettingsViewModel = viewModel()
-    val selectedVendor by viewModel.selectedVendor.collectAsStateWithLifecycle()
     val builtinConfig by viewModel.builtinVendorConfig.collectAsStateWithLifecycle()
+    val selectedVendor = builtinConfig.vendor
     val profiles by viewModel.llmProfiles.collectAsStateWithLifecycle()
     val activeProfile by viewModel.activeLlmProvider.collectAsStateWithLifecycle()
     val promptPresets by viewModel.promptPresets.collectAsStateWithLifecycle()
@@ -71,7 +71,7 @@ fun AiSettingsScreen(
             }
         }
     }
-    val localState = rememberAiSettingsLocalState(prefs, selectedVendor, builtinConfig)
+    val localState = rememberAiSettingsLocalState(prefs)
 
     var llmTestJob by remember { mutableStateOf<Job?>(null) }
     var llmTestProcessor by remember { mutableStateOf<LlmPostProcessor?>(null) }
@@ -88,12 +88,8 @@ fun AiSettingsScreen(
         viewModel.loadData(prefs)
     }
 
-    LaunchedEffect(selectedVendor, builtinConfig.model) {
-        localState.syncBuiltinVendor(selectedVendor, builtinConfig)
-    }
-
     LaunchedEffect(activeProfile?.id) {
-        localState.syncActiveProfile(activeProfile)
+        localState.customModelInputVisible = false
     }
 
     DisposableEffect(Unit) {
@@ -306,14 +302,6 @@ fun AiSettingsScreen(
                 },
                 onSfTemperatureChange = { localState.sfTemperature = it },
                 onSfCustomModelInputVisibleChange = { localState.sfCustomModelInputVisible = it },
-                onBuiltinCustomModelInputVisibleChange = { localState.builtinCustomModelInputVisible = it },
-                onTypesafeChannelChange = { provider ->
-                    localState.typesafeChannel = provider
-                    localState.builtinCustomModelInputVisible = false
-                    viewModel.selectClassifierChannel(prefs, provider)
-                },
-                onBuiltinReasoningOnJsonChange = { localState.builtinReasoningOnJson = it },
-                onBuiltinReasoningOffJsonChange = { localState.builtinReasoningOffJson = it },
                 onFocusProfileNameAfterAddChange = { localState.focusProfileNameAfterAdd = it },
                 onFocusPromptTitleAfterAddChange = { localState.focusPromptTitleAfterAdd = it },
                 onMessage = ::showAiMessage,

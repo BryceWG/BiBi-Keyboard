@@ -28,17 +28,17 @@ class AiPostSettingsViewModel : ViewModel() {
         private const val TAG = "AiPostSettingsVM"
     }
 
-    // State for LLM vendor selection
-    private val _selectedVendor = MutableStateFlow(LlmVendor.SF_FREE)
-    val selectedVendor: StateFlow<LlmVendor> = _selectedVendor.asStateFlow()
-
-    // State for builtin vendor configuration
     data class BuiltinVendorConfig(
+        val vendor: LlmVendor = LlmVendor.SF_FREE,
+        val classifierChannel: JevClassifierProvider = JevClassifierProvider.TYPESAFE,
+        val customModelInputVisible: Boolean = false,
         val apiKey: String = "",
         val model: String = "",
         val temperature: Float = Prefs.DEFAULT_LLM_TEMPERATURE,
         val reasoningCharThreshold: Int = LlmReasoningThreshold.NEVER,
-        val customReasoningParamsEnabled: Boolean = false
+        val customReasoningParamsEnabled: Boolean = false,
+        val reasoningOnJson: String = "",
+        val reasoningOffJson: String = ""
     )
 
     private val _builtinVendorConfig = MutableStateFlow(BuiltinVendorConfig())
@@ -82,9 +82,7 @@ class AiPostSettingsViewModel : ViewModel() {
      */
     private fun loadLlmVendor(prefs: Prefs) {
         try {
-            val vendor = prefs.llmVendor
-            _selectedVendor.value = vendor
-            loadBuiltinVendorConfig(prefs, vendor)
+            _builtinVendorConfig.value = readBuiltinVendorConfig(prefs, prefs.llmVendor)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load LLM vendor", e)
         }
@@ -93,22 +91,25 @@ class AiPostSettingsViewModel : ViewModel() {
     /**
      * Loads builtin vendor configuration for the specified vendor
      */
-    private fun loadBuiltinVendorConfig(prefs: Prefs, vendor: LlmVendor) {
+    private fun readBuiltinVendorConfig(prefs: Prefs, vendor: LlmVendor): BuiltinVendorConfig {
         if (vendor == LlmVendor.CUSTOM || vendor == LlmVendor.SF_FREE) {
-            // Custom uses LlmProvider, SF_FREE uses sfFreeLlmModel
-            _builtinVendorConfig.value = BuiltinVendorConfig()
-            return
+            return BuiltinVendorConfig(vendor = vendor)
         }
-        _builtinVendorConfig.value = BuiltinVendorConfig(
+        val classifierChannel = prefs.jevClassifierProvider
+        return BuiltinVendorConfig(
+            vendor = vendor,
+            classifierChannel = classifierChannel,
             apiKey = prefs.getLlmVendorApiKey(vendor),
             model = if (vendor == LlmVendor.TYPESAFE) {
-                jevModelId(prefs, prefs.jevClassifierProvider)
+                jevModelId(prefs, classifierChannel)
             } else {
                 prefs.getLlmVendorModel(vendor)
             },
             temperature = prefs.getLlmVendorTemperature(vendor),
             reasoningCharThreshold = prefs.getLlmVendorReasoningCharThreshold(vendor),
-            customReasoningParamsEnabled = prefs.getLlmVendorCustomReasoningParamsEnabled(vendor)
+            customReasoningParamsEnabled = prefs.getLlmVendorCustomReasoningParamsEnabled(vendor),
+            reasoningOnJson = prefs.getLlmVendorReasoningParamsOnJson(vendor),
+            reasoningOffJson = prefs.getLlmVendorReasoningParamsOffJson(vendor)
         )
     }
 
@@ -121,8 +122,7 @@ class AiPostSettingsViewModel : ViewModel() {
             if (!vendor.classifierOnly) {
                 prefs.llmVendor = vendor
             }
-            _selectedVendor.value = vendor
-            loadBuiltinVendorConfig(prefs, vendor)
+            _builtinVendorConfig.value = readBuiltinVendorConfig(prefs, vendor)
             Log.d(TAG, "Selected LLM vendor: ${vendor.id}")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to select LLM vendor", e)
@@ -137,8 +137,10 @@ class AiPostSettingsViewModel : ViewModel() {
         if (prefs.jevClassifierProvider == provider) return
         try {
             prefs.jevClassifierProvider = provider
-            if (_selectedVendor.value == LlmVendor.TYPESAFE) {
+            if (_builtinVendorConfig.value.vendor == LlmVendor.TYPESAFE) {
                 _builtinVendorConfig.value = _builtinVendorConfig.value.copy(
+                    classifierChannel = provider,
+                    customModelInputVisible = false,
                     model = jevModelId(prefs, provider)
                 )
             }
@@ -152,7 +154,7 @@ class AiPostSettingsViewModel : ViewModel() {
      */
     fun updateBuiltinApiKey(prefs: Prefs, apiKey: String) {
         rememberPrefs(prefs)
-        val vendor = _selectedVendor.value
+        val vendor = _builtinVendorConfig.value.vendor
         if (vendor == LlmVendor.CUSTOM || vendor == LlmVendor.SF_FREE) return
         try {
             prefs.setLlmVendorApiKey(vendor, apiKey)
@@ -165,9 +167,9 @@ class AiPostSettingsViewModel : ViewModel() {
     /**
      * Updates builtin vendor model
      */
-    fun updateBuiltinModel(prefs: Prefs, model: String) {
+    fun updateBuiltinModel(prefs: Prefs, model: String, customModelInputVisible: Boolean = false) {
         rememberPrefs(prefs)
-        val vendor = _selectedVendor.value
+        val vendor = _builtinVendorConfig.value.vendor
         if (vendor == LlmVendor.CUSTOM || vendor == LlmVendor.SF_FREE) return
         try {
             if (vendor == LlmVendor.TYPESAFE) {
@@ -175,10 +177,27 @@ class AiPostSettingsViewModel : ViewModel() {
             } else {
                 prefs.setLlmVendorModel(vendor, model)
             }
-            _builtinVendorConfig.value = _builtinVendorConfig.value.copy(model = model)
+            _builtinVendorConfig.value = _builtinVendorConfig.value.copy(
+                model = model,
+                customModelInputVisible = customModelInputVisible
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update builtin model", e)
         }
+    }
+
+    fun editBuiltinCustomModel() {
+        _builtinVendorConfig.value = _builtinVendorConfig.value.copy(customModelInputVisible = true)
+    }
+
+    fun updateBuiltinReasoningParamsOnJson(prefs: Prefs, json: String) {
+        prefs.setLlmVendorReasoningParamsOnJson(_builtinVendorConfig.value.vendor, json)
+        _builtinVendorConfig.value = _builtinVendorConfig.value.copy(reasoningOnJson = json)
+    }
+
+    fun updateBuiltinReasoningParamsOffJson(prefs: Prefs, json: String) {
+        prefs.setLlmVendorReasoningParamsOffJson(_builtinVendorConfig.value.vendor, json)
+        _builtinVendorConfig.value = _builtinVendorConfig.value.copy(reasoningOffJson = json)
     }
 
     /**
@@ -186,7 +205,7 @@ class AiPostSettingsViewModel : ViewModel() {
      */
     fun updateBuiltinTemperature(prefs: Prefs, temperature: Float) {
         rememberPrefs(prefs)
-        val vendor = _selectedVendor.value
+        val vendor = _builtinVendorConfig.value.vendor
         if (vendor == LlmVendor.CUSTOM || vendor == LlmVendor.SF_FREE) return
         try {
             val coerced = temperature.coerceIn(0f, 2f)
@@ -202,7 +221,7 @@ class AiPostSettingsViewModel : ViewModel() {
      */
     fun updateBuiltinReasoningCharThreshold(prefs: Prefs, threshold: Int) {
         rememberPrefs(prefs)
-        val vendor = _selectedVendor.value
+        val vendor = _builtinVendorConfig.value.vendor
         if (vendor == LlmVendor.CUSTOM || vendor == LlmVendor.SF_FREE) return
         try {
             val coerced = LlmReasoningThreshold.coerce(threshold)
@@ -218,7 +237,7 @@ class AiPostSettingsViewModel : ViewModel() {
      */
     fun updateBuiltinCustomReasoningParamsEnabled(prefs: Prefs, enabled: Boolean) {
         rememberPrefs(prefs)
-        val vendor = _selectedVendor.value
+        val vendor = _builtinVendorConfig.value.vendor
         if (vendor == LlmVendor.CUSTOM || vendor == LlmVendor.SF_FREE) return
         try {
             prefs.setLlmVendorCustomReasoningParamsEnabled(vendor, enabled)

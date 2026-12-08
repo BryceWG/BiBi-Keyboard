@@ -112,7 +112,7 @@ internal fun TypeSafeLlmSection(
             count = primaryGroupCount,
             onClick = onChooseModel
         )
-        if (typeSafeCustomModelVisible(channel, model, customModelInputVisible)) {
+        if (customModelInputVisible) {
             AiTextField(
                 uiMode = uiMode,
                 value = model,
@@ -126,20 +126,9 @@ internal fun TypeSafeLlmSection(
     AiBodyText(uiMode = uiMode, textRes = R.string.helper_prompt_selection_jev_only)
 }
 
-/** TypeSafe 渠道在模型行之下是否展示自定义模型 ID 输入框；CUSTOM 渠道自带模型输入框。 */
-internal fun typeSafeCustomModelVisible(
-    channel: JevClassifierProvider,
-    model: String,
-    customModelInputVisible: Boolean
-): Boolean {
-    if (channel == JevClassifierProvider.CUSTOM) return false
-    return customModelInputVisible || model !in channel.presetModelIds()
-}
-
 /** TypeSafe 渠道主配置组行数：渠道 + API Key + [账号 ID / endpoint] + 模型 [+ 自定义模型]。 */
 internal fun typeSafeLlmPrimaryItemCount(
     channel: JevClassifierProvider,
-    model: String,
     customModelInputVisible: Boolean
 ): Int {
     val base = when (channel) {
@@ -150,7 +139,7 @@ internal fun typeSafeLlmPrimaryItemCount(
         JevClassifierProvider.OPENROUTER -> 3
         JevClassifierProvider.CLOUDFLARE, JevClassifierProvider.CUSTOM -> 4
     }
-    return base + if (typeSafeCustomModelVisible(channel, model, customModelInputVisible)) 1 else 0
+    return base + if (channel != JevClassifierProvider.CUSTOM && customModelInputVisible) 1 else 0
 }
 
 private fun setJevApiKey(prefs: Prefs, provider: JevClassifierProvider, value: String) {
@@ -168,8 +157,6 @@ private fun setJevApiKey(prefs: Prefs, provider: JevClassifierProvider, value: S
 @Composable
 internal fun SfFreeLlmSection(
     uiMode: BibiUiMode,
-    presetModels: List<String>,
-    staticModels: List<String>,
     sfUseFreeService: Boolean,
     sfApiKey: String,
     sfModel: String,
@@ -180,18 +167,9 @@ internal fun SfFreeLlmSection(
     actions: AiVendorActions,
     onShowAdvancedParams: () -> Unit
 ) {
-    val showCustomModel =
-        customModelInputVisible || (sfModel.isNotBlank() && !presetModels.contains(sfModel))
-    val showCustomReasoningParams = sfModel.isNotBlank() && !staticModels.contains(sfModel)
-    val showReasoning =
-        LlmVendor.SF_FREE.supportsReasoningControl(sfModel) || showCustomReasoningParams
-
     var itemIndex = primaryIndexOffset
     val itemCount = primaryGroupCount ?: sfFreeLlmPrimaryItemCount(
-        presetModels = presetModels,
-        staticModels = staticModels,
         sfUseFreeService = sfUseFreeService,
-        sfModel = sfModel,
         customModelInputVisible = customModelInputVisible
     )
     AiSwitchPreference(
@@ -224,7 +202,7 @@ internal fun SfFreeLlmSection(
         onTrailingActionClick = if (!sfUseFreeService) actions.onFetchModels else null,
         onClick = actions.onShowModelDialog
     )
-    if (showCustomModel) {
+    if (customModelInputVisible) {
         AiTextField(
             uiMode = uiMode,
             value = sfModel,
@@ -234,23 +212,13 @@ internal fun SfFreeLlmSection(
             count = itemCount
         )
     }
-    if (!sfUseFreeService) {
-        AiActionPreference(
-            id = "more_params",
-            titleRes = R.string.label_llm_more_params,
-            index = itemIndex,
-            count = itemCount,
-            onClick = onShowAdvancedParams
-        )
-    } else if (showReasoning) {
-        AiActionPreference(
-            id = "more_params",
-            titleRes = R.string.label_llm_more_params,
-            index = itemIndex,
-            count = itemCount,
-            onClick = onShowAdvancedParams
-        )
-    }
+    AiActionPreference(
+        id = "more_params",
+        titleRes = R.string.label_llm_more_params,
+        index = itemIndex,
+        count = itemCount,
+        onClick = onShowAdvancedParams
+    )
     AiBodyText(uiMode = uiMode, textRes = R.string.sf_free_register_hint)
     AiButtonRow(uiMode = uiMode) {
         AiButton(uiMode = uiMode, textRes = R.string.btn_get_api_key, onClick = actions.onOpenRegister)
@@ -272,7 +240,6 @@ internal fun BuiltinLlmSection(
     uiMode: BibiUiMode,
     vendor: LlmVendor,
     config: AiPostSettingsViewModel.BuiltinVendorConfig,
-    presetModels: List<String>,
     customModelInputVisible: Boolean,
     testEnabled: Boolean,
     onApiKeyChange: (String) -> Unit,
@@ -286,17 +253,8 @@ internal fun BuiltinLlmSection(
     onShowAdvancedParams: () -> Unit
 ) {
     val displayModel = config.model.ifBlank { vendor.defaultModel }
-    val isPresetModel = displayModel.isNotBlank() && presetModels.contains(displayModel)
-    val showCustomModel =
-        customModelInputVisible || (displayModel.isNotBlank() && !isPresetModel)
-
     var itemIndex = primaryIndexOffset
-    val itemCount = primaryGroupCount ?: builtinLlmPrimaryItemCount(
-        vendor = vendor,
-        config = config,
-        presetModels = presetModels,
-        customModelInputVisible = customModelInputVisible
-    )
+    val itemCount = primaryGroupCount ?: builtinLlmPrimaryItemCount(customModelInputVisible)
     AiTextField(
         uiMode = uiMode,
         value = config.apiKey,
@@ -317,25 +275,23 @@ internal fun BuiltinLlmSection(
         onTrailingActionClick = onFetchModels,
         onClick = onChooseModel
     )
-    if (showCustomModel) {
+    if (customModelInputVisible) {
         AiTextField(
             uiMode = uiMode,
-            value = displayModel,
+            value = config.model,
             onValueChange = onCustomModelChange,
             label = stringResource(R.string.label_custom_model_id),
             index = itemIndex++,
             count = itemCount
         )
     }
-    if (builtinLlmAdvancedParamsVisible(vendor, displayModel)) {
-        AiActionPreference(
-            id = "more_params",
-            titleRes = R.string.label_llm_more_params,
-            index = itemIndex,
-            count = itemCount,
-            onClick = onShowAdvancedParams
-        )
-    }
+    AiActionPreference(
+        id = "more_params",
+        titleRes = R.string.label_llm_more_params,
+        index = itemIndex,
+        count = itemCount,
+        onClick = onShowAdvancedParams
+    )
     AiButtonRow(uiMode = uiMode) {
         if (vendor.registerUrl.isNotBlank()) {
             AiButton(uiMode = uiMode, textRes = R.string.btn_llm_register, onClick = onOpenRegister)
@@ -467,7 +423,6 @@ internal fun ReasoningSection(
     uiMode: BibiUiMode,
     threshold: Int,
     alwaysUsesReasoning: Boolean,
-    showParams: Boolean,
     customParamsEnabled: Boolean,
     onThresholdChange: (Int) -> Unit,
     onCustomParamsEnabledChange: (Boolean) -> Unit,
@@ -512,38 +467,36 @@ internal fun ReasoningSection(
             R.string.helper_ai_reasoning_threshold
         }
     )
-    if (showParams) {
-        var itemIndex = 0
-        val itemCount = 1 + (if (customParamsEnabled) 2 else 0)
-        AiSwitchPreference(
-            id = "custom_reasoning_params",
-            titleRes = R.string.label_custom_reasoning_params,
-            checked = customParamsEnabled,
+    var itemIndex = 0
+    val itemCount = 1 + (if (customParamsEnabled) 2 else 0)
+    AiSwitchPreference(
+        id = "custom_reasoning_params",
+        titleRes = R.string.label_custom_reasoning_params,
+        checked = customParamsEnabled,
+        index = itemIndex++,
+        count = itemCount,
+        onCheckedChange = onCustomParamsEnabledChange
+    )
+    if (customParamsEnabled) {
+        AiTextField(
+            uiMode = uiMode,
+            value = onJson,
+            onValueChange = onOnJsonChange,
+            label = stringResource(R.string.label_reasoning_params_on_json),
+            singleLine = false,
             index = itemIndex++,
-            count = itemCount,
-            onCheckedChange = onCustomParamsEnabledChange
+            count = itemCount
         )
-        if (customParamsEnabled) {
-            AiTextField(
-                uiMode = uiMode,
-                value = onJson,
-                onValueChange = onOnJsonChange,
-                label = stringResource(R.string.label_reasoning_params_on_json),
-                singleLine = false,
-                index = itemIndex++,
-                count = itemCount
-            )
-            AiTextField(
-                uiMode = uiMode,
-                value = offJson,
-                onValueChange = onOffJsonChange,
-                label = stringResource(R.string.label_reasoning_params_off_json),
-                singleLine = false,
-                index = itemIndex,
-                count = itemCount
-            )
-            AiBodyText(uiMode = uiMode, textRes = R.string.hint_reasoning_params_json)
-        }
+        AiTextField(
+            uiMode = uiMode,
+            value = offJson,
+            onValueChange = onOffJsonChange,
+            label = stringResource(R.string.label_reasoning_params_off_json),
+            singleLine = false,
+            index = itemIndex,
+            count = itemCount
+        )
+        AiBodyText(uiMode = uiMode, textRes = R.string.hint_reasoning_params_json)
     }
 }
 
@@ -563,48 +516,10 @@ internal data class AiVendorActions(
     val onTestHaptic: () -> Unit = {}
 )
 
-internal fun sfFreeLlmPrimaryItemCount(
-    presetModels: List<String>,
-    staticModels: List<String>,
-    sfUseFreeService: Boolean,
-    sfModel: String,
-    customModelInputVisible: Boolean
-): Int {
-    val showCustomModel =
-        customModelInputVisible || (sfModel.isNotBlank() && !presetModels.contains(sfModel))
-    val showCustomReasoningParams = sfModel.isNotBlank() && !staticModels.contains(sfModel)
-    val showReasoning =
-        LlmVendor.SF_FREE.supportsReasoningControl(sfModel) || showCustomReasoningParams
-    val showAdvancedParams = llmAdvancedParamsVisible(
-        hasTemperature = !sfUseFreeService,
-        hasReasoning = showReasoning
-    )
-    return 1 +
-        (if (!sfUseFreeService) 1 else 0) +
-        1 +
-        (if (showCustomModel) 1 else 0) +
-        (if (showAdvancedParams) 1 else 0)
-}
+internal fun sfFreeLlmPrimaryItemCount(sfUseFreeService: Boolean, customModelInputVisible: Boolean): Int = 3 +
+    (if (!sfUseFreeService) 1 else 0) +
+    (if (customModelInputVisible) 1 else 0)
 
-internal fun builtinLlmPrimaryItemCount(
-    vendor: LlmVendor,
-    config: AiPostSettingsViewModel.BuiltinVendorConfig,
-    presetModels: List<String>,
-    customModelInputVisible: Boolean
-): Int {
-    val displayModel = config.model.ifBlank { vendor.defaultModel }
-    val isPresetModel = displayModel.isNotBlank() && presetModels.contains(displayModel)
-    val showCustomModel =
-        customModelInputVisible || (displayModel.isNotBlank() && !isPresetModel)
-    return 2 +
-        (if (showCustomModel) 1 else 0) +
-        (if (builtinLlmAdvancedParamsVisible(vendor, displayModel)) 1 else 0)
-}
-
-private fun builtinLlmAdvancedParamsVisible(vendor: LlmVendor, model: String): Boolean = vendor.supportsTemperature(model) ||
-    vendor.supportsReasoningControl(model) ||
-    model !in vendor.modelsWithLegacyPresets
+internal fun builtinLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 3 + (if (customModelInputVisible) 1 else 0)
 
 internal fun customLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 6 + (if (customModelInputVisible) 1 else 0)
-
-internal fun llmAdvancedParamsVisible(hasTemperature: Boolean, hasReasoning: Boolean): Boolean = hasTemperature || hasReasoning

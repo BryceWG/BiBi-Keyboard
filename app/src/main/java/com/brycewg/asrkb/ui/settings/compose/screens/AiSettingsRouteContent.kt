@@ -138,14 +138,7 @@ internal fun AiSettingsRouteContent(
                         sfReasoningOnJson = sfReasoningOnJson,
                         sfReasoningOffJson = sfReasoningOffJson,
                         sfTemperature = sfTemperature,
-                        sfPresetModels = sfPresetModels,
-                        sfStaticModels = sfStaticModels,
-                        builtinPresetModels = builtinPresetModels,
-                        typesafeChannel = typesafeChannel,
                         sfCustomModelInputVisible = sfCustomModelInputVisible,
-                        builtinCustomModelInputVisible = builtinCustomModelInputVisible,
-                        builtinReasoningOnJson = builtinReasoningOnJson,
-                        builtinReasoningOffJson = builtinReasoningOffJson,
                         sfCustomReasoningParamsEnabled = sfCustomReasoningParamsEnabled,
                         customModelInputVisible = customModelInputVisible,
                         focusProfileNameAfterAdd = focusProfileNameAfterAdd,
@@ -280,10 +273,9 @@ internal fun AiSettingsRouteContent(
                             onShowBuiltinModelDialog()
                         },
                         onBuiltinCustomModelChange = { value ->
-                            onBuiltinCustomModelInputVisibleChange(true)
-                            viewModel.updateBuiltinModel(prefs, value)
+                            viewModel.updateBuiltinModel(prefs, value, customModelInputVisible = true)
                         },
-                        onTypesafeChannelChange = onTypesafeChannelChange,
+                        onTypesafeChannelChange = { viewModel.selectClassifierChannel(prefs, it) },
                         onFetchBuiltinModels = {
                             onFetchModels(
                                 selectedVendor.endpoint,
@@ -297,12 +289,10 @@ internal fun AiSettingsRouteContent(
                             viewModel.updateBuiltinCustomReasoningParamsEnabled(prefs, checked)
                         },
                         onBuiltinReasoningOnJsonChange = { value ->
-                            onBuiltinReasoningOnJsonChange(value)
-                            prefs.setLlmVendorReasoningParamsOnJson(selectedVendor, value)
+                            viewModel.updateBuiltinReasoningParamsOnJson(prefs, value)
                         },
                         onBuiltinReasoningOffJsonChange = { value ->
-                            onBuiltinReasoningOffJsonChange(value)
-                            prefs.setLlmVendorReasoningParamsOffJson(selectedVendor, value)
+                            viewModel.updateBuiltinReasoningParamsOffJson(prefs, value)
                         },
                         onBuiltinTemperatureChange = { value ->
                             val next = value.coerceIn(

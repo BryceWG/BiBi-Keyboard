@@ -41,8 +41,7 @@ enum class LlmVendor(
     /** How this vendor controls reasoning/thinking mode */
     val reasoningMode: ReasoningMode = ReasoningMode.NONE,
     /** Models that support reasoning control (empty = all models) */
-    val reasoningModels: Set<String> = emptySet(),
-    legacyPresetModels: List<String> = emptyList()
+    val reasoningModels: Set<String> = emptySet()
 ) {
     /** SiliconFlow - supports free tier and paid API */
     SF_FREE(
@@ -79,11 +78,6 @@ enum class LlmVendor(
             "Qwen/Qwen3-235B-A22B-Thinking-2507",
             "deepseek-ai/DeepSeek-V3.1-Terminus",
             "deepseek-ai/DeepSeek-V3.2",
-            "zai-org/GLM-4.6"
-        ),
-        legacyPresetModels = listOf(
-            "Qwen/Qwen3-30B-A3B-Thinking-2507",
-            "Qwen/Qwen3-235B-A22B-Instruct-2507",
             "zai-org/GLM-4.6"
         )
     ),
@@ -141,14 +135,6 @@ enum class LlmVendor(
             "gemini-2.5-pro",
             "gemini-3-flash-preview",
             "gemini-3-pro-preview"
-        ),
-        legacyPresetModels = listOf(
-            "gemini-2.0-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-2.5-pro",
-            "gemini-3-flash-preview",
-            "gemini-3-pro-preview"
         )
     ),
 
@@ -169,10 +155,6 @@ enum class LlmVendor(
             "deepseek-v4-flash",
             "deepseek-v4-flash-vision-exp",
             "deepseek-v4-pro"
-        ),
-        legacyPresetModels = listOf(
-            "deepseek-chat",
-            "deepseek-reasoner"
         )
     ),
 
@@ -192,11 +174,7 @@ enum class LlmVendor(
         temperatureMin = 0f,
         temperatureMax = 1f,
         reasoningMode = ReasoningMode.REASONING_EFFORT,
-        reasoningModels = setOf("kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"),
-        legacyPresetModels = listOf(
-            "kimi-k2-0905-preview",
-            "kimi-k2-thinking"
-        )
+        reasoningModels = setOf("kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed")
     ),
 
     /** Zhipu GLM */
@@ -263,13 +241,6 @@ enum class LlmVendor(
             "doubao-seed-1-6-flash-250828",
             "deepseek-v3-1-terminus",
             "deepseek-v3-2-251201"
-        ),
-        legacyPresetModels = listOf(
-            "doubao-seed-1-6-lite-251015",
-            "doubao-seed-1-6-251015",
-            "doubao-seed-1-6-flash-250828",
-            "deepseek-v3-1-terminus",
-            "deepseek-v3-2-251201"
         )
     ),
 
@@ -292,12 +263,6 @@ enum class LlmVendor(
             "qwen/qwen3-32b",
             "openai/gpt-oss-120b",
             "openai/gpt-oss-20b"
-        ),
-        legacyPresetModels = listOf(
-            "moonshotai/kimi-k2-instruct-0905",
-            "qwen/qwen3-32b",
-            "llama-3.3-70b-versatile",
-            "meta-llama/llama-4-maverick-17b-128e-instruct"
         )
     ),
 
@@ -313,14 +278,7 @@ enum class LlmVendor(
         temperatureMin = 0f,
         temperatureMax = 1.5f,
         reasoningMode = ReasoningMode.REASONING_EFFORT,
-        reasoningModels = setOf("gpt-oss-120b", "qwen-3.8-27b"),
-        legacyPresetModels = listOf(
-            "llama3.1-8b",
-            "llama-3.3-70b",
-            "qwen-3-32b",
-            "qwen-3-235b-a22b-instruct-2507",
-            "zai-glm-4.6"
-        )
+        reasoningModels = setOf("gpt-oss-120b", "qwen-3.8-27b")
     ),
 
     /** OhMyGPT - multi-provider relay */
@@ -357,20 +315,6 @@ enum class LlmVendor(
             "claude-sonnet-4-5",
             "gpt-5-mini",
             "gpt-5-nano"
-        ),
-        legacyPresetModels = listOf(
-            "gpt-4o-mini",
-            "gpt-4o",
-            "gpt-4.1-mini",
-            "gpt-4.1-nano",
-            "gpt-4.1",
-            "gpt-5-mini",
-            "gpt-5-nano",
-            "gemini-2.0-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.5-flash",
-            "claude-haiku-4-5",
-            "claude-sonnet-4-5"
         )
     ),
 
@@ -485,9 +429,6 @@ enum class LlmVendor(
 
     val classifierOnly: Boolean
         get() = this == TYPESAFE
-
-    // 已移出选择器的预设仍使用内置参数，避免套用为其他模型保存的自定义 JSON。
-    internal val modelsWithLegacyPresets: List<String> = models + legacyPresetModels
 
     internal fun supportsTemperature(model: String): Boolean = when (this) {
         OPENAI, MOONSHOT -> model !in reasoningModels
