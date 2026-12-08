@@ -17,7 +17,7 @@ import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.clipboard.SystemClipboardActor
 import com.brycewg.asrkb.clipboard.SystemClipboardPortFactory
 import com.brycewg.asrkb.store.FloatingBallAction
-import com.brycewg.asrkb.store.FloatingBallTrigger
+import com.brycewg.asrkb.store.FloatingMenuAction
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.store.floatingWritePackageNames
@@ -983,12 +983,14 @@ internal class FloatingAsrInteractionController(
     }
 
     private fun onTapMenu() {
+        val items = buildRadialMenuItems()
+        if (items.isEmpty()) return
         cancelEdgeHandleAutoHide()
         viewManager.animateRevealFromEdgeIfNeeded()
         menuController.showRadialMenu(
             viewManager.getBallCenterSnapshot(),
             getMenuAlphaOrDefault(),
-            buildRadialMenuItems()
+            items
         ) { updateVisibilityByPref("radial_dismiss") }
         updateVisibilityByPref("radial_show")
     }
@@ -1071,9 +1073,14 @@ internal class FloatingAsrInteractionController(
 
         if (menuController.isDragSessionActive()) return
 
+        val items = buildRadialMenuItems()
+        if (items.isEmpty()) {
+            touchActiveGuard = false
+            updateVisibilityByPref("radial_drag_empty")
+            return
+        }
         val center = viewManager.getBallCenterSnapshot()
         val alpha = getMenuAlphaOrDefault()
-        val items = buildRadialMenuItems()
 
         val shown = menuController.showRadialMenuForDrag(center, alpha, items) {
             touchActiveGuard = false
@@ -1592,127 +1599,62 @@ internal class FloatingAsrInteractionController(
             if (enabled) R.string.label_radial_disable_compatibility else R.string.label_radial_enable_compatibility,
             name
         )
-        return FloatingMenuHelper.MenuItem(R.drawable.ic_floating_compatibility_allowlist, label, label) {
+        return FloatingMenuHelper.MenuItem(FloatingMenuAction.Compatibility.iconRes, label, label) {
             val packages = floatingWritePackageNames(prefs.floatingWriteCompatibilityPackages)
             val updated = if (enabled) packages - packageName else packages + packageName
             prefs.floatingWriteCompatibilityPackages = updated.joinToString("\n")
         }
     }
 
-    private fun buildRadialMenuItems(): List<FloatingMenuHelper.MenuItem> = buildList {
-        add(
-            FloatingMenuHelper.MenuItem(
-                R.drawable.article,
-                context.getString(R.string.label_radial_switch_prompt),
-                context.getString(R.string.label_radial_switch_prompt)
-            ) { onPickPromptPresetFromMenu() }
-        )
-        add(
-            FloatingMenuHelper.MenuItem(
-                R.drawable.waveform,
-                context.getString(R.string.label_radial_switch_asr),
-                context.getString(R.string.label_radial_switch_asr)
-            ) { onPickAsrVendor() }
-        )
-        add(
-            FloatingMenuHelper.MenuItem(
-                R.drawable.keyboard,
-                context.getString(R.string.label_radial_switch_ime),
-                context.getString(R.string.label_radial_switch_ime)
-            ) { invokeImePickerFromMenu() }
-        )
-        if (FloatingBallTrigger.MoveMenuItem in prefs.floatingBallGestureBindings.move) {
-            add(
-                FloatingMenuHelper.MenuItem(
-                    R.drawable.arrows_out_cardinal,
-                    context.getString(R.string.label_radial_move),
-                    context.getString(R.string.label_radial_move)
-                ) { enterMoveMode() }
-            )
-        }
-        add(
-            FloatingMenuHelper.MenuItem(
-                if (try {
-                        prefs.autoStopOnSilenceEnabled
-                    } catch (_: Throwable) {
-                        false
-                    }
-                ) {
-                    R.drawable.hand_palm_fill
-                } else {
-                    R.drawable.hand_palm
-                },
-                context.getString(R.string.label_radial_toggle_silence_autostop),
-                context.getString(R.string.label_radial_toggle_silence_autostop)
-            ) { toggleAutoStopSilenceFromMenu() }
-        )
-        add(
-            FloatingMenuHelper.MenuItem(
-                if (try {
-                        prefs.postProcessEnabled
-                    } catch (_: Throwable) {
-                        false
-                    }
-                ) {
-                    R.drawable.magic_wand_fill
-                } else {
-                    R.drawable.magic_wand
-                },
-                context.getString(R.string.label_radial_postproc),
-                context.getString(R.string.label_radial_postproc)
-            ) { togglePostprocFromMenu() }
-        )
-        if (FloatingBallTrigger.EditMenuItem in prefs.floatingBallGestureBindings.edit) {
-            val label = context.getString(R.string.keyboard_layout_panel_ai_edit)
-            add(
-                FloatingMenuHelper.MenuItem(
-                    R.drawable.pencil_simple_line,
-                    label,
-                    label,
-                    preservesInputFocus = true
-                ) { onAiEditGesture() }
-            )
-        }
-        add(
-            FloatingMenuHelper.MenuItem(
-                R.drawable.textbox,
-                context.getString(R.string.label_radial_open_history),
-                context.getString(R.string.label_radial_open_history)
-            ) { showHistoryPanelFromMenu() }
-        )
+    private fun buildRadialMenuItems(): List<FloatingMenuHelper.MenuItem> {
+        val layout = prefs.floatingMenuLayout
+        val bindings = prefs.floatingBallGestureBindings
+        return layout.order
+            .filter { layout.isEnabled(it, bindings) }
+            .mapNotNull(::buildRadialMenuItem)
+    }
 
-        compatibilityMenuItem()?.let { add(it) }
-
-        if (try {
-                prefs.syncClipboardEnabled
+    private fun buildRadialMenuItem(action: FloatingMenuAction): FloatingMenuHelper.MenuItem? = when (action) {
+        FloatingMenuAction.Prompt -> action.menuItem { onPickPromptPresetFromMenu() }
+        FloatingMenuAction.Asr -> action.menuItem { onPickAsrVendor() }
+        FloatingMenuAction.Ime -> action.menuItem { invokeImePickerFromMenu() }
+        FloatingMenuAction.Move -> action.menuItem { enterMoveMode() }
+        FloatingMenuAction.AutoStop -> {
+            val enabled = try {
+                prefs.autoStopOnSilenceEnabled
             } catch (_: Throwable) {
                 false
             }
-        ) {
-            add(
-                FloatingMenuHelper.MenuItem(
-                    R.drawable.cloud_arrow_up,
-                    context.getString(R.string.label_radial_clipboard_upload),
-                    context.getString(R.string.label_radial_clipboard_upload),
-                    needsWindowFocus = true
-                ) { uploadClipboardOnceFromMenu() }
-            )
-            add(
-                FloatingMenuHelper.MenuItem(
-                    R.drawable.cloud_arrow_down,
-                    context.getString(R.string.label_radial_clipboard_pull),
-                    context.getString(R.string.label_radial_clipboard_pull)
-                ) { pullClipboardOnceFromMenu() }
-            )
+            action.menuItem(iconRes = if (enabled) R.drawable.hand_palm_fill else action.iconRes) {
+                toggleAutoStopSilenceFromMenu()
+            }
         }
+        FloatingMenuAction.Polish -> {
+            val enabled = try {
+                prefs.postProcessEnabled
+            } catch (_: Throwable) {
+                false
+            }
+            action.menuItem(iconRes = if (enabled) R.drawable.magic_wand_fill else action.iconRes) {
+                togglePostprocFromMenu()
+            }
+        }
+        FloatingMenuAction.Edit -> action.menuItem(preservesInputFocus = true) { onAiEditGesture() }
+        FloatingMenuAction.History -> action.menuItem { showHistoryPanelFromMenu() }
+        FloatingMenuAction.Compatibility -> compatibilityMenuItem()
+        FloatingMenuAction.ClipboardUpload -> action.menuItem(needsWindowFocus = true) { uploadClipboardOnceFromMenu() }
+        FloatingMenuAction.ClipboardPull -> action.menuItem { pullClipboardOnceFromMenu() }
+        FloatingMenuAction.Settings -> action.menuItem { openSettingsFromMenu() }
+    }
 
-        add(
-            FloatingMenuHelper.MenuItem(
-                R.drawable.gear,
-                context.getString(R.string.label_radial_open_settings),
-                context.getString(R.string.label_radial_open_settings)
-            ) { openSettingsFromMenu() }
-        )
+    private fun FloatingMenuAction.menuItem(
+        iconRes: Int = this.iconRes,
+        preservesInputFocus: Boolean = false,
+        needsWindowFocus: Boolean = false,
+        onClick: () -> Unit
+    ): FloatingMenuHelper.MenuItem {
+        val label = context.getString(labelRes)
+        return FloatingMenuHelper.MenuItem(iconRes, label, label, preservesInputFocus, needsWindowFocus, onClick)
     }
 
     // ==================== 辅助方法 ====================

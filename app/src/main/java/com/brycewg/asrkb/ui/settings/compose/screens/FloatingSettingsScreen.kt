@@ -55,6 +55,7 @@ private const val FLOATING_TAG = "FloatingSettingsScreen"
 fun FloatingSettingsScreen(
     uiMode: BibiUiMode,
     onBack: () -> Unit,
+    onOpenMenuEditor: () -> Unit,
     onOpenWriteCompatibility: () -> Unit,
     actions: SettingsActionController
 ) {
@@ -443,7 +444,7 @@ fun FloatingSettingsScreen(
 
             item("basic") {
                 FloatingSection(uiMode = uiMode, titleRes = R.string.section_floating_basic) {
-                    val basicItemCount = if (uiState.asrEnabled) 8 else 1
+                    val basicItemCount = if (uiState.asrEnabled) 9 else 1
                     FloatingExplainedSwitch(
                         id = "floating_asr",
                         titleRes = R.string.label_floating_asr,
@@ -487,10 +488,19 @@ fun FloatingSettingsScreen(
                             index = 1,
                             count = basicItemCount
                         )
+                        SettingsPreference(
+                            entry = SettingsEntry.Action(
+                                id = "floating_menu_editor",
+                                titleRes = R.string.label_floating_menu_editor,
+                                onClick = onOpenMenuEditor
+                            ),
+                            index = 2,
+                            count = basicItemCount
+                        )
                         FloatingBallGestureSettings(
                             prefs = prefs,
                             bindings = uiState.gestureBindings,
-                            firstIndex = 2,
+                            firstIndex = 3,
                             count = basicItemCount,
                             onBindingsChanged = { uiState = uiState.copy(gestureBindings = it) }
                         )
@@ -501,7 +511,7 @@ fun FloatingSettingsScreen(
                             valueRange = 30f..100f,
                             step = 5,
                             uiMode = uiMode,
-                            index = 6,
+                            index = 7,
                             count = basicItemCount,
                             onValueChange = { value ->
                                 uiState = uiState.copy(alphaPercent = value.roundFloatingToStep(5))
@@ -520,7 +530,7 @@ fun FloatingSettingsScreen(
                             valueRange = 28f..96f,
                             step = 4,
                             uiMode = uiMode,
-                            index = 7,
+                            index = 8,
                             count = basicItemCount,
                             onValueChange = { value ->
                                 uiState = uiState.copy(sizeDp = value.roundFloatingToStep(4).toInt().coerceIn(28, 96))

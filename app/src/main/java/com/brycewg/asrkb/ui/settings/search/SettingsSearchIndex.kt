@@ -176,6 +176,15 @@ object SettingsSearchIndex {
         }
         item(R.string.label_floating_asr, R.string.section_floating_basic)
         item(R.string.label_floating_only_when_ime_visible, R.string.section_floating_basic)
+        add(
+            DeclarativeEntry(
+                R.string.label_floating_menu_editor,
+                screen,
+                BibiSettingsRoute.FloatingMenuEditor,
+                R.string.section_floating_basic,
+                listOf("menu", "customize", "order", "菜单", "排序")
+            )
+        )
         item(
             R.string.label_floating_hold_to_record,
             R.string.section_floating_basic,

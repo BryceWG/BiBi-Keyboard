@@ -78,6 +78,7 @@ internal object PrefsBackup {
         o.put(KEY_FLOATING_DOCK_FRACTION, floatingBallDockFraction.toDouble())
         o.put(KEY_FLOATING_DOCK_HIDDEN, floatingBallDockHidden)
         o.put(KEY_FLOATING_BALL_GESTURES, floatingBallGestureBindings.encode())
+        o.put(KEY_FLOATING_MENU_LAYOUT, floatingMenuLayout.encode())
         o.put(KEY_FLOATING_RECORDING_SCREEN_ANIM, floatingRecordingScreenAnimEnabled)
         o.put(KEY_FLOATING_RECORDING_STATUS_TOAST, floatingRecordingStatusToastEnabled)
         o.put(KEY_FLOATING_RECORDING_STOP_ON_IME_HIDDEN, floatingRecordingStopOnImeHidden)
@@ -419,6 +420,7 @@ internal object PrefsBackup {
             optInt(KEY_FLOATING_DOCK_SIDE)?.let { floatingBallDockSide = it }
             optFloat(KEY_FLOATING_DOCK_FRACTION)?.let { floatingBallDockFraction = it }
             optBool(KEY_FLOATING_DOCK_HIDDEN)?.let { floatingBallDockHidden = it }
+            optString(KEY_FLOATING_MENU_LAYOUT)?.let { floatingMenuLayout = FloatingMenuLayout.decode(it) }
             val savedGestures = optString(KEY_FLOATING_BALL_GESTURES)
             if (savedGestures != null) {
                 FloatingBallGestureBindings.decode(savedGestures)?.let { floatingBallGestureBindings = it }

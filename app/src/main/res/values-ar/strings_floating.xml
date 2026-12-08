@@ -27,6 +27,11 @@
     <string name="floating_gesture_used_by_edit">مخصّصة للتحرير بالذكاء الاصطناعي</string>
     <string name="floating_ai_edit_started">تم تفعيل وضع التحرير بالذكاء الاصطناعي</string>
     <string name="floating_ai_edit_manual_replace">نُسخت نتيجة التحرير. حدّد النص الأصلي والصقها لاستبداله.</string>
+    <string name="label_floating_menu_editor">تخصيص قائمة الكرة العائمة</string>
+    <string name="floating_menu_drag_item">اسحب لإعادة ترتيب %1$s</string>
+    <string name="floating_menu_move_up">نقل لأعلى</string>
+    <string name="floating_menu_move_down">نقل لأسفل</string>
+    <string name="floating_menu_required_trigger">طريقة التشغيل الوحيدة لهذه الوظيفة</string>
     <string name="label_floating_menu_gestures">إيماءات فتح القائمة</string>
     <string name="option_floating_gesture_double_tap">نقرتان</string>
     <string name="option_floating_gesture_swipe">تمرير مباشر</string>

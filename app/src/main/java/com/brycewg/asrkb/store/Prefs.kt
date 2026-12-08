@@ -618,6 +618,17 @@ class Prefs(context: Context) {
             ?.let(FloatingBallGestureBindings::decode) ?: FloatingBallGestureBindings.Default
         set(value) = sp.edit { putString(KEY_FLOATING_BALL_GESTURES, value.encode()) }
 
+    internal var floatingMenuLayout: FloatingMenuLayout
+        get() = FloatingMenuLayout.decode(sp.getString(KEY_FLOATING_MENU_LAYOUT, "").orEmpty())
+        set(value) = sp.edit { putString(KEY_FLOATING_MENU_LAYOUT, value.encode()) }
+
+    internal fun saveFloatingMenuLayout(layout: FloatingMenuLayout, bindings: FloatingBallGestureBindings) {
+        sp.edit {
+            putString(KEY_FLOATING_MENU_LAYOUT, layout.encode())
+            putString(KEY_FLOATING_BALL_GESTURES, bindings.encode())
+        }
+    }
+
     // 悬浮球、音量键、摇一摇共享的录音设置
     var floatingRecordingScreenAnimEnabled: Boolean
         get() = sp.getBoolean(KEY_FLOATING_RECORDING_SCREEN_ANIM, true)

@@ -27,6 +27,11 @@
     <string name="floating_gesture_used_by_edit">已用于 AI 编辑</string>
     <string name="floating_ai_edit_started">已进入 AI 编辑模式</string>
     <string name="floating_ai_edit_manual_replace">AI 编辑结果已复制，请选中原文后粘贴替换。</string>
+    <string name="label_floating_menu_editor">悬浮球菜单功能编辑</string>
+    <string name="floating_menu_drag_item">拖动排序：%1$s</string>
+    <string name="floating_menu_move_up">上移</string>
+    <string name="floating_menu_move_down">下移</string>
+    <string name="floating_menu_required_trigger">当前是此功能唯一的触发方式</string>
     <string name="label_floating_menu_gestures">菜单手势</string>
     <string name="option_floating_gesture_double_tap">双击</string>
     <string name="option_floating_gesture_swipe">直接滑动</string>

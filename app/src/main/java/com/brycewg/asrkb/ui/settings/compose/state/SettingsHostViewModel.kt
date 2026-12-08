@@ -95,10 +95,10 @@ class SettingsHostViewModel(
         return copy(
             selectedHomeTab = route.homeTabIndex(),
             highlightTargetId = null,
-            backStack = if (route == BibiSettingsRoute.FloatingWriteCompatibility) {
-                listOf(BibiSettingsRoute.Home, BibiSettingsRoute.Floating, route)
-            } else {
-                listOf(BibiSettingsRoute.Home, route)
+            backStack = when (route) {
+                BibiSettingsRoute.FloatingWriteCompatibility,
+                BibiSettingsRoute.FloatingMenuEditor -> listOf(BibiSettingsRoute.Home, BibiSettingsRoute.Floating, route)
+                else -> listOf(BibiSettingsRoute.Home, route)
             }
         )
     }
@@ -116,6 +116,7 @@ class SettingsHostViewModel(
         BibiSettingsRoute.KeyboardLayout,
         BibiSettingsRoute.RecordingTest,
         BibiSettingsRoute.Floating,
+        BibiSettingsRoute.FloatingMenuEditor,
         BibiSettingsRoute.FloatingWriteCompatibility -> 0
 
         BibiSettingsRoute.Asr,

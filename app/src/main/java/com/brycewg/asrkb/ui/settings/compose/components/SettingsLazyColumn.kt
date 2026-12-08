@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,10 +30,12 @@ internal fun SettingsLazyColumn(
     miuixScrollModifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit
 ) {
     if (uiMode == BibiUiMode.Miuix) {
         LazyColumn(
+            state = state,
             modifier = modifier
                 .imePadding()
                 .overScrollVertical()
@@ -43,6 +47,7 @@ internal fun SettingsLazyColumn(
         )
     } else {
         LazyColumn(
+            state = state,
             modifier = modifier.imePadding(),
             contentPadding = contentPadding,
             verticalArrangement = verticalArrangement,

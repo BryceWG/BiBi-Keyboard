@@ -28,6 +28,11 @@
     <string name="floating_gesture_used_by_edit">AI 編集に割り当て済み</string>
     <string name="floating_ai_edit_started">AI 編集モードを開始しました</string>
     <string name="floating_ai_edit_manual_replace">AI 編集結果をコピーしました。元のテキストを選択して貼り付けてください。</string>
+    <string name="label_floating_menu_editor">フローティングボールのメニューを編集</string>
+    <string name="floating_menu_drag_item">%1$s をドラッグして並べ替え</string>
+    <string name="floating_menu_move_up">上に移動</string>
+    <string name="floating_menu_move_down">下に移動</string>
+    <string name="floating_menu_required_trigger">この機能の唯一の起動方法</string>
     <string name="label_floating_menu_gestures">メニュー操作</string>
     <string name="option_floating_gesture_double_tap">ダブルタップ</string>
     <string name="option_floating_gesture_swipe">そのままスワイプ</string>
