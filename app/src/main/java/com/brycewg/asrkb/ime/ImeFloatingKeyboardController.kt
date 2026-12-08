@@ -873,7 +873,7 @@ internal class ImeFloatingKeyboardController(
         val (maxX, maxY) = floatingWindowMaxOffsets(root, targetWidth, targetHeight)
         prefs.imeFloatingKeyboardXFraction = if (maxX > 0) x.coerceIn(0, maxX) / maxX.toFloat() else 0.5f
         prefs.imeFloatingKeyboardYFraction = if (maxY > 0) y.coerceIn(0, maxY) / maxY.toFloat() else 1.0f
-        val baseWidth = defaultFloatingWidth(root, screenWidth(root))
+        val baseWidth = defaultFloatingWidth(screenWidth(root), root.resources.displayMetrics.density)
         if (baseWidth > 0) {
             prefs.imeFloatingKeyboardWidthScale = targetWidth / baseWidth.toFloat()
         }
@@ -911,37 +911,16 @@ internal class ImeFloatingKeyboardController(
         (screenHeight(root) - targetHeight).coerceAtLeast(0)
 
     private fun floatingTargetWidth(root: View, availableWidth: Int): Int {
-        val baseWidth = defaultFloatingWidth(root, availableWidth)
-        val minWidth = floatingMinResizableWidth(root, availableWidth)
-        val maxWidth = floatingMaxResizableWidth(root, availableWidth)
+        val density = root.resources.displayMetrics.density
         activeResizeWidth
             ?.takeIf { isResizing }
-            ?.let { return it.coerceIn(minWidth, maxWidth) }
-        return (baseWidth.toDouble() * prefs.imeFloatingKeyboardWidthScale.toDouble())
-            .coerceIn(minWidth.toDouble(), maxWidth.toDouble())
-            .toInt()
+            ?.let { return it.coerceIn(floatingMinResizableWidth(root, availableWidth), floatingMaxResizableWidth(root, availableWidth)) }
+        return floatingWidth(availableWidth, density, prefs.imeFloatingKeyboardWidthScale)
     }
 
-    private fun defaultFloatingWidth(root: View, availableWidth: Int): Int {
-        val sideMargin = dp(root, FLOATING_SIDE_MARGIN_DP)
-        val maxWidth = dp(root, FLOATING_MAX_WIDTH_DP)
-        val minWidth = dp(root, FLOATING_MIN_WIDTH_DP)
-        return (availableWidth - sideMargin * 2)
-            .coerceAtMost(maxWidth)
-            .coerceAtLeast(minOf(minWidth, availableWidth))
-    }
+    private fun floatingMinResizableWidth(root: View, availableWidth: Int): Int = floatingMinResizableWidth(availableWidth, root.resources.displayMetrics.density)
 
-    private fun floatingMinResizableWidth(root: View, availableWidth: Int): Int = minOf(dp(root, FLOATING_RESIZE_MIN_WIDTH_DP), availableWidth)
-        .coerceAtLeast(1)
-
-    private fun floatingMaxResizableWidth(root: View, availableWidth: Int): Int {
-        val sideMargin = dp(root, FLOATING_SIDE_MARGIN_DP)
-        val defaultWidth = defaultFloatingWidth(root, availableWidth)
-        return (availableWidth - sideMargin * 2)
-            .coerceAtLeast(defaultWidth)
-            .coerceAtMost(availableWidth)
-            .coerceAtLeast(1)
-    }
+    private fun floatingMaxResizableWidth(root: View, availableWidth: Int): Int = floatingMaxResizableWidth(availableWidth, root.resources.displayMetrics.density)
 
     private fun screenWidth(root: View): Int = screenSize(root).width
 
@@ -968,7 +947,33 @@ internal class ImeFloatingKeyboardController(
         return measured.takeIf { it > 0 }
     }
 
-    private companion object {
+    companion object {
+        internal fun floatingWidth(availableWidth: Int, density: Float, widthScale: Float): Int = (defaultFloatingWidth(availableWidth, density).toDouble() * widthScale)
+            .coerceIn(
+                floatingMinResizableWidth(availableWidth, density).toDouble(),
+                floatingMaxResizableWidth(availableWidth, density).toDouble()
+            )
+            .toInt()
+
+        private fun defaultFloatingWidth(availableWidth: Int, density: Float): Int {
+            val sideMargin = (FLOATING_SIDE_MARGIN_DP * density + 0.5f).toInt()
+            val maxWidth = (FLOATING_MAX_WIDTH_DP * density + 0.5f).toInt()
+            val minWidth = (FLOATING_MIN_WIDTH_DP * density + 0.5f).toInt()
+            return (availableWidth - sideMargin * 2)
+                .coerceAtMost(maxWidth)
+                .coerceAtLeast(minOf(minWidth, availableWidth))
+        }
+
+        private fun floatingMinResizableWidth(availableWidth: Int, density: Float): Int = minOf((FLOATING_RESIZE_MIN_WIDTH_DP * density + 0.5f).toInt(), availableWidth).coerceAtLeast(1)
+
+        private fun floatingMaxResizableWidth(availableWidth: Int, density: Float): Int {
+            val sideMargin = (FLOATING_SIDE_MARGIN_DP * density + 0.5f).toInt()
+            return (availableWidth - sideMargin * 2)
+                .coerceAtLeast(defaultFloatingWidth(availableWidth, density))
+                .coerceAtMost(availableWidth)
+                .coerceAtLeast(1)
+        }
+
         private const val FLOATING_MAX_WIDTH_DP = 600f
         private const val FLOATING_MIN_WIDTH_DP = 320f
         private const val FLOATING_RESIZE_MIN_WIDTH_DP = 260f

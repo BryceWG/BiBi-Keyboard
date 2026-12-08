@@ -58,7 +58,6 @@ internal class ClipboardPanelController(
 
     fun show() {
         if (isVisible) return
-        val mainHeight = views.layoutMainKeyboard?.height
 
         views.layoutMainKeyboard?.visibility = View.GONE
         views.groupMicStatus?.visibility = View.GONE
@@ -70,11 +69,6 @@ internal class ClipboardPanelController(
         if (panel != null) {
             themeStyler.applyKeyboardBackgroundColor(panel)
             panel.visibility = View.VISIBLE
-            if (mainHeight != null && mainHeight > 0) {
-                val lp = panel.layoutParams
-                lp.height = mainHeight
-                panel.layoutParams = lp
-            }
         }
         isVisible = true
     }

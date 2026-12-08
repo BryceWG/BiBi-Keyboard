@@ -5,6 +5,7 @@
  */
 package com.brycewg.asrkb.ime.layout
 
+import android.graphics.Region
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -19,13 +20,17 @@ import com.brycewg.asrkb.ime.ImeKeyboardViewFactory
 object KeyboardLayoutRuntimeApplier {
     private const val KEY_MARGIN_DP = 6f
 
-    fun applyAll(root: View, bundle: KeyboardLayoutBundle, scale: Float): Boolean {
+    fun applyAll(root: View, bundle: KeyboardLayoutBundle, scale: Float, docked: Boolean): Boolean {
         val mainPanelVisible = root.findViewById<View>(R.id.layoutMainKeyboard)?.visibility == View.VISIBLE
+        val maxPanelHeight = maxPanelHeight(root.resources.configuration.screenHeightDp, root.resources.displayMetrics.density)
         val changedMain = applyPanel(
             root = root,
             container = root.findViewById(R.id.keyboardLayoutCanvas),
             layout = bundle.main,
             scale = scale,
+            maxHeight = maxPanelHeight,
+            // A taller recording overlay grows upward when docked. Keep the main keys under the finger.
+            anchorMainToBottom = docked,
             extraViews = mapOf("mic" to root.findViewById(R.id.groupMicStatus)),
             isPlacedViewVisible = { view -> view.id != R.id.groupMicStatus || mainPanelVisible }
         )
@@ -33,13 +38,15 @@ object KeyboardLayoutRuntimeApplier {
             root = root,
             container = root.findViewById(R.id.layoutAiEditPanel),
             layout = bundle.aiEdit,
-            scale = scale
+            scale = scale,
+            maxHeight = maxPanelHeight
         )
         val changedRecording = applyPanel(
             root = root,
             container = root.findViewById(R.id.rowRecordingGestures),
             layout = bundle.recording,
-            scale = scale
+            scale = scale,
+            maxHeight = maxPanelHeight
         )
         if (mainPanelVisible) {
             root.findViewById<View>(R.id.groupMicStatus)?.bringToFront()
@@ -52,18 +59,19 @@ object KeyboardLayoutRuntimeApplier {
         container: View?,
         layout: KeyboardLayout,
         scale: Float,
+        maxHeight: Int,
+        anchorMainToBottom: Boolean = false,
         extraViews: Map<String, View?> = emptyMap(),
         isPlacedViewVisible: (View) -> Boolean = { true }
     ): Boolean {
         val frame = container as? FrameLayout ?: return false
         val registry = BlockDefRegistry.default
         val width = resolveFrameWidth(frame, root) ?: return false
-        val margin = dp(root, KEY_MARGIN_DP * scale)
-        val cellWidth = width.toFloat() / layout.gridSize.cols.toFloat()
-        val cellHeight = cellWidth * scale
-        val targetHeight = (cellHeight * layout.gridSize.rows).toInt()
+        val geometry = PanelGeometry(layout.gridSize, width, maxHeight, scale, root.resources.displayMetrics.density)
+        val targetHeight = geometry.height
         var changed = setSize(frame, ViewGroup.LayoutParams.MATCH_PARENT, targetHeight)
-        changed = resetFrameTopMargin(frame) || changed
+        val frameGravity = if (anchorMainToBottom) Gravity.BOTTOM else Gravity.TOP
+        changed = alignPanel(frame, frameGravity) || changed
 
         val placedViewIds = mutableSetOf<Int>()
         val placedDynamicViews = mutableSetOf<View>()
@@ -83,21 +91,19 @@ object KeyboardLayoutRuntimeApplier {
                 view.text = title
                 view.contentDescription = title
             }
-            val placement = block.placement.snapped()
-            val left = (placement.col * cellWidth).toInt() + margin / 2
-            val top = (placement.row * cellHeight).toInt() + margin / 2
-            val blockWidth = (placement.width * cellWidth).toInt() - margin
-            val blockHeight = (placement.height * cellHeight).toInt() - margin
+            val bounds = geometry.bounds(block.placement)
             val micBounds = if (view.id == R.id.btnAiPanelMic) {
-                scaledMicBounds(left, top, blockWidth, blockHeight)
+                scaledMicBounds(bounds.left, bounds.top, bounds.width, bounds.height)
             } else {
-                PlacedBounds(left, top, blockWidth, blockHeight)
+                bounds
             }
+            val anchorToBottom = anchorMainToBottom && view.id == R.id.groupMicStatus
             changed = placeView(
                 view = view,
                 preferredParent = frame,
                 left = micBounds.left,
-                top = micBounds.top,
+                verticalOffset = if (anchorToBottom) targetHeight - micBounds.top - micBounds.height else micBounds.top,
+                anchorToBottom = anchorToBottom,
                 width = micBounds.width,
                 height = micBounds.height,
                 visible = isPlacedViewVisible(view)
@@ -114,6 +120,50 @@ object KeyboardLayoutRuntimeApplier {
         }
         hideUnplacedDynamicBlockViews(frame, layout.panel, placedDynamicViews)
         return changed
+    }
+
+    internal fun recordingCoversMic(
+        bundle: KeyboardLayoutBundle,
+        width: Int,
+        screenHeightDp: Int,
+        density: Float,
+        scale: Float,
+        docked: Boolean
+    ): Boolean {
+        val mic = bundle.main.blocks.first { it.defId == "mic" }
+        val maxHeight = maxPanelHeight(screenHeightDp, density)
+        val main = PanelGeometry(bundle.main.gridSize, width, maxHeight, scale, density)
+        val recording = PanelGeometry(bundle.recording.gridSize, width, maxHeight, scale, density)
+        val bounds = main.bounds(mic.placement)
+        // The recording layer is top-aligned. A docked main panel is bottom-aligned within the same frame.
+        val mainOffset = if (docked) (recording.height - main.height).coerceAtLeast(0) else 0
+        val top = bounds.top + mainOffset
+        val exposed = Region(bounds.left, top, bounds.left + bounds.width, top + bounds.height)
+        for (block in bundle.recording.blocks) {
+            val cover = recording.bounds(block.placement)
+            exposed.op(cover.left, cover.top, cover.left + cover.width, cover.top + cover.height, Region.Op.DIFFERENCE)
+            if (exposed.isEmpty) return true
+        }
+        return false
+    }
+
+    private fun maxPanelHeight(screenHeightDp: Int, density: Float): Int = (screenHeightDp * density / 2f + 0.5f).toInt()
+
+    private class PanelGeometry(grid: GridSize, width: Int, maxHeight: Int, scale: Float, density: Float) {
+        private val margin = (KEY_MARGIN_DP * scale * density + 0.5f).toInt()
+        private val cellWidth = width.toFloat() / grid.cols
+        val height = (cellWidth * scale * grid.rows).toInt().coerceAtMost(maxHeight)
+        private val cellHeight = height.toFloat() / grid.rows
+
+        fun bounds(placement: BlockPlacement): PlacedBounds {
+            val snapped = placement.snapped()
+            return PlacedBounds(
+                left = (snapped.col * cellWidth).toInt() + margin / 2,
+                top = (snapped.row * cellHeight).toInt() + margin / 2,
+                width = ((snapped.width * cellWidth).toInt() - margin).coerceAtLeast(1),
+                height = ((snapped.height * cellHeight).toInt() - margin).coerceAtLeast(1)
+            )
+        }
     }
 
     internal data class PlacedBounds(
@@ -184,7 +234,8 @@ object KeyboardLayoutRuntimeApplier {
         view: View,
         preferredParent: FrameLayout,
         left: Int,
-        top: Int,
+        verticalOffset: Int,
+        anchorToBottom: Boolean,
         width: Int,
         height: Int,
         visible: Boolean
@@ -203,12 +254,22 @@ object KeyboardLayoutRuntimeApplier {
         val finalHeight = height.coerceAtLeast(1)
         val lp = (view.layoutParams as? FrameLayout.LayoutParams)
             ?: FrameLayout.LayoutParams(finalWidth, finalHeight)
-        if (lp.width != finalWidth || lp.height != finalHeight || lp.leftMargin != left || lp.topMargin != top) {
+        val gravity = Gravity.START or (if (anchorToBottom) Gravity.BOTTOM else Gravity.TOP)
+        val top = if (anchorToBottom) 0 else verticalOffset
+        val bottom = if (anchorToBottom) verticalOffset else 0
+        if (lp.width != finalWidth ||
+            lp.height != finalHeight ||
+            lp.leftMargin != left ||
+            lp.topMargin != top ||
+            lp.bottomMargin != bottom ||
+            lp.gravity != gravity
+        ) {
             lp.width = finalWidth
             lp.height = finalHeight
             lp.leftMargin = left
             lp.topMargin = top
-            lp.gravity = Gravity.START or Gravity.TOP
+            lp.bottomMargin = bottom
+            lp.gravity = gravity
             view.layoutParams = lp
             changed = true
         }
@@ -277,16 +338,15 @@ object KeyboardLayoutRuntimeApplier {
         return true
     }
 
-    private fun resetFrameTopMargin(view: View): Boolean {
+    private fun alignPanel(view: View, gravity: Int): Boolean {
         val lp = view.layoutParams as? FrameLayout.LayoutParams ?: return false
-        if (lp.topMargin == 0 && lp.leftMargin == 0) return false
+        if (lp.topMargin == 0 && lp.leftMargin == 0 && lp.gravity == gravity) return false
         lp.topMargin = 0
         lp.leftMargin = 0
+        lp.gravity = gravity
         view.layoutParams = lp
         return true
     }
-
-    private fun dp(view: View, value: Float): Int = (value * view.resources.displayMetrics.density + 0.5f).toInt()
 
     private fun findDynamicBlockView(frame: FrameLayout, panel: KeyboardLayoutPanel, defId: String, index: Int): View? {
         for (i in 0 until frame.childCount) {

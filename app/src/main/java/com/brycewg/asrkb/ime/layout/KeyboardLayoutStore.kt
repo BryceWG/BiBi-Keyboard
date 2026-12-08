@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object KeyboardLayoutStore {
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun load(prefs: Prefs): KeyboardLayoutBundle {
         val stored = prefs.customKeyboardLayoutsJson
@@ -92,7 +92,7 @@ object KeyboardLayoutStore {
             .mapNotNull { index -> layoutsArray.optJSONObject(index)?.let(::parseLayout) }
         val byPanel = layouts.associateBy { it.panel }
         val now = System.currentTimeMillis()
-        return KeyboardLayoutBundle(
+        val bundle = KeyboardLayoutBundle(
             main = byPanel[KeyboardLayoutPanel.Main] ?: KeyboardLayout(
                 "main_default",
                 "Main",
@@ -121,6 +121,19 @@ object KeyboardLayoutStore {
                 now
             )
         )
+        return if (root.optInt("version", 1) == 1 && KeyboardLayoutPanel.Recording in byPanel) {
+            bundle.withMigratedRecordingLock()
+        } else {
+            bundle
+        }
+    }
+
+    private fun KeyboardLayoutBundle.withMigratedRecordingLock(): KeyboardLayoutBundle {
+        val oldSpace = main.blocks.firstOrNull { it.defId == "space" } ?: return this
+        val placement = oldSpace.placement
+        val occupied = recording.blocks.any { it.defId == RecordingLayoutButtons.LOCK || it.placement.overlaps(placement) }
+        if (!placement.withinGrid(recording.gridSize) || occupied) return this
+        return withLayout(recording.copy(blocks = recording.blocks + BlockInstance(RecordingLayoutButtons.LOCK, placement)))
     }
 
     private fun defaultMainBlocks(actions: List<ExtensionButtonAction>): List<BlockInstance> {
@@ -178,7 +191,8 @@ object KeyboardLayoutStore {
 
     private fun defaultRecordingBlocks(): List<BlockInstance> = listOf(
         BlockInstance("gesture_cancel", BlockPlacement(0f, 1f, 2f, 2f)),
-        BlockInstance("gesture_send", BlockPlacement(5f, 1f, 2f, 2f))
+        BlockInstance("gesture_send", BlockPlacement(5f, 1f, 2f, 2f)),
+        BlockInstance(RecordingLayoutButtons.LOCK, BlockPlacement(2f, 3f, 3f, 1f))
     )
 
     private fun encodeLayout(layout: KeyboardLayout): JSONObject = JSONObject().apply {
@@ -225,7 +239,7 @@ object KeyboardLayoutStore {
             gridSize = GridSize(
                 cols = grid?.optInt("cols", 7) ?: 7,
                 rows = grid?.optInt("rows", 4) ?: 4
-            ).coerceForPanel(panel),
+            ).coerced(),
             blocks = (0 until blocksJson.length()).mapNotNull { index ->
                 blocksJson.optJSONObject(index)?.let(::parseBlock)
             },
@@ -303,7 +317,7 @@ object KeyboardLayoutStore {
                 nextGrid = GridSize(
                     cols = maxOf(nextGrid.cols, defaultLayout.gridSize.cols),
                     rows = maxOf(nextGrid.rows, defaultLayout.gridSize.rows)
-                ).coerceForPanel(panel)
+                ).coerced()
                 nextBlocks.findRequiredPlacement(
                     preferred = defaultBlock.placement,
                     grid = nextGrid,

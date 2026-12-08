@@ -48,6 +48,7 @@ internal class ImeViewRefs private constructor(
     // Recording gesture overlay
     val btnGestureCancel: TextView?,
     val btnGestureSend: TextView?,
+    val btnGestureLock: TextView?,
 
     // Extension buttons
     val btnExt1: ImageButton?,
@@ -132,6 +133,7 @@ internal class ImeViewRefs private constructor(
 
             btnGestureCancel = rootView.findViewById(R.id.btnGestureCancel),
             btnGestureSend = rootView.findViewById(R.id.btnGestureSend),
+            btnGestureLock = rootView.findViewById(R.id.btnGestureLock),
 
             btnExt1 = rootView.findViewById(R.id.btnExt1),
             btnExt2 = rootView.findViewById(R.id.btnExt2),

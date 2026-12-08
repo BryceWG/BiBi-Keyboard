@@ -29,6 +29,7 @@
     <item name="btnExtCenter2" type="id" />
     <item name="btnGestureCancel" type="id" />
     <item name="btnGestureSend" type="id" />
+    <item name="btnGestureLock" type="id" />
     <item name="btnHide" type="id" />
     <item name="btnImeSwitcher" type="id" />
     <item name="btnMic" type="id" />

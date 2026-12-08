@@ -62,25 +62,9 @@ internal class NumpadPanelController(
     fun show(returnToAiPanel: Boolean) {
         if (isVisible) return
         this.returnToAiPanel = returnToAiPanel
-        val mainHeight = views.rootView.findViewById<View>(R.id.keyboardLayoutCanvas)?.height?.takeIf { it > 0 }
-            ?: views.layoutMainKeyboard?.height?.takeIf { it > 0 }
-            ?: (
-                (views.rootView.height - views.rootView.paddingTop - views.rootView.paddingBottom).takeIf {
-                    it >
-                        0
-                }
-                )
         views.layoutAiEditPanel?.visibility = View.GONE
         views.layoutMainKeyboard?.visibility = View.GONE
-        val panel = views.layoutNumpadPanel
-        if (panel != null) {
-            if (mainHeight != null && mainHeight > 0) {
-                val lp = panel.layoutParams
-                lp.height = mainHeight
-                panel.layoutParams = lp
-            }
-            panel.visibility = View.VISIBLE
-        }
+        views.layoutNumpadPanel?.visibility = View.VISIBLE
         views.groupMicStatus?.visibility = View.GONE
         isVisible = true
         applyPunctMode()

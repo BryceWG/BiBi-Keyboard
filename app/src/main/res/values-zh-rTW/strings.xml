@@ -44,7 +44,7 @@
   <string name="label_recording_gesture_send">右滑發送</string>
   <string name="label_recording_tap_cancel">點擊取消</string>
   <string name="label_recording_tap_send">點擊發送</string>
-  <string name="hint_swipe_down_lock">下滑鎖定錄音</string>
+  <string name="hint_swipe_to_lock">滑到此處鎖定錄音</string>
   <string name="hint_tap_to_stop_recording">點按結束錄音</string>
 
   <string name="label_ai_edit_default_use_last_asr">只對上次識別結果部分生效</string>
@@ -237,6 +237,12 @@
   <string name="keyboard_layout_import_failed">布局 JSON 無效</string>
   <string name="keyboard_layout_export_copied">布局 JSON 已複製</string>
   <string name="keyboard_layout_save_success">布局已儲存</string>
+  <string name="keyboard_layout_recording_lock">鎖定錄音</string>
+  <string name="keyboard_layout_outside_grid">網格外的按鍵</string>
+  <string name="keyboard_layout_reposition">將按鍵放回網格</string>
+  <string name="keyboard_layout_choose_size">選擇按鍵尺寸</string>
+  <string name="keyboard_layout_no_space">沒有能放下此按鍵的空位。</string>
+  <string name="keyboard_layout_mic_fully_covered">錄音區按鍵完全遮住了主鍵盤麥克風。請移動按鍵或調整尺寸，留出一部分麥克風按鈕。</string>
   <string name="keyboard_layout_error_invalid">布局存在必選按鈕缺失、重疊或越界。</string>
   <string name="keyboard_layout_block_status">狀態列</string>
   <string name="keyboard_layout_block_ai_info">AI 資訊列</string>

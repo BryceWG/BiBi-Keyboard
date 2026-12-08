@@ -132,6 +132,12 @@ internal class MicGestureController(
             performKeyHaptic(v)
             actionHandler.handleMicGestureSend()
         }
+        views.btnGestureLock?.setOnClickListener { v ->
+            if (actionHandler.isMicLockedBySwipe()) {
+                performKeyHaptic(v)
+                actionHandler.handleLockedMicTap()
+            }
+        }
     }
 
     fun resetPressedState() {
@@ -249,7 +255,7 @@ internal class MicGestureController(
                     isPointInsideView(
                         event.rawX,
                         event.rawY,
-                        views.btnExtCenter2
+                        views.btnGestureLock
                     ) -> GestureState.PendingLock
                     else -> GestureState.None
                 }
@@ -375,7 +381,7 @@ internal class MicGestureController(
         }
         views.btnGestureCancel?.isPressed = state == GestureState.PendingCancel
         views.btnGestureSend?.isPressed = state == GestureState.PendingSend
-        views.btnExtCenter2?.isPressed = state == GestureState.PendingLock
+        views.btnGestureLock?.isPressed = state == GestureState.PendingLock
     }
 
     private fun safeLog(event: String, data: Map<String, Any?> = emptyMap()) {

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -77,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.ime.ImeLayoutController
 import com.brycewg.asrkb.ime.layout.BlockDef
 import com.brycewg.asrkb.ime.layout.BlockDefRegistry
 import com.brycewg.asrkb.ime.layout.BlockInstance
@@ -94,6 +94,10 @@ import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDia
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceGroup
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceItem
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheet
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheetState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
@@ -135,6 +139,7 @@ internal fun KeyboardLayoutEditorScreen(
     var panel by remember { mutableStateOf(KeyboardLayoutPanel.Main) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var showJson by remember { mutableStateOf(false) }
+    var sizeChoice by remember { mutableStateOf<SettingsChoiceSheetState?>(null) }
     var promptBlock by remember { mutableStateOf<BlockInstance?>(null) }
     var promptBlockIndex by remember { mutableStateOf<Int?>(null) }
     var jsonText by remember(bundle) { mutableStateOf(KeyboardLayoutStore.encodeBundle(bundle)) }
@@ -155,16 +160,40 @@ internal fun KeyboardLayoutEditorScreen(
         replaceCurrentLayout(transform(bundle.layoutFor(panel)))
     }
 
-    fun syncLayoutGridSize(gridSize: GridSize) {
-        replaceBundle(bundle.withSyncedGridSize(panel, gridSize))
-    }
-
     fun showMessage(message: String) {
         messageDialog = SettingsMessageDialogState(
             title = context.getString(R.string.keyboard_layout_editor_title),
             message = message,
             confirmText = context.getString(android.R.string.ok)
         )
+    }
+
+    fun choosePlacement(layout: KeyboardLayout, def: BlockDef, ignoredIndex: Int = -1, onPlace: (BlockPlacement) -> Unit) {
+        val options = def.allowedSizes.mapNotNull { size ->
+            layout.findFreePlacement(size, ignoredIndex)?.let { size to it }
+        }
+        if (options.isEmpty()) {
+            showMessage(context.getString(R.string.keyboard_layout_no_space))
+            return
+        }
+        sizeChoice = SettingsChoiceSheetState(
+            title = context.getString(R.string.keyboard_layout_choose_size),
+            groups = listOf(
+                SettingsChoiceGroup("", options.mapIndexed { index, (size, _) -> SettingsChoiceItem(size.toString(), index) })
+            ),
+            selectedIndex = -1,
+            onSelected = { index -> onPlace(options[index].second) }
+        )
+    }
+
+    fun addBlock(def: BlockDef, placement: BlockPlacement) {
+        val block = BlockInstance(def.id, placement)
+        if (def.id == RecordingLayoutButtons.PROMPT_POLISH) {
+            promptBlockIndex = null
+            promptBlock = block
+        } else {
+            updateLayout { it.copy(blocks = it.blocks + block) }
+        }
     }
 
     fun copyJsonToClipboard(text: String = KeyboardLayoutStore.encodeBundle(bundle)) {
@@ -185,6 +214,8 @@ internal fun KeyboardLayoutEditorScreen(
             .flatMap { validateLayout(it, registry) }
         if (errors.isNotEmpty()) {
             showMessage(context.getString(R.string.keyboard_layout_error_invalid))
+        } else if (ImeLayoutController.recordingCoversMic(context, prefs, bundle)) {
+            showMessage(context.getString(R.string.keyboard_layout_mic_fully_covered))
         } else {
             KeyboardLayoutStore.save(prefs, bundle)
             context.sendImeRefreshBroadcast()
@@ -253,10 +284,10 @@ internal fun KeyboardLayoutEditorScreen(
                         uiMode = uiMode,
                         layout = layout,
                         onColsChange = { cols ->
-                            syncLayoutGridSize(layout.gridSize.copy(cols = cols))
+                            updateLayout { it.copy(gridSize = it.gridSize.copy(cols = cols).coerced()) }
                         },
                         onRowsChange = { rows ->
-                            syncLayoutGridSize(layout.gridSize.copy(rows = rows))
+                            updateLayout { it.copy(gridSize = it.gridSize.copy(rows = rows).coerced()) }
                         }
                     )
 
@@ -283,6 +314,7 @@ internal fun KeyboardLayoutEditorScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    KeyboardLayoutOverflowKeys(uiMode, layout, registry, selectedIndex) { selectedIndex = it }
                 }
             }
 
@@ -298,15 +330,11 @@ internal fun KeyboardLayoutEditorScreen(
                         floatingBarInset = if (selectedBlock != null && selectedDef != null) 72.dp else 0.dp,
                         modifier = Modifier.fillMaxSize(),
                         onAdd = { def ->
-                            val placement = findFreePlacement(layout, def)
+                            val placement = layout.findFreePlacement(def.defaultSize)
                             if (placement != null) {
-                                val block = BlockInstance(def.id, placement)
-                                if (def.id == RecordingLayoutButtons.PROMPT_POLISH) {
-                                    promptBlockIndex = null
-                                    promptBlock = block
-                                } else {
-                                    updateLayout { it.copy(blocks = it.blocks + block) }
-                                }
+                                addBlock(def, placement)
+                            } else {
+                                choosePlacement(layout, def) { addBlock(def, it) }
                             }
                         }
                     )
@@ -314,6 +342,7 @@ internal fun KeyboardLayoutEditorScreen(
 
                 val selectedIndexValue = selectedIndex
                 if (selectedIndexValue != null && selectedBlock != null && selectedDef != null) {
+                    val needsPlacement = !selectedBlock.placement.withinGrid(layout.gridSize)
                     KeyboardLayoutFloatingSelectionBar(
                         uiMode = uiMode,
                         def = selectedDef,
@@ -339,6 +368,21 @@ internal fun KeyboardLayoutEditorScreen(
                                     )
                                 }
                             }
+                        },
+                        onReposition = if (needsPlacement) {
+                            {
+                                choosePlacement(layout, selectedDef, selectedIndexValue) { placement ->
+                                    updateLayout { current ->
+                                        current.copy(
+                                            blocks = current.blocks.toMutableList().also {
+                                                it[selectedIndexValue] = selectedBlock.copy(placement = placement)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            null
                         },
                         onConfigure = {
                             promptBlockIndex = selectedIndexValue
@@ -379,6 +423,8 @@ internal fun KeyboardLayoutEditorScreen(
             onCopy = { copyJsonToClipboard(jsonText) }
         )
     }
+
+    SettingsChoiceSheet(state = sizeChoice, uiMode = uiMode, onDismiss = { sizeChoice = null })
 
     promptBlock?.let { block ->
         RecordingPromptButtonDialog(
@@ -985,116 +1031,158 @@ private fun KeyboardLayoutGrid(
     modifier: Modifier = Modifier
 ) {
     val hapticTap = LocalSettingsHapticTap.current
-    BoxWithConstraints(
-        modifier = modifier
-            .aspectRatio(layout.gridSize.cols.toFloat() / layout.gridSize.rows.toFloat())
-            .clip(RoundedCornerShape(16.dp))
-            .background(KeyboardLayoutGridBackground(uiMode))
-    ) {
-        val cellPx = constraints.maxWidth.toFloat() / layout.gridSize.cols.toFloat()
-        val density = LocalDensity.current
-        var dragPreview by remember(layout.id, layout.updatedAt) { mutableStateOf<KeyboardLayoutDragPreview?>(null) }
-        GridLines(uiMode = uiMode, grid = layout.gridSize)
-        layout.blocks.forEachIndexed { index, block ->
-            val def = registry.get(layout.panel, block.defId) ?: registry.get(block.defId) ?: return@forEachIndexed
-            val placement = block.placement.snapped()
-            val blockWidth = with(density) { (placement.width * cellPx).toDp() }
-            val blockHeight = with(density) { (placement.height * cellPx).toDp() }
-            val selected = index == selectedIndex
-            val dragging = dragPreview?.index == index
+    BoxWithConstraints(modifier = modifier) {
+        val gridWidth = maxWidth
+        val naturalHeight = gridWidth * layout.gridSize.rows / layout.gridSize.cols
+        val gridHeight = minOf(naturalHeight, maxHeight * 0.55f, 240.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(gridHeight)
+                .clip(RoundedCornerShape(16.dp))
+                .background(KeyboardLayoutGridBackground(uiMode))
+        ) {
+            val cellWidthPx = with(LocalDensity.current) { gridWidth.toPx() } / layout.gridSize.cols
+            val cellHeightPx = with(LocalDensity.current) { gridHeight.toPx() } / layout.gridSize.rows
+            val density = LocalDensity.current
+            var dragPreview by remember(layout.id, layout.updatedAt) { mutableStateOf<KeyboardLayoutDragPreview?>(null) }
+            GridLines(uiMode = uiMode, grid = layout.gridSize)
+            layout.blocks.forEachIndexed { index, block ->
+                val def = registry.get(layout.panel, block.defId) ?: registry.get(block.defId) ?: return@forEachIndexed
+                val placement = block.placement.snapped()
+                if (!placement.withinGrid(layout.gridSize)) return@forEachIndexed
+                val blockWidth = with(density) { (placement.width * cellWidthPx).toDp() }
+                val blockHeight = with(density) { (placement.height * cellHeightPx).toDp() }
+                val selected = index == selectedIndex
+                val dragging = dragPreview?.index == index
+                KeyboardLayoutBlockChip(
+                    uiMode = uiMode,
+                    def = def,
+                    title = block.recordingPromptTitle(LocalContext.current),
+                    selected = selected,
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                (placement.col * cellWidthPx).roundToInt(),
+                                (placement.row * cellHeightPx).roundToInt()
+                            )
+                        }
+                        .size(
+                            width = blockWidth,
+                            height = blockHeight
+                        )
+                        .padding(3.dp)
+                        .alpha(if (dragging) 0.42f else 1f)
+                        .pointerInput(block, cellWidthPx, cellHeightPx, layout.gridSize, layout.blocks) {
+                            var dragStart = placement
+                            var dragX = 0f
+                            var dragY = 0f
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    onSelect(index)
+                                    dragStart = placement
+                                    dragX = 0f
+                                    dragY = 0f
+                                    val drop = dragStart.coerceInto(layout.gridSize)
+                                    dragPreview = KeyboardLayoutDragPreview(
+                                        index = index,
+                                        rawPlacement = dragStart,
+                                        dropPlacement = drop,
+                                        valid = !layout.hasCollision(index, drop)
+                                    )
+                                },
+                                onDragEnd = {
+                                    dragPreview
+                                        ?.takeIf { it.index == index && it.valid }
+                                        ?.let { onMove(index, it.dropPlacement) }
+                                    dragPreview = null
+                                },
+                                onDragCancel = {
+                                    dragPreview = null
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    if (cellWidthPx > 0f) {
+                                        dragX += amount.x
+                                        dragY += amount.y
+                                        val raw = dragStart.copy(
+                                            col = dragStart.col + dragX / cellWidthPx,
+                                            row = dragStart.row + dragY / cellHeightPx
+                                        ).coerceIntoGridBounds(layout.gridSize)
+                                        val drop = raw.snapped().coerceInto(layout.gridSize)
+                                        dragPreview = KeyboardLayoutDragPreview(
+                                            index = index,
+                                            rawPlacement = raw,
+                                            dropPlacement = drop,
+                                            valid = drop.withinGrid(layout.gridSize) && !layout.hasCollision(index, drop)
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                        .clickable {
+                            hapticTap()
+                            onSelect(index)
+                        }
+                )
+            }
+            dragPreview?.let { preview ->
+                val block = layout.blocks.getOrNull(preview.index) ?: return@let
+                val def = registry.get(layout.panel, block.defId) ?: registry.get(block.defId) ?: return@let
+                val placement = preview.rawPlacement
+                val blockWidth = with(density) { (placement.width * cellWidthPx).toDp() }
+                val blockHeight = with(density) { (placement.height * cellHeightPx).toDp() }
+                KeyboardLayoutBlockChip(
+                    uiMode = uiMode,
+                    def = def,
+                    title = block.recordingPromptTitle(LocalContext.current),
+                    selected = true,
+                    invalid = !preview.valid,
+                    ghost = true,
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                (placement.col * cellWidthPx).roundToInt(),
+                                (placement.row * cellHeightPx).roundToInt()
+                            )
+                        }
+                        .size(width = blockWidth, height = blockHeight)
+                        .padding(3.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyboardLayoutOverflowKeys(
+    uiMode: BibiUiMode,
+    layout: KeyboardLayout,
+    registry: BlockDefRegistry,
+    selectedIndex: Int?,
+    onSelect: (Int) -> Unit
+) {
+    val overflow = layout.blocks.withIndex().filterNot { (_, block) -> block.placement.withinGrid(layout.gridSize) }
+    if (overflow.isEmpty()) return
+
+    val hapticTap = LocalSettingsHapticTap.current
+    KeyboardLayoutEditorText(uiMode, stringResource(R.string.keyboard_layout_outside_grid))
+    Column(modifier = Modifier.heightIn(max = 92.dp).verticalScroll(rememberScrollState())) {
+        overflow.forEach { (index, block) ->
+            val def = registry.get(layout.panel, block.defId) ?: registry.get(block.defId) ?: return@forEach
             KeyboardLayoutBlockChip(
                 uiMode = uiMode,
                 def = def,
                 title = block.recordingPromptTitle(LocalContext.current),
-                selected = selected,
+                selected = index == selectedIndex,
+                invalid = true,
                 modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (placement.col * cellPx).roundToInt(),
-                            (placement.row * cellPx).roundToInt()
-                        )
-                    }
-                    .size(
-                        width = blockWidth,
-                        height = blockHeight
-                    )
-                    .padding(3.dp)
-                    .alpha(if (dragging) 0.42f else 1f)
-                    .pointerInput(block, cellPx, layout.gridSize, layout.blocks) {
-                        var dragStart = placement
-                        var dragX = 0f
-                        var dragY = 0f
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                onSelect(index)
-                                dragStart = placement
-                                dragX = 0f
-                                dragY = 0f
-                                val drop = dragStart.coerceInto(layout.gridSize)
-                                dragPreview = KeyboardLayoutDragPreview(
-                                    index = index,
-                                    rawPlacement = dragStart,
-                                    dropPlacement = drop,
-                                    valid = !layout.hasCollision(index, drop)
-                                )
-                            },
-                            onDragEnd = {
-                                dragPreview
-                                    ?.takeIf { it.index == index && it.valid }
-                                    ?.let { onMove(index, it.dropPlacement) }
-                                dragPreview = null
-                            },
-                            onDragCancel = {
-                                dragPreview = null
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                if (cellPx > 0f) {
-                                    dragX += amount.x
-                                    dragY += amount.y
-                                    val raw = dragStart.copy(
-                                        col = dragStart.col + dragX / cellPx,
-                                        row = dragStart.row + dragY / cellPx
-                                    ).coerceIntoGridBounds(layout.gridSize)
-                                    val drop = raw.snapped().coerceInto(layout.gridSize)
-                                    dragPreview = KeyboardLayoutDragPreview(
-                                        index = index,
-                                        rawPlacement = raw,
-                                        dropPlacement = drop,
-                                        valid = drop.withinGrid(layout.gridSize) && !layout.hasCollision(index, drop)
-                                    )
-                                }
-                            }
-                        )
-                    }
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp)
                     .clickable {
                         hapticTap()
                         onSelect(index)
                     }
-            )
-        }
-        dragPreview?.let { preview ->
-            val block = layout.blocks.getOrNull(preview.index) ?: return@let
-            val def = registry.get(layout.panel, block.defId) ?: registry.get(block.defId) ?: return@let
-            val placement = preview.rawPlacement
-            val blockWidth = with(density) { (placement.width * cellPx).toDp() }
-            val blockHeight = with(density) { (placement.height * cellPx).toDp() }
-            KeyboardLayoutBlockChip(
-                uiMode = uiMode,
-                def = def,
-                title = block.recordingPromptTitle(LocalContext.current),
-                selected = true,
-                invalid = !preview.valid,
-                ghost = true,
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (placement.col * cellPx).roundToInt(),
-                            (placement.row * cellPx).roundToInt()
-                        )
-                    }
-                    .size(width = blockWidth, height = blockHeight)
-                    .padding(3.dp)
             )
         }
     }
@@ -1117,10 +1205,11 @@ private fun GridLines(uiMode: BibiUiMode, grid: GridSize) {
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.18f)
     }
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val cell = size.width / grid.cols
+        val cellWidth = size.width / grid.cols
+        val cellHeight = size.height / grid.rows
         val dashed = PathEffect.dashPathEffect(floatArrayOf(6f, 8f), 0f)
         for (i in 0..grid.cols * 2) {
-            val x = i * cell / 2f
+            val x = i * cellWidth / 2f
             drawLine(
                 color = if (i % 2 == 0) lineColor else halfLineColor,
                 start = Offset(x, 0f),
@@ -1130,7 +1219,7 @@ private fun GridLines(uiMode: BibiUiMode, grid: GridSize) {
             )
         }
         for (i in 0..grid.rows * 2) {
-            val y = i * cell / 2f
+            val y = i * cellHeight / 2f
             drawLine(
                 color = if (i % 2 == 0) lineColor else halfLineColor,
                 start = Offset(0f, y),
@@ -1231,6 +1320,7 @@ private fun KeyboardLayoutFloatingSelectionBar(
     sizes: List<BlockSize>,
     modifier: Modifier = Modifier,
     onSizeSelected: (BlockSize) -> Unit,
+    onReposition: (() -> Unit)?,
     onConfigure: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -1251,16 +1341,24 @@ private fun KeyboardLayoutFloatingSelectionBar(
             shadowElevation = if (uiMode == BibiUiMode.Material) 4.dp else 0.dp
         ) {
             SettingsPreference(
-                entry = SettingsEntry.Dropdown(
-                    id = "keyboard_layout_selected_size",
-                    titleRes = def.labelRes,
-                    title = block.recordingPromptTitle(LocalContext.current),
-                    options = options.map { size -> DropdownOption(size.toString(), size.toString()) },
-                    selectedOptionId = currentSize.toString(),
-                    onSelectedOptionChange = { id ->
-                        options.firstOrNull { it.toString() == id }?.let(onSizeSelected)
-                    }
-                )
+                entry = if (onReposition != null) {
+                    SettingsEntry.Action(
+                        id = "keyboard_layout_reposition",
+                        titleRes = R.string.keyboard_layout_reposition,
+                        onClick = onReposition
+                    )
+                } else {
+                    SettingsEntry.Dropdown(
+                        id = "keyboard_layout_selected_size",
+                        titleRes = def.labelRes,
+                        title = block.recordingPromptTitle(context),
+                        options = options.map { size -> DropdownOption(size.toString(), size.toString()) },
+                        selectedOptionId = currentSize.toString(),
+                        onSelectedOptionChange = { id ->
+                            options.firstOrNull { it.toString() == id }?.let(onSizeSelected)
+                        }
+                    )
+                }
             )
         }
         if (def.id == RecordingLayoutButtons.PROMPT_POLISH) {
@@ -1550,19 +1648,7 @@ private fun KeyboardLayout.clearedRequiredOnly(
         .distinctBy { it.defId }
     val missingIds = requiredIds - keptBlocks.map { it.defId }.toSet()
     val restoredBlocks = defaultLayout.blocks.filter { it.defId in missingIds }
-    val nextBlocks = keptBlocks + restoredBlocks
-    val nextGrid = if (nextBlocks.all { it.placement.snapped().withinGrid(gridSize) }) {
-        gridSize
-    } else {
-        GridSize(
-            cols = maxOf(gridSize.cols, defaultLayout.gridSize.cols),
-            rows = maxOf(gridSize.rows, defaultLayout.gridSize.rows)
-        ).coerceForPanel(panel)
-    }
-    return copy(
-        gridSize = nextGrid,
-        blocks = nextBlocks.filter { it.placement.snapped().withinGrid(nextGrid) }
-    )
+    return copy(blocks = keptBlocks + restoredBlocks)
 }
 
 private fun BlockPlacement.coerceInto(grid: GridSize): BlockPlacement {
@@ -1582,14 +1668,13 @@ private fun KeyboardLayout.hasCollision(index: Int, placement: BlockPlacement): 
     otherIndex != index && placement.overlaps(other.placement.snapped())
 }
 
-private fun findFreePlacement(layout: KeyboardLayout, def: BlockDef): BlockPlacement? {
-    val size = def.defaultSize
+private fun KeyboardLayout.findFreePlacement(size: BlockSize, ignoredIndex: Int = -1): BlockPlacement? {
     var row = 0f
-    while (row + size.height <= layout.gridSize.rows) {
+    while (row + size.height <= gridSize.rows) {
         var col = 0f
-        while (col + size.width <= layout.gridSize.cols) {
+        while (col + size.width <= gridSize.cols) {
             val placement = BlockPlacement(col, row, size.width, size.height)
-            if (!layout.hasCollision(-1, placement)) return placement
+            if (!hasCollision(ignoredIndex, placement)) return placement
             col += 0.5f
         }
         row += 0.5f
@@ -1688,6 +1773,7 @@ private val trayKeyOrder = listOf(
     "duck_media_on_record_toggle",
     "gesture_cancel",
     "gesture_send",
+    RecordingLayoutButtons.LOCK,
     RecordingLayoutButtons.TRANSLATE,
     RecordingLayoutButtons.SKIP_POLISH,
     RecordingLayoutButtons.PROMPT_POLISH

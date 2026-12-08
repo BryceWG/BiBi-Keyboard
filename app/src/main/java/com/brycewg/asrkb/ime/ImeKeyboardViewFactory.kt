@@ -40,6 +40,8 @@ import com.brycewg.asrkb.ui.widgets.WaveformView
 
 internal object ImeKeyboardViewFactory {
 
+    internal const val PANEL_SIDE_PADDING_DP = 12
+
     fun create(context: Context, prefs: Prefs): View {
         val root = FrameLayout(context).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -85,7 +87,8 @@ internal object ImeKeyboardViewFactory {
         clipToPadding = false
         clipChildren = true
         background = ContextCompat.getDrawable(context, R.drawable.bg_keyboard_container)
-        setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 8))
+        val sidePadding = dp(context, PANEL_SIDE_PADDING_DP)
+        setPadding(sidePadding, dp(context, 8), sidePadding, dp(context, 8))
     }
 
     private fun createSystemBottomSpace(context: Context): View = View(context).apply {

@@ -30,7 +30,7 @@ class BlockDefRegistry private constructor(
 
         private fun mainDefs(): List<BlockDef> = listOf(
             fixed("mic", R.string.cd_mic, R.drawable.microphone, R.id.groupMicStatus, standardSizes(), "2x2", required = true),
-            fixed("status", R.string.keyboard_layout_block_status, null, R.id.btnExtCenter1, sizes("2x1", "3x1", "4x1", "5x1"), "3x1", required = true, viewKind = ButtonViewKind.Status),
+            fixed("status", R.string.keyboard_layout_block_status, null, R.id.btnExtCenter1, barSizes(), "3x1", viewKind = ButtonViewKind.Status),
             fixed("ai_edit", R.string.cd_ai_edit, R.drawable.pencil_simple_line, R.id.btnPromptPicker),
             fixed("postproc", R.string.cd_postproc_toggle, R.drawable.magic_wand, R.id.btnPostproc),
             fixed("clipboard", R.string.ext_btn_clipboard, R.drawable.clipboard_toggle, R.id.btnHide),
@@ -41,13 +41,13 @@ class BlockDefRegistry private constructor(
             fixed("enter", R.string.cd_enter, R.drawable.key_return_toggle, R.id.btnEnter),
             fixed("numpad", R.string.cd_numpad, R.drawable.numpad_toggle, R.id.btnPunct1),
             fixed("punct_left", R.string.cd_punct_btn_2, null, R.id.btnPunct2, standardSizes(), "1x1", viewKind = ButtonViewKind.Punctuation),
-            fixed("space", R.string.cd_space, null, R.id.btnExtCenter2, sizes("2x1", "3x1", "4x1", "5x1"), "3x1", viewKind = ButtonViewKind.Text),
+            fixed("space", R.string.cd_space, null, R.id.btnExtCenter2, barSizes(), "3x1", viewKind = ButtonViewKind.Text),
             fixed("punct_right", R.string.cd_punct_btn_3, null, R.id.btnPunct3, standardSizes(), "1x1", viewKind = ButtonViewKind.Punctuation),
             fixed("vendor_picker", R.string.cd_vendor_picker, R.drawable.circles_four_toggle, R.id.btnPunct4)
         ) + aiPanelActionDefs() + extensionActionDefs()
 
         private fun aiEditDefs(): List<BlockDef> = listOf(
-            fixed("ai_info", R.string.keyboard_layout_block_ai_info, null, R.id.aiEditInfoBar, sizes("2x1", "3x1", "4x1", "5x1"), "5x1", required = true, viewKind = ButtonViewKind.Status),
+            fixed("ai_info", R.string.keyboard_layout_block_ai_info, null, R.id.aiEditInfoBar, barSizes(), "5x1", viewKind = ButtonViewKind.Status),
             fixed("ai_mic", R.string.cd_mic, R.drawable.microphone, R.id.btnAiPanelMic, standardSizes(), "2x2", required = true),
             fixed("ai_back", R.string.cd_return_main, R.drawable.arrow_u_up_left_toggle, R.id.btnAiPanelBack),
             fixed("ai_apply", R.string.cd_apply_preset_prompt, R.drawable.lightning_toggle, R.id.btnAiPanelApplyPreset),
@@ -59,7 +59,7 @@ class BlockDefRegistry private constructor(
             fixed("ai_paste", R.string.cd_paste, R.drawable.selection_background_toggle, R.id.btnAiPanelPaste),
             fixed("ai_numpad", R.string.cd_numpad, R.drawable.numpad_toggle, R.id.btnAiPanelNumpad),
             fixed("ai_select", R.string.cd_select_toggle, R.drawable.selection_toggle, R.id.btnAiPanelSelect),
-            fixed("ai_space", R.string.cd_space, null, R.id.btnAiPanelSpace, sizes("2x1", "3x1", "4x1", "5x1"), "3x1", viewKind = ButtonViewKind.Text),
+            fixed("ai_space", R.string.cd_space, null, R.id.btnAiPanelSpace, barSizes(), "3x1", viewKind = ButtonViewKind.Text),
             fixed("ai_move_start", R.string.cd_move_home, R.drawable.arrow_line_left_toggle, R.id.btnAiPanelMoveStart),
             fixed("ai_move_end", R.string.cd_move_end, R.drawable.arrow_line_right_toggle, R.id.btnAiPanelMoveEnd)
         ) + mainPanelActionDefs() + extensionActionDefs()
@@ -67,6 +67,7 @@ class BlockDefRegistry private constructor(
         private fun recordingDefs(): List<BlockDef> = listOf(
             fixed("gesture_cancel", R.string.label_recording_gesture_cancel, null, R.id.btnGestureCancel, standardSizes(), "2x2", viewKind = ButtonViewKind.Gesture),
             fixed("gesture_send", R.string.label_recording_gesture_send, null, R.id.btnGestureSend, standardSizes(), "2x2", viewKind = ButtonViewKind.Gesture),
+            fixed(RecordingLayoutButtons.LOCK, R.string.keyboard_layout_recording_lock, null, R.id.btnGestureLock, standardSizes() + barSizes().filter { it.width > 4f }, "3x1", viewKind = ButtonViewKind.Gesture),
             dynamic(RecordingLayoutButtons.TRANSLATE, R.string.keyboard_layout_recording_translate, null, standardSizes(), "2x2", viewKind = ButtonViewKind.Gesture),
             dynamic(RecordingLayoutButtons.SKIP_POLISH, R.string.keyboard_layout_skip_polish, null, standardSizes(), "2x2", viewKind = ButtonViewKind.Gesture),
             dynamic(RecordingLayoutButtons.PROMPT_POLISH, R.string.keyboard_layout_prompt_polish, null, standardSizes(), "2x2", viewKind = ButtonViewKind.Gesture).copy(maxInstances = Int.MAX_VALUE)
@@ -76,7 +77,7 @@ class BlockDefRegistry private constructor(
 
         private fun mainPanelActionDefs(): List<BlockDef> = listOf(
             dynamic("mic", R.string.cd_mic, R.drawable.microphone, standardSizes(), "2x2"),
-            dynamic("status", R.string.keyboard_layout_block_status, null, sizes("2x1", "3x1", "4x1", "5x1"), "3x1", viewKind = ButtonViewKind.Status),
+            dynamic("status", R.string.keyboard_layout_block_status, null, barSizes(), "3x1", viewKind = ButtonViewKind.Status),
             dynamic("ai_edit", R.string.cd_ai_edit, R.drawable.pencil_simple_line),
             dynamic("postproc", R.string.cd_postproc_toggle, R.drawable.magic_wand),
             dynamic("clipboard", R.string.ext_btn_clipboard, R.drawable.clipboard_toggle),
@@ -87,7 +88,7 @@ class BlockDefRegistry private constructor(
             dynamic("enter", R.string.cd_enter, R.drawable.key_return_toggle),
             dynamic("numpad", R.string.cd_numpad, R.drawable.numpad_toggle),
             dynamic("punct_left", R.string.cd_punct_btn_2, null, standardSizes(), "1x1", viewKind = ButtonViewKind.Punctuation),
-            dynamic("space", R.string.cd_space, null, sizes("2x1", "3x1", "4x1", "5x1"), "3x1", viewKind = ButtonViewKind.Text),
+            dynamic("space", R.string.cd_space, null, barSizes(), "3x1", viewKind = ButtonViewKind.Text),
             dynamic("punct_right", R.string.cd_punct_btn_3, null, standardSizes(), "1x1", viewKind = ButtonViewKind.Punctuation),
             dynamic("vendor_picker", R.string.cd_vendor_picker, R.drawable.circles_four_toggle)
         )
@@ -103,7 +104,7 @@ class BlockDefRegistry private constructor(
             dynamic("ai_paste", R.string.cd_paste, R.drawable.selection_background_toggle),
             dynamic("ai_numpad", R.string.cd_numpad, R.drawable.numpad_toggle),
             dynamic("ai_select", R.string.cd_select_toggle, R.drawable.selection_toggle),
-            dynamic("ai_space", R.string.cd_space, null, sizes("2x1", "3x1", "4x1", "5x1"), "3x1", viewKind = ButtonViewKind.Text),
+            dynamic("ai_space", R.string.cd_space, null, barSizes(), "3x1", viewKind = ButtonViewKind.Text),
             dynamic("ai_move_start", R.string.cd_move_home, R.drawable.arrow_line_left_toggle),
             dynamic("ai_move_end", R.string.cd_move_end, R.drawable.arrow_line_right_toggle)
         )
@@ -161,20 +162,11 @@ class BlockDefRegistry private constructor(
             required = required
         )
 
-        private fun sizes(vararg values: String): List<BlockSize> = values.map(::size)
+        private fun barSizes(): List<BlockSize> = (2..10).map { BlockSize(it / 2f, 1f) }
 
-        private fun standardSizes(): List<BlockSize> = sizes(
-            "1x1",
-            "1x2",
-            "2x1",
-            "2x2",
-            "3x1",
-            "3x2",
-            "4x1",
-            "4x2",
-            "4x3",
-            "4x4"
-        )
+        private fun standardSizes(): List<BlockSize> = (2..8).flatMap { height ->
+            (2..8).map { width -> BlockSize(width / 2f, height / 2f) }
+        }
 
         private fun size(value: String): BlockSize {
             val parts = value.split("x")

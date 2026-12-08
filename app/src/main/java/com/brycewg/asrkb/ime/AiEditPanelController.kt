@@ -125,16 +125,10 @@ internal class AiEditPanelController(
         }
         // 进入面板时重置选择模式
         resetSelectionMode()
-        val mainHeight = views.layoutMainKeyboard?.height
         views.layoutMainKeyboard?.visibility = View.GONE
         views.groupMicStatus?.visibility = View.GONE
         val panel = views.layoutAiEditPanel
         if (panel != null) {
-            if (mainHeight != null && mainHeight > 0) {
-                val lp = panel.layoutParams
-                lp.height = mainHeight
-                panel.layoutParams = lp
-            }
             panel.visibility = View.VISIBLE
         }
         isVisible = true

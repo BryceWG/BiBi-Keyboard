@@ -31,11 +31,7 @@ data class GridSize(
     val cols: Int,
     val rows: Int
 ) {
-    fun coerceForPanel(panel: KeyboardLayoutPanel): GridSize {
-        val colsRange = if (panel == KeyboardLayoutPanel.Recording) 4..10 else 4..10
-        val rowsRange = if (panel == KeyboardLayoutPanel.Recording) 2..6 else 3..6
-        return GridSize(cols.coerceIn(colsRange), rows.coerceIn(rowsRange))
-    }
+    fun coerced(): GridSize = GridSize(cols.coerceIn(1, 10), rows.coerceIn(1, 6))
 }
 
 data class BlockPlacement(
@@ -110,28 +106,6 @@ data class KeyboardLayoutBundle(
         KeyboardLayoutPanel.Main -> copy(main = layout)
         KeyboardLayoutPanel.AiEdit -> copy(aiEdit = layout)
         KeyboardLayoutPanel.Recording -> copy(recording = layout)
-    }
-
-    fun withSyncedGridSize(
-        sourcePanel: KeyboardLayoutPanel,
-        gridSize: GridSize,
-        updatedAt: Long = System.currentTimeMillis()
-    ): KeyboardLayoutBundle {
-        val sourceGrid = gridSize.coerceForPanel(sourcePanel)
-        return KeyboardLayoutBundle(
-            main = main.withGridSize(sourceGrid, updatedAt),
-            aiEdit = aiEdit.withGridSize(sourceGrid, updatedAt),
-            recording = recording.withGridSize(sourceGrid, updatedAt)
-        )
-    }
-
-    private fun KeyboardLayout.withGridSize(gridSize: GridSize, updatedAt: Long): KeyboardLayout {
-        val nextGrid = gridSize.coerceForPanel(panel)
-        return copy(
-            gridSize = nextGrid,
-            blocks = blocks.filter { it.placement.withinGrid(nextGrid) },
-            updatedAt = updatedAt
-        )
     }
 }
 

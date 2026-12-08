@@ -5,12 +5,15 @@
  */
 package com.brycewg.asrkb.ime
 
+import android.content.Context
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -24,6 +27,8 @@ import com.brycewg.asrkb.ime.layout.KeyboardLayoutRuntimeApplier
 import com.brycewg.asrkb.ime.layout.KeyboardLayoutStore
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
+import com.brycewg.asrkb.util.legacyUsableWindowSize
+import com.brycewg.asrkb.util.maximumUsableWindowSize
 
 internal class ImeLayoutController(
     private val prefs: Prefs,
@@ -136,12 +141,7 @@ internal class ImeLayoutController(
         if (floatingKeyboardController.isDragging) return false
         var layoutChanged = false
 
-        val tier = prefs.keyboardHeightTier
-        val scale = when (tier) {
-            1 -> 0.85f
-            3 -> 1.15f
-            else -> 1.0f
-        }
+        val scale = keyboardHeightScale(prefs.keyboardHeightTier)
 
         fun dp(v: Float): Int = dp(root, v)
         layoutChanged = floatingKeyboardController.applyFrame(root) || layoutChanged
@@ -264,6 +264,7 @@ internal class ImeLayoutController(
         ids40.forEach { scaleSquareButton(it) }
         scaleGestureButton(refs?.btnGestureCancel)
         scaleGestureButton(refs?.btnGestureSend)
+        scaleGestureButton(refs?.btnGestureLock)
 
         run {
             val v1: View? = refs?.btnExtCenter1 ?: root.findViewById(R.id.btnExtCenter1)
@@ -275,18 +276,21 @@ internal class ImeLayoutController(
             updateLayoutSize(v2, height = dp(40f * scale))
         }
 
-        if (KeyboardLayoutRuntimeApplier.applyAll(root, currentLayoutBundle(), scale)) {
+        if (KeyboardLayoutRuntimeApplier.applyAll(root, currentLayoutBundle(), scale, docked = !floatingKeyboardController.isActive)) {
             layoutChanged = true
         }
         onLayoutApplied()
 
+        val numpadGap = dp(6f)
+        val minimumOverlayHeight = dp(32f) * 4 + numpadGap * 3
+        val overlayHeight = resolveKeyboardContentHeight(root, scale).coerceAtLeast(minimumOverlayHeight)
+        updateLayoutSize(refs?.layoutClipboardPanel, height = overlayHeight)
+        updateLayoutSize(refs?.layoutAsrHistoryPanel, height = overlayHeight)
         run {
             val panel: View? = refs?.layoutNumpadPanel ?: root.findViewById(R.id.layoutNumpadPanel)
             if (panel != null) {
-                val targetPanelHeight = resolveKeyboardContentHeight(root, scale)
-                val gapPx = dp(6f)
-                val rowHeightPx = ((targetPanelHeight - gapPx * 3) / 4).coerceAtLeast(dp(32f))
-                updateLayoutSize(panel, height = targetPanelHeight)
+                val rowHeightPx = (overlayHeight - numpadGap * 3) / 4
+                updateLayoutSize(panel, height = overlayHeight)
                 scaleChildrenByTag(panel, "key40", rowHeightPx)
 
                 val ps = panel.paddingStart
@@ -315,9 +319,9 @@ internal class ImeLayoutController(
                     layoutChanged = true
                 }
 
-                updateLinearBottomMargin(R.id.rowNumpadDigits, gapPx)
-                updateLinearBottomMargin(R.id.rowPunct1, gapPx)
-                updateLinearBottomMargin(R.id.rowPunct2, gapPx)
+                updateLinearBottomMargin(R.id.rowNumpadDigits, numpadGap)
+                updateLinearBottomMargin(R.id.rowPunct1, numpadGap)
+                updateLinearBottomMargin(R.id.rowPunct2, numpadGap)
                 updateLinearTopMargin(R.id.rowNumpadBottomBar, 0)
             }
         }
@@ -358,11 +362,23 @@ internal class ImeLayoutController(
             ?: root.resources.displayMetrics.widthPixels
         if (availableWidth <= 0) return false
 
+        val resources = root.resources
+        val metrics = resources.displayMetrics
+        val screenHeight = metrics.heightPixels.takeIf { it > 0 }
+            ?: root.rootView?.height?.takeIf { it > 0 }
+            ?: root.height
         val shouldConstrain = !floatingKeyboardController.isActive &&
             !prefs.imeTabletFloatingKeyboardEnabled &&
-            shouldUseDockedTabletConstraint(root, availableWidth)
-        val targetWidth = if (shouldConstrain) {
-            resolveDockedTabletContentWidth(root, keyboardPanel, scale, availableWidth)
+            shouldUseDockedTabletConstraint(resources.configuration, metrics.density, availableWidth, screenHeight)
+        val targetWidth = if (shouldConstrain && screenHeight > 0) {
+            resolveDockedTabletContentWidth(
+                bundle = currentLayoutBundle(),
+                scale = scale,
+                availableWidth = availableWidth,
+                density = metrics.density,
+                screenHeight = screenHeight,
+                verticalPadding = keyboardPanel.paddingTop + dp(root, DOCKED_PANEL_VERTICAL_PADDING_DP * scale)
+            ).takeIf { it < availableWidth } ?: ViewGroup.LayoutParams.MATCH_PARENT
         } else {
             ViewGroup.LayoutParams.MATCH_PARENT
         }
@@ -417,7 +433,8 @@ internal class ImeLayoutController(
      * 此时直接回退到固定 dp 会让按键行高与真实键盘高度脱节；故缓存最近一次有效测量值作为回退。
      */
     private fun resolveKeyboardContentHeight(root: View, scale: Float): Int {
-        val measured = root.findViewById<View>(R.id.keyboardLayoutCanvas)?.height?.takeIf { it > 0 }
+        val canvas = root.findViewById<View>(R.id.keyboardLayoutCanvas)
+        val measured = canvas?.dimensionOrLayoutParam(isWidth = false)
             ?: viewRefsProvider()?.layoutMainKeyboard?.height?.takeIf { it > 0 }
         if (measured != null) {
             lastKeyboardContentHeight = measured
@@ -566,80 +583,6 @@ internal class ImeLayoutController(
         return true
     }
 
-    private fun resolveDockedTabletContentWidth(
-        root: View,
-        keyboardPanel: View,
-        scale: Float,
-        availableWidth: Int
-    ): Int {
-        val bundle = currentLayoutBundle()
-        val maxRowsColsRatio = listOf(bundle.main, bundle.aiEdit, bundle.recording)
-            .maxOf { layout -> layout.gridSize.rows.toFloat() / layout.gridSize.cols.toFloat() }
-            .coerceAtLeast(0.1f)
-        val screenHeight = root.resources.displayMetrics.heightPixels.takeIf { it > 0 }
-            ?: root.rootView?.height?.takeIf { it > 0 }
-            ?: root.height.takeIf { it > 0 }
-            ?: return ViewGroup.LayoutParams.MATCH_PARENT
-        val baseBottomPadding = if (floatingKeyboardController.isActive) {
-            dp(root, DOCKED_PANEL_VERTICAL_PADDING_DP * scale)
-                .coerceAtLeast(dp(root, DOCKED_PANEL_VERTICAL_PADDING_DP))
-        } else {
-            dp(root, DOCKED_PANEL_VERTICAL_PADDING_DP * scale)
-        }
-        val maxContentHeight = screenHeight * DOCKED_TABLET_MAX_HEIGHT_RATIO -
-            keyboardPanel.paddingTop -
-            baseBottomPadding
-
-        val minWidth = minOf(dp(root, DOCKED_TABLET_MIN_CONTENT_WIDTH_DP), availableWidth).coerceAtLeast(1)
-        val maxWidthByHeight = if (maxContentHeight > 0f) {
-            (maxContentHeight / scale.coerceAtLeast(0.1f) / maxRowsColsRatio).toInt()
-        } else {
-            availableWidth
-        }
-        val maxWidthByScreen = (availableWidth * DOCKED_TABLET_MAX_WIDTH_RATIO).toInt().coerceAtLeast(1)
-        val targetWidth = minOf(maxWidthByHeight, maxWidthByScreen)
-            .coerceIn(minWidth, availableWidth)
-        return if (targetWidth >= availableWidth) {
-            ViewGroup.LayoutParams.MATCH_PARENT
-        } else {
-            targetWidth
-        }
-    }
-
-    // Keep tall portrait phones full-width while covering tablets, unfolded foldables, and phone landscape.
-    private fun shouldUseDockedTabletConstraint(root: View, availableWidth: Int): Boolean {
-        val density = root.resources.displayMetrics.density.coerceAtLeast(1f)
-        val availableWidthDp = (availableWidth / density).toInt()
-        val config = root.resources.configuration
-        val configWidthDp = config.screenWidthDp.takeIf {
-            it > 0 && it != Configuration.SCREEN_WIDTH_DP_UNDEFINED
-        } ?: availableWidthDp
-        val configHeightDp = config.screenHeightDp.takeIf {
-            it > 0 && it != Configuration.SCREEN_HEIGHT_DP_UNDEFINED
-        } ?: (root.resources.displayMetrics.heightPixels / density).toInt()
-        val smallestDp = config.smallestScreenWidthDp.takeIf {
-            it > 0 && it != Configuration.SMALLEST_SCREEN_WIDTH_DP_UNDEFINED
-        } ?: 0
-        val shortSideDp = minOf(configWidthDp, configHeightDp)
-        val longSideDp = maxOf(configWidthDp, configHeightDp)
-        val aspectRatio = if (shortSideDp > 0) {
-            longSideDp.toFloat() / shortSideDp.toFloat()
-        } else {
-            Float.MAX_VALUE
-        }
-        val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-            configWidthDp > configHeightDp
-        val tabletWindow = smallestDp >= TABLET_SMALLEST_WIDTH_DP ||
-            shortSideDp >= TABLET_SMALLEST_WIDTH_DP
-        val foldableLikeWindow = shortSideDp >= FOLDABLE_LIKE_MIN_SHORT_SIDE_DP &&
-            longSideDp >= FOLDABLE_LIKE_MIN_LONG_SIDE_DP &&
-            aspectRatio <= FOLDABLE_LIKE_MAX_ASPECT_RATIO
-        val phoneLandscapeWindow = isLandscape &&
-            availableWidthDp >= PHONE_LANDSCAPE_MIN_WIDTH_DP &&
-            shortSideDp >= PHONE_LANDSCAPE_MIN_SHORT_SIDE_DP
-        return tabletWindow || foldableLikeWindow || phoneLandscapeWindow
-    }
-
     private fun View.contentWidth(): Int? {
         val current = width - paddingStart - paddingEnd
         if (current > 0) return current
@@ -716,7 +659,107 @@ internal class ImeLayoutController(
         return changed
     }
 
-    private companion object {
+    companion object {
+        internal fun recordingCoversMic(context: Context, prefs: Prefs, bundle: KeyboardLayoutBundle): Boolean {
+            val resources = context.resources
+            val config = resources.configuration
+            val metrics = resources.displayMetrics
+            val density = metrics.density
+            val scale = keyboardHeightScale(prefs.keyboardHeightTier)
+            val docked = !prefs.imeTabletFloatingKeyboardEnabled
+            val panelWidth = if (docked) {
+                metrics.widthPixels
+            } else {
+                val manager = context.getSystemService(WindowManager::class.java)
+                val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    manager.maximumUsableWindowSize()
+                } else {
+                    manager.legacyUsableWindowSize()
+                }
+                ImeFloatingKeyboardController.floatingWidth(display.width, density, prefs.imeFloatingKeyboardWidthScale)
+            }
+            val availableWidth = panelWidth - 2 * (ImeKeyboardViewFactory.PANEL_SIDE_PADDING_DP * density + 0.5f).toInt()
+            val contentWidth = if (docked && shouldUseDockedTabletConstraint(config, density, availableWidth, metrics.heightPixels)) {
+                resolveDockedTabletContentWidth(
+                    bundle = bundle,
+                    scale = scale,
+                    availableWidth = availableWidth,
+                    density = density,
+                    screenHeight = metrics.heightPixels,
+                    verticalPadding = 2 * (DOCKED_PANEL_VERTICAL_PADDING_DP * scale * density + 0.5f).toInt()
+                )
+            } else {
+                availableWidth
+            }
+            return KeyboardLayoutRuntimeApplier.recordingCoversMic(bundle, contentWidth, config.screenHeightDp, density, scale, docked)
+        }
+
+        private fun keyboardHeightScale(tier: Int): Float = when (tier) {
+            1 -> 0.85f
+            3 -> 1.15f
+            else -> 1.0f
+        }
+
+        private fun resolveDockedTabletContentWidth(
+            bundle: KeyboardLayoutBundle,
+            scale: Float,
+            availableWidth: Int,
+            density: Float,
+            screenHeight: Int,
+            verticalPadding: Int
+        ): Int {
+            val maxRowsColsRatio = listOf(bundle.main, bundle.aiEdit, bundle.recording)
+                .maxOf { layout -> layout.gridSize.rows.toFloat() / layout.gridSize.cols.toFloat() }
+                .coerceAtLeast(0.1f)
+            val maxContentHeight = screenHeight * DOCKED_TABLET_MAX_HEIGHT_RATIO - verticalPadding
+            val minWidth = minOf((DOCKED_TABLET_MIN_CONTENT_WIDTH_DP * density + 0.5f).toInt(), availableWidth)
+            val maxWidthByHeight = if (maxContentHeight > 0f) {
+                (maxContentHeight / scale.coerceAtLeast(0.1f) / maxRowsColsRatio).toInt()
+            } else {
+                availableWidth
+            }
+            val maxWidthByScreen = (availableWidth * DOCKED_TABLET_MAX_WIDTH_RATIO).toInt().coerceAtLeast(1)
+            return minOf(maxWidthByHeight, maxWidthByScreen).coerceIn(minWidth, availableWidth)
+        }
+
+        // Keep tall portrait phones full-width while covering tablets, unfolded foldables, and phone landscape.
+        private fun shouldUseDockedTabletConstraint(
+            config: Configuration,
+            density: Float,
+            availableWidth: Int,
+            screenHeight: Int
+        ): Boolean {
+            val dpDensity = density.coerceAtLeast(1f)
+            val availableWidthDp = (availableWidth / dpDensity).toInt()
+            val configWidthDp = config.screenWidthDp.takeIf {
+                it > 0 && it != Configuration.SCREEN_WIDTH_DP_UNDEFINED
+            } ?: availableWidthDp
+            val configHeightDp = config.screenHeightDp.takeIf {
+                it > 0 && it != Configuration.SCREEN_HEIGHT_DP_UNDEFINED
+            } ?: (screenHeight / dpDensity).toInt()
+            val smallestDp = config.smallestScreenWidthDp.takeIf {
+                it > 0 && it != Configuration.SMALLEST_SCREEN_WIDTH_DP_UNDEFINED
+            } ?: 0
+            val shortSideDp = minOf(configWidthDp, configHeightDp)
+            val longSideDp = maxOf(configWidthDp, configHeightDp)
+            val aspectRatio = if (shortSideDp > 0) {
+                longSideDp.toFloat() / shortSideDp.toFloat()
+            } else {
+                Float.MAX_VALUE
+            }
+            val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+                configWidthDp > configHeightDp
+            val tabletWindow = smallestDp >= TABLET_SMALLEST_WIDTH_DP ||
+                shortSideDp >= TABLET_SMALLEST_WIDTH_DP
+            val foldableLikeWindow = shortSideDp >= FOLDABLE_LIKE_MIN_SHORT_SIDE_DP &&
+                longSideDp >= FOLDABLE_LIKE_MIN_LONG_SIDE_DP &&
+                aspectRatio <= FOLDABLE_LIKE_MAX_ASPECT_RATIO
+            val phoneLandscapeWindow = isLandscape &&
+                availableWidthDp >= PHONE_LANDSCAPE_MIN_WIDTH_DP &&
+                shortSideDp >= PHONE_LANDSCAPE_MIN_SHORT_SIDE_DP
+            return tabletWindow || foldableLikeWindow || phoneLandscapeWindow
+        }
+
         private const val TABLET_SMALLEST_WIDTH_DP = 600
         private const val DOCKED_PANEL_VERTICAL_PADDING_DP = 8f
         private const val FLOATING_PANEL_TOP_PADDING_DP = 24f

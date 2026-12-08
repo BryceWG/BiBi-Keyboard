@@ -441,6 +441,8 @@ internal class ImeUiRenderer(
     }
 
     private fun showRecordingGesturesOverlay(state: KeyboardState.Listening?) {
+        // Recording targets can overlap the microphone's position in the separately configured main grid.
+        views.layoutMainKeyboard?.translationZ = 1f
         setVisibilityIfChanged(views.rowRecordingGestures, View.VISIBLE)
         // 根据点按/长按模式设置按钮文案
         if (prefs.micTapToggleEnabled) {
@@ -466,29 +468,27 @@ internal class ImeUiRenderer(
     }
 
     private fun hideRecordingGesturesOverlay() {
+        views.layoutMainKeyboard?.translationZ = 0f
         setVisibilityIfChanged(views.rowRecordingGestures, View.GONE)
-        resetLockZoneUi()
         micGestureController()?.resetPressedState()
     }
 
     private fun applyLockZoneUi(state: KeyboardState.Listening?) {
-        val spaceKey = views.btnExtCenter2 ?: return
-        if (prefs.micTapToggleEnabled || state == null) {
-            resetLockZoneUi()
-            return
+        val lock = views.btnGestureLock ?: return
+        val holdToRecord = !prefs.micTapToggleEnabled
+        lock.alpha = if (holdToRecord) 1f else 0f
+        setEnabledIfChanged(lock, holdToRecord)
+        lock.importantForAccessibility = if (holdToRecord) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        setEnabledIfChanged(spaceKey, false)
         setTextIfChanged(
-            spaceKey,
+            lock,
             context.getString(
-                if (state.lockedBySwipe) R.string.hint_tap_to_stop_recording else R.string.hint_swipe_down_lock
+                if (state?.lockedBySwipe == true) R.string.hint_tap_to_stop_recording else R.string.hint_swipe_to_lock
             )
         )
-    }
-
-    private fun resetLockZoneUi() {
-        setEnabledIfChanged(views.btnExtCenter2, true)
-        setTextIfChanged(views.btnExtCenter2, context.getString(R.string.cd_space))
     }
 
     private fun setVisibilityIfChanged(view: View?, visibility: Int) {
