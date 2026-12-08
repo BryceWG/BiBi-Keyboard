@@ -176,8 +176,24 @@ object SettingsSearchIndex {
         }
         item(R.string.label_floating_asr, R.string.section_floating_basic)
         item(R.string.label_floating_only_when_ime_visible, R.string.section_floating_basic)
-        item(R.string.label_floating_hold_to_record, R.string.section_floating_basic)
-        item(R.string.label_floating_direct_drag, R.string.section_floating_basic)
+        item(
+            R.string.label_floating_hold_to_record,
+            R.string.section_floating_basic,
+            "tap",
+            "single tap",
+            "double tap",
+            "hold",
+            "long press",
+            "单击",
+            "双击",
+            "长按",
+            "單擊",
+            "長按",
+            "タップ",
+            "長押し"
+        )
+        item(R.string.label_floating_menu_gestures, R.string.section_floating_basic, "menu", "swipe", "菜单", "滑动")
+        item(R.string.label_floating_direct_drag, R.string.section_floating_basic, "drag", "move", "拖动", "移动")
         item(
             R.string.label_floating_recording_screen_anim,
             R.string.section_floating_recording_shared,

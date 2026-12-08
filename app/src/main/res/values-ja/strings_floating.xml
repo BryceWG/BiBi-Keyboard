@@ -19,8 +19,24 @@
     <string name="floating_write_compatibility_no_matches">一致するアプリはありません</string>
     <string name="section_floating_keep_alive">バックグラウンド保活</string>
     <string name="label_floating_only_when_ime_visible">キーボード表示時のみフローティングボールを表示する</string>
-    <string name="label_floating_hold_to_record">フローティングボールを長押しして録音</string>
-    <string name="label_floating_direct_drag">直接ドラッグでフローティングボールを移動</string>
+    <string name="label_floating_hold_to_record">フローティングボールの録音操作</string>
+    <string name="option_floating_record_gesture_tap">タップ</string>
+    <string name="option_floating_record_gesture_hold">長押し</string>
+    <string name="label_floating_direct_drag">フローティングボールの移動操作</string>
+    <string name="label_floating_menu_gestures">フローティングボールのメニュー操作</string>
+    <string name="option_floating_gesture_double_tap">ダブルタップ</string>
+    <string name="option_floating_gesture_swipe">そのままスワイプ</string>
+    <string name="option_floating_gesture_hold_swipe">長押ししてスワイプ</string>
+    <string name="option_floating_move_drag">そのままドラッグ</string>
+    <string name="option_floating_move_hold_drag">長押ししてドラッグ</string>
+    <string name="option_floating_move_double_tap">ダブルタップで移動モードに入る</string>
+    <string name="option_floating_move_menu_item">メニューの移動ボタン</string>
+    <string name="floating_gesture_used_by_recording">録音に割り当て済み</string>
+    <string name="floating_gesture_used_by_menu">メニュー表示に割り当て済み</string>
+    <string name="floating_gesture_used_by_move">ボールの移動に割り当て済み</string>
+    <string name="floating_gesture_keep_one">少なくとも1つの項目を選択してください</string>
+    <string name="desc_floating_double_tap_record">フローティングボールをダブルタップして録音を開始し、もう一度ダブルタップして停止します。</string>
+    <string name="floating_gesture_list_separator">"、"</string>
     <string name="label_floating_recording_screen_anim">録音中に画面アニメーションを表示</string>
     <string name="label_floating_alpha">フローティングボールの透明度</string>
     <string name="label_floating_size">フローティングボールのサイズ</string>
@@ -133,13 +149,11 @@
     <string name="feature_floating_only_when_ime_visible_off_desc">キーボードが非表示でもフローティングボールは表示されたままになります。</string>
     <string name="feature_floating_only_when_ime_visible_on_desc">キーボードが非表示のときにフローティングボールが自動的に非表示になり、キーボードが表示されると表示されます。キーボードの状態は、アクセシビリティまたは有効な IME ブリッジで検出できます。</string>
 
-    <!-- フローティングボールの長押し録音 -->
+    <!-- フローティングボールの録音操作 -->
     <string name="feature_floating_hold_to_record_off_desc">フローティングボールをタップして録音を開始し、もう一度タップして停止します。</string>
-    <string name="feature_floating_hold_to_record_on_desc">フローティングボールを長押しして録音を開始し、指を離すと停止します。メニュー表示や移動にはより長いドラッグが必要で、切り替わると今回の録音はキャンセルされます。</string>
+    <string name="feature_floating_hold_to_record_on_desc">フローティングボールを長押しして録音を開始し、指を離すと停止します。</string>
 
     <!-- 直接ドラッグ移動 -->
-    <string name="feature_floating_direct_drag_off_desc">移動するには長押しで移動モードに入るか、メニューから移動を選ぶ必要があります。</string>
-    <string name="feature_floating_direct_drag_on_desc">フローティングボールを直接ドラッグして移動できます。</string>
 
     <!-- 録音中の全画面アニメーション -->
     <string name="feature_floating_recording_screen_anim_off_desc">フローティングボール、音量キー、振って録音のいずれでも画面アニメーションを表示しません。</string>

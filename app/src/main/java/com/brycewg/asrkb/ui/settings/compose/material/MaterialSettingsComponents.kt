@@ -11,6 +11,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -18,13 +19,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
@@ -42,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMaterialItemSurface
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
@@ -238,34 +244,55 @@ private fun MaterialDropdownTrailingContent(
     onExpandedChange: (Boolean) -> Unit
 ) {
     val hapticTap = LocalSettingsHapticTap.current
-    val selectedOption = entry.options.firstOrNull { it.id == entry.selectedOptionId }
+    val multiSelect = entry.selectedOptionIds != null
     Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-        Text(
-            text = selectedOption?.label.orEmpty(),
-            modifier = Modifier.widthIn(max = SettingsLayoutMetrics.SettingsPreferenceTrailingMaxWidth),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.End
-        )
+        if (multiSelect) {
+            Icon(
+                imageVector = Icons.Filled.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Text(
+                text = entry.options.firstOrNull { entry.isSelected(it.id) }?.label.orEmpty(),
+                modifier = Modifier.widthIn(max = SettingsLayoutMetrics.SettingsPreferenceTrailingMaxWidth),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.End
+            )
+        }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) }
         ) {
             entry.options.forEach { option ->
+                val selected = entry.isSelected(option.id)
                 DropdownMenuItem(
+                    enabled = option.enabled,
+                    modifier = Modifier.semantics { this.selected = selected },
                     text = {
-                        Text(
-                            text = option.label,
-                            color = if (option.id == entry.selectedOptionId) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
+                        Column {
+                            Text(
+                                text = option.label,
+                                color = if (selected && option.enabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    LocalContentColor.current
+                                }
+                            )
+                            option.summary?.let { summary ->
+                                Text(text = summary, style = MaterialTheme.typography.bodySmall)
                             }
-                        )
+                        }
+                    },
+                    trailingIcon = if (multiSelect) {
+                        { Checkbox(checked = selected, onCheckedChange = null, enabled = option.enabled) }
+                    } else {
+                        null
                     },
                     onClick = {
                         hapticTap()
-                        onExpandedChange(false)
+                        if (!multiSelect) onExpandedChange(false)
                         entry.onSelectedOptionChange(option.id)
                     }
                 )

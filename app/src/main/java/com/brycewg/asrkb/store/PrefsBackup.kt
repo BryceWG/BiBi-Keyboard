@@ -77,8 +77,7 @@ internal object PrefsBackup {
         o.put(KEY_FLOATING_DOCK_SIDE, floatingBallDockSide)
         o.put(KEY_FLOATING_DOCK_FRACTION, floatingBallDockFraction.toDouble())
         o.put(KEY_FLOATING_DOCK_HIDDEN, floatingBallDockHidden)
-        o.put(KEY_FLOATING_HOLD_TO_RECORD_ENABLED, floatingBallHoldToRecordEnabled)
-        o.put(KEY_FLOATING_DIRECT_DRAG_ENABLED, floatingBallDirectDragEnabled)
+        o.put(KEY_FLOATING_BALL_GESTURES, floatingBallGestureBindings.encode())
         o.put(KEY_FLOATING_RECORDING_SCREEN_ANIM, floatingRecordingScreenAnimEnabled)
         o.put(KEY_FLOATING_RECORDING_STATUS_TOAST, floatingRecordingStatusToastEnabled)
         o.put(KEY_FLOATING_RECORDING_STOP_ON_IME_HIDDEN, floatingRecordingStopOnImeHidden)
@@ -420,10 +419,19 @@ internal object PrefsBackup {
             optInt(KEY_FLOATING_DOCK_SIDE)?.let { floatingBallDockSide = it }
             optFloat(KEY_FLOATING_DOCK_FRACTION)?.let { floatingBallDockFraction = it }
             optBool(KEY_FLOATING_DOCK_HIDDEN)?.let { floatingBallDockHidden = it }
-            optBool(KEY_FLOATING_HOLD_TO_RECORD_ENABLED)?.let {
-                floatingBallHoldToRecordEnabled = it
+            val savedGestures = optString(KEY_FLOATING_BALL_GESTURES)
+            if (savedGestures != null) {
+                FloatingBallGestureBindings.decode(savedGestures)?.let { floatingBallGestureBindings = it }
+            } else {
+                val holdToRecord = optBool(KEY_LEGACY_FLOATING_HOLD_TO_RECORD_ENABLED)
+                val directDrag = optBool(KEY_LEGACY_FLOATING_DIRECT_DRAG_ENABLED)
+                if (holdToRecord != null || directDrag != null) {
+                    floatingBallGestureBindings = FloatingBallGestureBindings.fromLegacy(
+                        holdToRecord = holdToRecord ?: false,
+                        directDrag = directDrag ?: true
+                    )
+                }
             }
-            optBool(KEY_FLOATING_DIRECT_DRAG_ENABLED)?.let { floatingBallDirectDragEnabled = it }
             optBool(KEY_FLOATING_RECORDING_SCREEN_ANIM)?.let {
                 floatingRecordingScreenAnimEnabled = it
             }

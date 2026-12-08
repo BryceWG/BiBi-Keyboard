@@ -305,7 +305,6 @@ class FloatingAsrService : Service() {
         hideBall()
         viewManager.cleanup()
         asrSessionManager.cleanup()
-        touchHandler.cleanup()
 
         try {
             serviceScope.cancel()
@@ -487,6 +486,7 @@ class FloatingAsrService : Service() {
     }
 
     private fun hideBall() {
+        touchHandler.cleanup()
         stopContinuousCaptureForBall()
         viewManager.hideBall()
         if (DebugLogManager.isRecording()) {

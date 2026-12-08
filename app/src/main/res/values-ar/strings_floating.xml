@@ -18,8 +18,24 @@
     <string name="floating_write_compatibility_no_matches">لا توجد تطبيقات مطابقة</string>
     <string name="section_floating_keep_alive">إبقاء التطبيق في الخلفية</string>
     <string name="label_floating_only_when_ime_visible">إظهار الكرة العائمة فقط عند ظهور لوحة المفاتيح</string>
-    <string name="label_floating_hold_to_record">اضغط مطوّلاً على الكرة العائمة للتسجيل</string>
-    <string name="label_floating_direct_drag">اسحب لتحريك الكرة العائمة</string>
+    <string name="label_floating_hold_to_record">إيماءة التسجيل بالكرة العائمة</string>
+    <string name="option_floating_record_gesture_tap">نقرة واحدة</string>
+    <string name="option_floating_record_gesture_hold">ضغط مطوّل</string>
+    <string name="label_floating_direct_drag">إيماءات تحريك الكرة العائمة</string>
+    <string name="label_floating_menu_gestures">إيماءات فتح قائمة الكرة العائمة</string>
+    <string name="option_floating_gesture_double_tap">نقرتان</string>
+    <string name="option_floating_gesture_swipe">تمرير مباشر</string>
+    <string name="option_floating_gesture_hold_swipe">ضغط مطوّل ثم تمرير</string>
+    <string name="option_floating_move_drag">سحب مباشر</string>
+    <string name="option_floating_move_hold_drag">ضغط مطوّل ثم سحب</string>
+    <string name="option_floating_move_double_tap">نقرتان لتفعيل وضع التحريك</string>
+    <string name="option_floating_move_menu_item">زر التحريك في قائمة الكرة العائمة</string>
+    <string name="floating_gesture_used_by_recording">مخصّصة للتسجيل</string>
+    <string name="floating_gesture_used_by_menu">مخصّصة لفتح القائمة</string>
+    <string name="floating_gesture_used_by_move">مخصّصة لتحريك الكرة العائمة</string>
+    <string name="floating_gesture_keep_one">أبقِ خياراً واحداً على الأقل</string>
+    <string name="desc_floating_double_tap_record">انقر مرتين على الكرة العائمة لبدء التسجيل، ثم انقر مرتين مجدداً لإيقافه.</string>
+    <string name="floating_gesture_list_separator">"، "</string>
     <string name="label_floating_recording_screen_anim">عرض رسم متحرك على الشاشة أثناء التسجيل</string>
     <string name="label_floating_alpha">شفافية الكرة العائمة</string>
     <string name="label_floating_size">حجم الكرة العائمة</string>
@@ -132,13 +148,11 @@
     <string name="feature_floating_only_when_ime_visible_off_desc">تبقى الكرة العائمة ظاهرة حتى عند إخفاء لوحة المفاتيح.</string>
     <string name="feature_floating_only_when_ime_visible_on_desc">تُخفى الكرة العائمة تلقائياً عند إخفاء اللوحة وتُظهر عند ظهورها. يمكن اكتشاف حالة اللوحة عبر إمكانية الوصول أو جسر IME النشط.</string>
 
-    <!-- Hold floating ball to record -->
+    <!-- Floating ball recording gesture -->
     <string name="feature_floating_hold_to_record_off_desc">اضغط الكرة العائمة لبدء التسجيل، ثم اضغط مجدداً للإيقاف.</string>
-    <string name="feature_floating_hold_to_record_on_desc">اضغط مطوّلاً على الكرة العائمة للتسجيل، ثم أفلت للإيقاف. فتح القائمة أو تحريك الكرة يتطلّب سحباً أطول ويلغي التسجيل الحالي.</string>
+    <string name="feature_floating_hold_to_record_on_desc">اضغط مطوّلاً على الكرة العائمة للتسجيل، ثم أفلت للإيقاف.</string>
 
     <!-- Floating direct drag -->
-    <string name="feature_floating_direct_drag_off_desc">تحريك الكرة العائمة يتطلّب ضغطاً مطوّلاً لدخول وضع التحريك أو استخدام القائمة.</string>
-    <string name="feature_floating_direct_drag_on_desc">يمكنك سحب الكرة العائمة مباشرة لإعادة وضعها.</string>
 
     <!-- Floating recording fullscreen animation -->
     <string name="feature_floating_recording_screen_anim_off_desc">لا تعرض طرق التسجيل بالكرة العائمة ومفاتيح الصوت والهز رسوماً متحركة على الشاشة.</string>

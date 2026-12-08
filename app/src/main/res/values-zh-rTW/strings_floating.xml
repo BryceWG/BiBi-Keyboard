@@ -18,8 +18,24 @@
     <string name="floating_write_compatibility_no_matches">找不到符合的應用程式</string>
     <string name="section_floating_keep_alive">背景保活</string>
     <string name="label_floating_only_when_ime_visible">僅在鍵盤顯示時顯示懸浮球</string>
-    <string name="label_floating_hold_to_record">長按懸浮球錄音</string>
-    <string name="label_floating_direct_drag">直接拖動移動懸浮球</string>
+    <string name="label_floating_hold_to_record">懸浮球錄音手勢</string>
+    <string name="option_floating_record_gesture_tap">單擊</string>
+    <string name="option_floating_record_gesture_hold">長按</string>
+    <string name="label_floating_direct_drag">懸浮球移動手勢</string>
+    <string name="label_floating_menu_gestures">懸浮球選單手勢</string>
+    <string name="option_floating_gesture_double_tap">雙擊</string>
+    <string name="option_floating_gesture_swipe">直接滑動</string>
+    <string name="option_floating_gesture_hold_swipe">長按後滑動</string>
+    <string name="option_floating_move_drag">直接拖動</string>
+    <string name="option_floating_move_hold_drag">長按後拖動</string>
+    <string name="option_floating_move_double_tap">雙擊進入移動模式</string>
+    <string name="option_floating_move_menu_item">透過選單按鈕移動</string>
+    <string name="floating_gesture_used_by_recording">已用於錄音</string>
+    <string name="floating_gesture_used_by_menu">已用於開啟選單</string>
+    <string name="floating_gesture_used_by_move">已用於移動懸浮球</string>
+    <string name="floating_gesture_keep_one">至少保留一個選項</string>
+    <string name="desc_floating_double_tap_record">雙擊懸浮球開始錄音，再次雙擊停止錄音。</string>
+    <string name="floating_gesture_list_separator">"、"</string>
     <string name="label_floating_recording_screen_anim">錄音時顯示螢幕動畫</string>
     <string name="label_floating_alpha">懸浮球透明度</string>
     <string name="label_floating_size">懸浮球大小</string>
@@ -132,13 +148,11 @@
     <string name="feature_floating_only_when_ime_visible_off_desc">即使鍵盤隱藏，懸浮球仍保持可見。</string>
     <string name="feature_floating_only_when_ime_visible_on_desc">鍵盤隱藏時懸浮球自動隱藏，鍵盤出現時自動顯示。鍵盤狀態可透過無障礙或已啟用的輸入法橋接偵測。</string>
 
-    <!-- 長按懸浮球錄音 -->
+    <!-- 懸浮球錄音手勢 -->
     <string name="feature_floating_hold_to_record_off_desc">點按懸浮球開始錄音，再次點按停止錄音。</string>
-    <string name="feature_floating_hold_to_record_on_desc">長按懸浮球開始錄音，放開後停止。滑出選單或移動懸浮球需要拖動更長距離，觸發時會取消本次錄音。</string>
+    <string name="feature_floating_hold_to_record_on_desc">按住懸浮球開始錄音，放開後停止。</string>
 
     <!-- 直接拖動移動懸浮球 -->
-    <string name="feature_floating_direct_drag_off_desc">移動懸浮球需要長按進入移動模式或透過選單開啟移動模式。</string>
-    <string name="feature_floating_direct_drag_on_desc">可直接拖動懸浮球調整位置。</string>
 
     <!-- 懸浮球錄音全螢幕動畫 -->
     <string name="feature_floating_recording_screen_anim_off_desc">懸浮球、音量鍵和搖一搖錄音時均不顯示螢幕動畫。</string>

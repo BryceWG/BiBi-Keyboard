@@ -90,8 +90,9 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
             return hit
         }
 
-        /** 在当前位置执行选择；若未命中则仅关闭菜单 */
+        /** 菜单还在布局时保留点选入口，避免快速松手立即关闭菜单。 */
         fun performSelectionAt(rawX: Float, rawY: Float) {
+            if (!container.isLaidOut || container.isLayoutRequested || container.alpha == 0f) return
             val hit = updateHover(rawX, rawY)
             if (hit >= 0) {
                 // 触发反馈与点击

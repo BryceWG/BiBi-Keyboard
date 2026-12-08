@@ -11,6 +11,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.imebridge.ImeBridgeClient
 import com.brycewg.asrkb.imebridge.ImeBridgeContract
 import com.brycewg.asrkb.imebridge.ImeBridgeResult
+import com.brycewg.asrkb.store.FloatingBallGestureBindings
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.floating.FloatingServiceManager
 import com.brycewg.asrkb.ui.setup.isAccessibilityServiceEnabled as isAccessibilityServiceListed
@@ -20,8 +21,7 @@ private const val FLOATING_SETTINGS_STATE_TAG = "FloatingSettingsState"
 internal data class FloatingSettingsUiState(
     val asrEnabled: Boolean,
     val onlyWhenImeVisible: Boolean,
-    val holdToRecordEnabled: Boolean,
-    val directDragEnabled: Boolean,
+    val gestureBindings: FloatingBallGestureBindings,
     val recordingScreenAnimEnabled: Boolean,
     val alphaPercent: Float,
     val sizeDp: Int,
@@ -38,8 +38,7 @@ internal data class FloatingSettingsUiState(
         val placeholder: FloatingSettingsUiState = FloatingSettingsUiState(
             asrEnabled = false,
             onlyWhenImeVisible = false,
-            holdToRecordEnabled = false,
-            directDragEnabled = false,
+            gestureBindings = FloatingBallGestureBindings.Default,
             recordingScreenAnimEnabled = true,
             alphaPercent = 100f,
             sizeDp = 56,
@@ -56,8 +55,7 @@ internal data class FloatingSettingsUiState(
         fun fromPrefs(prefs: Prefs): FloatingSettingsUiState = FloatingSettingsUiState(
             asrEnabled = prefs.floatingAsrEnabled,
             onlyWhenImeVisible = prefs.floatingSwitcherOnlyWhenImeVisible,
-            holdToRecordEnabled = prefs.floatingBallHoldToRecordEnabled,
-            directDragEnabled = prefs.floatingBallDirectDragEnabled,
+            gestureBindings = prefs.floatingBallGestureBindings,
             recordingScreenAnimEnabled = prefs.floatingRecordingScreenAnimEnabled,
             alphaPercent = (prefs.floatingSwitcherAlpha * 100f).coerceIn(30f, 100f),
             sizeDp = prefs.floatingBallSizeDp,

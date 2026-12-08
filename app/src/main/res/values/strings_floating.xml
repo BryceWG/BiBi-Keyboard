@@ -18,8 +18,24 @@
     <string name="floating_write_compatibility_no_matches">No matching apps</string>
     <string name="section_floating_keep_alive">Background Keep-Alive</string>
     <string name="label_floating_only_when_ime_visible">Only show floating ball when keyboard is visible</string>
-    <string name="label_floating_hold_to_record">Hold the floating ball to record</string>
-    <string name="label_floating_direct_drag">Drag to move the floating ball</string>
+    <string name="label_floating_hold_to_record">Floating ball recording gesture</string>
+    <string name="option_floating_record_gesture_tap">Single tap</string>
+    <string name="option_floating_record_gesture_hold">Press and hold</string>
+    <string name="label_floating_direct_drag">Floating ball movement gestures</string>
+    <string name="label_floating_menu_gestures">Floating ball menu gestures</string>
+    <string name="option_floating_gesture_double_tap">Double tap</string>
+    <string name="option_floating_gesture_swipe">Swipe directly</string>
+    <string name="option_floating_gesture_hold_swipe">Press and hold, then swipe</string>
+    <string name="option_floating_move_drag">Drag directly</string>
+    <string name="option_floating_move_hold_drag">Press and hold, then drag</string>
+    <string name="option_floating_move_double_tap">Double tap to enter move mode</string>
+    <string name="option_floating_move_menu_item">Move button in the floating ball menu</string>
+    <string name="floating_gesture_used_by_recording">Used for recording</string>
+    <string name="floating_gesture_used_by_menu">Used to open the menu</string>
+    <string name="floating_gesture_used_by_move">Used to move the floating ball</string>
+    <string name="floating_gesture_keep_one">Keep at least one option</string>
+    <string name="desc_floating_double_tap_record">Double tap the floating ball to start recording. Double tap again to stop.</string>
+    <string name="floating_gesture_list_separator">", "</string>
     <string name="label_floating_recording_screen_anim">Show screen animation while recording</string>
     <string name="label_floating_alpha">Floating ball transparency</string>
     <string name="label_floating_size">Floating ball size</string>
@@ -132,13 +148,11 @@
     <string name="feature_floating_only_when_ime_visible_off_desc">The floating ball remains visible even when the keyboard is hidden.</string>
     <string name="feature_floating_only_when_ime_visible_on_desc">The floating ball is automatically hidden when the keyboard is hidden and shown when the keyboard appears. Keyboard state can be detected by Accessibility or by an active IME bridge.</string>
 
-    <!-- Hold floating ball to record -->
+    <!-- Floating ball recording gesture -->
     <string name="feature_floating_hold_to_record_off_desc">Tap the floating ball to start recording, then tap it again to stop.</string>
-    <string name="feature_floating_hold_to_record_on_desc">Press and hold the floating ball to record, then release to stop. Opening the menu or moving the ball requires a longer drag and cancels the current recording.</string>
+    <string name="feature_floating_hold_to_record_on_desc">Press and hold the floating ball to record, then release to stop.</string>
 
     <!-- Floating direct drag -->
-    <string name="feature_floating_direct_drag_off_desc">Moving the floating ball requires long-pressing to enter move mode or using the menu.</string>
-    <string name="feature_floating_direct_drag_on_desc">You can drag the floating ball directly to reposition it.</string>
 
     <!-- Floating recording fullscreen animation -->
     <string name="feature_floating_recording_screen_anim_off_desc">Floating ball, volume key, and shake recording do not show a screen animation.</string>

@@ -613,15 +613,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_FLOATING_DOCK_HIDDEN, false)
         set(value) = sp.edit { putBoolean(KEY_FLOATING_DOCK_HIDDEN, value) }
 
-    // 悬浮球：长按开始录音，松手停止；关闭时使用点按启停
-    var floatingBallHoldToRecordEnabled: Boolean
-        get() = sp.getBoolean(KEY_FLOATING_HOLD_TO_RECORD_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_FLOATING_HOLD_TO_RECORD_ENABLED, value) }
-
-    // 悬浮球：直接拖动移动（无需长按进入移动模式）
-    var floatingBallDirectDragEnabled: Boolean
-        get() = sp.getBoolean(KEY_FLOATING_DIRECT_DRAG_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_FLOATING_DIRECT_DRAG_ENABLED, value) }
+    internal var floatingBallGestureBindings: FloatingBallGestureBindings
+        get() = sp.getString(KEY_FLOATING_BALL_GESTURES, null)
+            ?.let(FloatingBallGestureBindings::decode) ?: FloatingBallGestureBindings.Default
+        set(value) = sp.edit { putString(KEY_FLOATING_BALL_GESTURES, value.encode()) }
 
     // 悬浮球、音量键、摇一摇共享的录音设置
     var floatingRecordingScreenAnimEnabled: Boolean

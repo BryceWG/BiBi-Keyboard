@@ -9,11 +9,18 @@ package com.brycewg.asrkb.ui.settings.compose.miuix
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -48,23 +55,42 @@ fun MiuixSettingsEntry(entry: SettingsEntry) {
         )
 
         is SettingsEntry.Dropdown -> {
-            val selectedIndex = entry.options.indexOfFirst { it.id == entry.selectedOptionId }
-                .takeIf { it >= 0 }
-                ?: 0
-            OverlayDropdownPreference(
-                title = entry.title ?: stringResource(entry.titleRes),
-                summary = settingsEntrySummary(entry),
-                enabled = entry.enabled,
-                items = entry.options.map { it.label },
-                selectedIndex = selectedIndex,
-                startAction = entry.icon?.let { icon -> { SettingsEntryIcon(icon) } },
-                onSelectedIndexChange = { index ->
-                    entry.options.getOrNull(index)?.let { option ->
-                        hapticTap()
-                        entry.onSelectedOptionChange(option.id)
+            val multiSelect = entry.selectedOptionIds != null
+            val selectedIndex = entry.options.indexOfFirst { entry.isSelected(it.id) }.coerceAtLeast(0)
+            val systemHaptics = LocalHapticFeedback.current
+            val dropdownHaptics = remember(systemHaptics, hapticTap) {
+                object : HapticFeedback {
+                    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                        // Miuix 已在点选时请求 Confirm，由应用设置决定这一次震动。
+                        if (hapticFeedbackType == HapticFeedbackType.Confirm) {
+                            hapticTap()
+                        } else {
+                            systemHaptics.performHapticFeedback(hapticFeedbackType)
+                        }
                     }
                 }
-            )
+            }
+            CompositionLocalProvider(LocalHapticFeedback provides dropdownHaptics) {
+                OverlayDropdownPreference(
+                    title = entry.title ?: stringResource(entry.titleRes),
+                    summary = settingsEntrySummary(entry),
+                    enabled = entry.enabled,
+                    entry = DropdownEntry(
+                        items = entry.options.mapIndexed { index, option ->
+                            DropdownItem(
+                                text = option.label,
+                                summary = option.summary,
+                                enabled = option.enabled,
+                                selected = if (multiSelect) entry.isSelected(option.id) else index == selectedIndex,
+                                onClick = { entry.onSelectedOptionChange(option.id) }
+                            )
+                        }
+                    ),
+                    startAction = entry.icon?.let { icon -> { SettingsEntryIcon(icon) } },
+                    showValue = !multiSelect,
+                    collapseOnSelection = !multiSelect
+                )
+            }
         }
     }
 }

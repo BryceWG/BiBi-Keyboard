@@ -443,7 +443,7 @@ fun FloatingSettingsScreen(
 
             item("basic") {
                 FloatingSection(uiMode = uiMode, titleRes = R.string.section_floating_basic) {
-                    val basicItemCount = if (uiState.asrEnabled) 6 else 1
+                    val basicItemCount = if (uiState.asrEnabled) 7 else 1
                     FloatingExplainedSwitch(
                         id = "floating_asr",
                         titleRes = R.string.label_floating_asr,
@@ -487,39 +487,12 @@ fun FloatingSettingsScreen(
                             index = 1,
                             count = basicItemCount
                         )
-                        FloatingExplainedSwitch(
-                            id = "floating_hold_to_record",
-                            titleRes = R.string.label_floating_hold_to_record,
-                            checked = uiState.holdToRecordEnabled,
-                            onToggle = { target ->
-                                applyExplainedSwitch(
-                                    current = uiState.holdToRecordEnabled,
-                                    target = target,
-                                    titleRes = R.string.label_floating_hold_to_record,
-                                    offDescRes = R.string.feature_floating_hold_to_record_off_desc,
-                                    onDescRes = R.string.feature_floating_hold_to_record_on_desc,
-                                    preferenceKey = "floating_hold_to_record_explained"
-                                ) { prefs.floatingBallHoldToRecordEnabled = it }
-                            },
-                            index = 2,
-                            count = basicItemCount
-                        )
-                        FloatingExplainedSwitch(
-                            id = "floating_direct_drag",
-                            titleRes = R.string.label_floating_direct_drag,
-                            checked = uiState.directDragEnabled,
-                            onToggle = { target ->
-                                applyExplainedSwitch(
-                                    current = uiState.directDragEnabled,
-                                    target = target,
-                                    titleRes = R.string.label_floating_direct_drag,
-                                    offDescRes = R.string.feature_floating_direct_drag_off_desc,
-                                    onDescRes = R.string.feature_floating_direct_drag_on_desc,
-                                    preferenceKey = "floating_direct_drag_explained"
-                                ) { prefs.floatingBallDirectDragEnabled = it }
-                            },
-                            index = 3,
-                            count = basicItemCount
+                        FloatingBallGestureSettings(
+                            prefs = prefs,
+                            bindings = uiState.gestureBindings,
+                            firstIndex = 2,
+                            count = basicItemCount,
+                            onBindingsChanged = { uiState = uiState.copy(gestureBindings = it) }
                         )
                         FloatingSliderPreference(
                             titleRes = R.string.label_floating_alpha,
@@ -528,7 +501,7 @@ fun FloatingSettingsScreen(
                             valueRange = 30f..100f,
                             step = 5,
                             uiMode = uiMode,
-                            index = 4,
+                            index = 5,
                             count = basicItemCount,
                             onValueChange = { value ->
                                 uiState = uiState.copy(alphaPercent = value.roundFloatingToStep(5))
@@ -547,7 +520,7 @@ fun FloatingSettingsScreen(
                             valueRange = 28f..96f,
                             step = 4,
                             uiMode = uiMode,
-                            index = 5,
+                            index = 6,
                             count = basicItemCount,
                             onValueChange = { value ->
                                 uiState = uiState.copy(sizeDp = value.roundFloatingToStep(4).toInt().coerceIn(28, 96))

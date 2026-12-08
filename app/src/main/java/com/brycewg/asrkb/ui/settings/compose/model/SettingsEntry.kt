@@ -51,14 +51,20 @@ sealed interface SettingsEntry {
         override val icon: ImageVector? = null,
         override val enabled: Boolean = true,
         val options: List<DropdownOption>,
-        val selectedOptionId: String,
+        val selectedOptionId: String = "",
+        // 非 null 时启用多选，点选后保持下拉菜单展开。
+        val selectedOptionIds: Set<String>? = null,
         val onSelectedOptionChange: (String) -> Unit
-    ) : SettingsEntry
+    ) : SettingsEntry {
+        internal fun isSelected(id: String): Boolean = selectedOptionIds?.contains(id) ?: (id == selectedOptionId)
+    }
 }
 
 data class DropdownOption(
     val id: String,
-    val label: String
+    val label: String,
+    val summary: String? = null,
+    val enabled: Boolean = true
 )
 
 data class SettingsSection(

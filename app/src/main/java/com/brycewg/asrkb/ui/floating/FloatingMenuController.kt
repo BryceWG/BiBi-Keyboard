@@ -30,14 +30,16 @@ internal class FloatingMenuController(private val menuHelper: FloatingMenuHelper
         alpha: Float,
         items: List<FloatingMenuHelper.MenuItem>,
         onDismiss: () -> Unit
-    ) {
-        if (radialDragSession != null) return
-        radialDragSession = menuHelper.showRadialMenuForDrag(anchorCenter, alpha, items) {
+    ): Boolean {
+        if (radialDragSession != null) return true
+        val session = menuHelper.showRadialMenuForDrag(anchorCenter, alpha, items) {
             radialMenuView = null
             radialDragSession = null
             onDismiss()
-        }
-        radialMenuView = radialDragSession?.root
+        } ?: return false
+        radialDragSession = session
+        radialMenuView = session.root
+        return true
     }
 
     fun updateDragHover(rawX: Float, rawY: Float) {
@@ -46,13 +48,10 @@ internal class FloatingMenuController(private val menuHelper: FloatingMenuHelper
 
     fun performDragSelectionAt(rawX: Float, rawY: Float) {
         radialDragSession?.performSelectionAt(rawX, rawY)
-        radialDragSession = null
     }
 
     fun dismissDragSession() {
         radialDragSession?.dismiss()
-        radialDragSession = null
-        radialMenuView = null
     }
 
     fun showListPanel(

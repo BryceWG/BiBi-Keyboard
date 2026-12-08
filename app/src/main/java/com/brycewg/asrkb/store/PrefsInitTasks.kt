@@ -52,6 +52,7 @@ internal object PrefsInitTasks {
     fun run(appContext: Context, sp: SharedPreferences) {
         registerGlobalToggleListenerIfNeeded(sp)
         migrateFloatingRecordingSettings(sp)
+        migrateFloatingBallGestures(sp)
         migrateFloatingWriteCompatibilityPackages(sp)
         migrateRecordingAutoStopModeIfNeeded(sp)
         migrateSileroVadSettings(sp)
@@ -71,6 +72,19 @@ internal object PrefsInitTasks {
         normalizeFunAsrVariantIfNeeded(sp)
         cleanupLegacyFunAsrModelsIfNeeded(appContext, sp)
         migrateSyncClipboardReceiveModeIfNeeded(sp)
+    }
+
+    private fun migrateFloatingBallGestures(sp: SharedPreferences) {
+        if (sp.contains(KEY_FLOATING_BALL_GESTURES)) return
+        val bindings = FloatingBallGestureBindings.fromLegacy(
+            holdToRecord = sp.getBoolean(KEY_LEGACY_FLOATING_HOLD_TO_RECORD_ENABLED, false),
+            directDrag = sp.getBoolean(KEY_LEGACY_FLOATING_DIRECT_DRAG_ENABLED, true)
+        )
+        sp.edit {
+            putString(KEY_FLOATING_BALL_GESTURES, bindings.encode())
+            remove(KEY_LEGACY_FLOATING_HOLD_TO_RECORD_ENABLED)
+            remove(KEY_LEGACY_FLOATING_DIRECT_DRAG_ENABLED)
+        }
     }
 
     private fun migrateSileroVadSettings(sp: SharedPreferences) {

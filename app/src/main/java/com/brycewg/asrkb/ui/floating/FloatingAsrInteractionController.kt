@@ -14,6 +14,8 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.AsrErrorMessageMapper
 import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.store.FloatingBallAction
+import com.brycewg.asrkb.store.FloatingBallTrigger
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.store.floatingWritePackageNames
@@ -24,14 +26,12 @@ import com.brycewg.asrkb.ui.floatingball.AsrSessionManager
 import com.brycewg.asrkb.ui.floatingball.FloatingBallHoldAccessibilityPromptTracker
 import com.brycewg.asrkb.ui.floatingball.FloatingBallHoldPressAction
 import com.brycewg.asrkb.ui.floatingball.FloatingBallHoldRecordingTracker
-import com.brycewg.asrkb.ui.floatingball.FloatingBallRecordingTapAction
 import com.brycewg.asrkb.ui.floatingball.FloatingBallState
 import com.brycewg.asrkb.ui.floatingball.FloatingBallStateMachine
 import com.brycewg.asrkb.ui.floatingball.FloatingBallTouchHandler
 import com.brycewg.asrkb.ui.floatingball.FloatingBallViewManager
 import com.brycewg.asrkb.ui.floatingball.FloatingMenuHelper
 import com.brycewg.asrkb.ui.floatingball.resolveFloatingBallHoldPressAction
-import com.brycewg.asrkb.ui.floatingball.resolveFloatingBallRecordingTapAction
 import com.brycewg.asrkb.util.HapticFeedbackHelper
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
@@ -84,6 +84,7 @@ internal class FloatingAsrInteractionController(
     private val recordingStopFeedbackRunnable = Runnable {
         playRecordingFeedback(starting = false)
     }
+    private var holdRecordingGestureActive = false
     private val holdRecordingTracker = FloatingBallHoldRecordingTracker()
     private val holdAccessibilityPromptTracker = FloatingBallHoldAccessibilityPromptTracker()
     private var pendingAmplitude: Float? = null
@@ -711,7 +712,7 @@ internal class FloatingAsrInteractionController(
             handler.post(recordingStopFeedbackRunnable)
         }
         holdRecordingTracker.onRecordingActivityChanged(recordingActive)
-        if (state is FloatingBallState.Recording && touchActiveGuard && isHoldToRecordEnabled()) {
+        if (state is FloatingBallState.Recording && holdRecordingGestureActive) {
             holdRecordingTracker.markStartResult(started = true, isRecordingActive = true)
         }
         if (state !is FloatingBallState.Recording && !recordingActive) {
@@ -900,78 +901,32 @@ internal class FloatingAsrInteractionController(
 
     // ==================== FloatingBallTouchHandler.TouchEventListener ====================
 
-    override fun onSingleTap() {
-        if (recordingFeedbackStartRecordingRunnable != null) {
-            cancelRecordingFeedbackStartRecording()
-            return
-        }
+    override fun onDiscreteGesture(action: FloatingBallAction?) {
         cancelEdgeHandleAutoHide()
-        val imeVisible = isImeVisible()
-
-        if (stateMachine.isMoveMode) {
-            stateMachine.transitionTo(FloatingBallState.Idle)
-            viewManager.getBallView()?.let {
-                try {
-                    viewManager.animateSnapToEdge(it) {
-                        try {
-                            if (!prefs.floatingSwitcherOnlyWhenImeVisible && !imeVisible) {
-                                viewManager.animateHideToEdgePartialIfNeeded()
-                            }
-                        } catch (e: Throwable) {
-                            Log.w(tag, "Failed to partial hide after exit move mode", e)
-                        }
-                    }
-                } catch (e: Throwable) {
-                    Log.e(tag, "Failed to animate snap, falling back", e)
-                    viewManager.snapToEdge(it)
-                    try {
-                        if (!prefs.floatingSwitcherOnlyWhenImeVisible && !imeVisible) {
-                            viewManager.animateHideToEdgePartialIfNeeded()
-                        }
-                    } catch (ex: Throwable) {
-                        Log.w(tag, "Failed to partial hide after fallback snap", ex)
-                    }
+        when (action) {
+            FloatingBallAction.Record -> when {
+                recordingFeedbackStartRecordingRunnable != null -> cancelRecordingFeedbackStartRecording()
+                stateMachine.isRecording -> stopRecording()
+                stateMachine.isProcessing -> cancelCurrentSession()
+                !revealEdgeHandleIfNeeded() -> {
+                    startRecordingFromBall()
                 }
             }
-            hideRadialMenu()
-            hideVendorMenu()
-            return
-        }
-
-        if (stateMachine.isRecording) {
-            if (resolveFloatingBallRecordingTapAction(
-                    isRecording = true,
-                    holdToRecordEnabled = isHoldToRecordEnabled()
-                ) == FloatingBallRecordingTapAction.StopRecording
-            ) {
-                stopRecording()
-            }
-            return
-        }
-
-        if (stateMachine.isProcessing) {
-            cancelCurrentSession()
-            return
-        }
-
-        if (revealEdgeHandleIfNeeded()) return
-        when (
-            resolveFloatingBallRecordingTapAction(
-                isRecording = false,
-                holdToRecordEnabled = isHoldToRecordEnabled()
-            )
-        ) {
-            FloatingBallRecordingTapAction.StartRecording -> startRecordingFromBall()
-            FloatingBallRecordingTapAction.StopRecording,
-            FloatingBallRecordingTapAction.None -> Unit
+            FloatingBallAction.Menu -> onTapMenu()
+            FloatingBallAction.Move -> enterMoveMode()
+            null -> revealEdgeHandleIfNeeded()
         }
     }
 
-    private fun isHoldToRecordEnabled(): Boolean = try {
-        prefs.floatingBallHoldToRecordEnabled
-    } catch (e: Throwable) {
-        Log.w(tag, "Failed to read floating hold-to-record preference", e)
-        false
+    private fun onTapMenu() {
+        cancelEdgeHandleAutoHide()
+        viewManager.animateRevealFromEdgeIfNeeded()
+        menuController.showRadialMenu(
+            viewManager.getBallCenterSnapshot(),
+            getMenuAlphaOrDefault(),
+            buildRadialMenuItems()
+        ) { updateVisibilityByPref("radial_dismiss") }
+        updateVisibilityByPref("radial_show")
     }
 
     private fun isImeBridgeEnabled(): Boolean = try {
@@ -981,13 +936,12 @@ internal class FloatingAsrInteractionController(
         false
     }
 
-    override fun onLongPress() {
+    override fun onHoldRecordingStart() {
+        holdRecordingGestureActive = true
         cancelEdgeHandleAutoHide()
         holdAccessibilityPromptTracker.clear()
         touchActiveGuard = true
         updateVisibilityByPref("long_press")
-        if (!isHoldToRecordEnabled()) return
-        if (stateMachine.isMoveMode) return
         when (
             resolveFloatingBallHoldPressAction(
                 isRecording = stateMachine.isRecording,
@@ -1015,7 +969,8 @@ internal class FloatingAsrInteractionController(
         }
     }
 
-    override fun onLongPressRelease() {
+    override fun onHoldRecordingRelease() {
+        holdRecordingGestureActive = false
         cancelRecordingFeedbackStartRecording()
         val shouldStop = holdRecordingTracker.consumeStopOnRelease(isRecordingCaptureActive())
         if (shouldStop) {
@@ -1028,19 +983,19 @@ internal class FloatingAsrInteractionController(
         updateVisibilityByPref("long_press_release")
     }
 
-    override fun onLongPressGestureMovedBeyondSlop() {
+    override fun onHoldRecordingMoved() {
         holdAccessibilityPromptTracker.clear()
     }
 
-    override fun onLongPressCancel() {
+    override fun onHoldRecordingCancel() {
         cancelHoldRecordingForGesture()
         touchActiveGuard = false
         updateVisibilityByPref("long_press_cancel")
     }
 
-    override fun onLongPressDragStart(initialRawX: Float, initialRawY: Float) {
-        cancelHoldRecordingForGesture()
+    override fun onMenuDragStart(rawX: Float, rawY: Float) {
         touchActiveGuard = true
+        cancelHoldRecordingForGesture()
         cancelEdgeHandleAutoHide()
         try {
             viewManager.animateRevealFromEdgeIfNeeded()
@@ -1054,25 +1009,30 @@ internal class FloatingAsrInteractionController(
         val alpha = getMenuAlphaOrDefault()
         val items = buildRadialMenuItems()
 
-        menuController.showRadialMenuForDrag(center, alpha, items) {
+        val shown = menuController.showRadialMenuForDrag(center, alpha, items) {
             touchActiveGuard = false
             updateVisibilityByPref("radial_drag_dismiss")
         }
+        if (!shown) {
+            touchActiveGuard = false
+            updateVisibilityByPref("radial_drag_show_failed")
+            return
+        }
         updateVisibilityByPref("radial_drag_show")
-        menuController.updateDragHover(initialRawX, initialRawY)
-    }
-
-    override fun onLongPressDragMove(rawX: Float, rawY: Float) {
         menuController.updateDragHover(rawX, rawY)
     }
 
-    override fun onLongPressDragRelease(rawX: Float, rawY: Float) {
+    override fun onMenuDragMove(rawX: Float, rawY: Float) {
+        menuController.updateDragHover(rawX, rawY)
+    }
+
+    override fun onMenuDragRelease(rawX: Float, rawY: Float) {
         menuController.performDragSelectionAt(rawX, rawY)
     }
 
     override fun onMoveStarted() {
-        cancelHoldRecordingForGesture()
         touchActiveGuard = true
+        cancelHoldRecordingForGesture()
         cancelEdgeHandleAutoHide()
         if (!viewManager.isEdgeHandleVisible()) {
             try {
@@ -1112,7 +1072,7 @@ internal class FloatingAsrInteractionController(
         updateVisibilityByPref("move_ended")
     }
 
-    override fun onDragCancelled() {
+    override fun onMenuDragCancel() {
         menuController.dismissDragSession()
         touchActiveGuard = false
         updateVisibilityByPref("drag_cancelled")
@@ -1166,6 +1126,8 @@ internal class FloatingAsrInteractionController(
     }
 
     private fun cancelHoldRecordingForGesture() {
+        if (!holdRecordingGestureActive) return
+        holdRecordingGestureActive = false
         cancelRecordingFeedbackStartRecording()
         holdAccessibilityPromptTracker.clear()
         val shouldCancel = holdRecordingTracker.consumeCancelForGesture(isRecordingCaptureActive())
@@ -1386,9 +1348,12 @@ internal class FloatingAsrInteractionController(
         invokeImePicker()
     }
 
-    private fun enableMoveModeFromMenu() {
+    private fun enterMoveMode() {
+        if (stateMachine.isRecording || stateMachine.isProcessing) return
         stateMachine.transitionTo(FloatingBallState.MoveMode)
+        viewManager.updateStateVisual(FloatingBallState.MoveMode)
         hideVendorMenu()
+        viewManager.animateRevealFromEdgeIfNeeded()
         showToast(context.getString(R.string.toast_move_mode_on))
     }
 
@@ -1589,13 +1554,15 @@ internal class FloatingAsrInteractionController(
                 context.getString(R.string.label_radial_switch_ime)
             ) { invokeImePickerFromMenu() }
         )
-        add(
-            FloatingMenuHelper.MenuItem(
-                R.drawable.arrows_out_cardinal,
-                context.getString(R.string.label_radial_move),
-                context.getString(R.string.label_radial_move)
-            ) { enableMoveModeFromMenu() }
-        )
+        if (FloatingBallTrigger.MoveMenuItem in prefs.floatingBallGestureBindings.move) {
+            add(
+                FloatingMenuHelper.MenuItem(
+                    R.drawable.arrows_out_cardinal,
+                    context.getString(R.string.label_radial_move),
+                    context.getString(R.string.label_radial_move)
+                ) { enterMoveMode() }
+            )
+        }
         add(
             FloatingMenuHelper.MenuItem(
                 if (try {
