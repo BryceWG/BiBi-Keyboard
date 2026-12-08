@@ -27,6 +27,7 @@ internal class FloatingBallTouchHandler(
 ) {
     interface TouchEventListener {
         fun onDiscreteGesture(action: FloatingBallAction?)
+        fun allowsDictationGesture(): Boolean
         fun onHoldRecordingStart()
         fun onHoldRecordingMoved()
         fun onHoldRecordingRelease()
@@ -83,9 +84,11 @@ internal class FloatingBallTouchHandler(
         phase = Phase.Held
         when (bindings.actionFor(FloatingBallTrigger.LongPress)) {
             FloatingBallAction.Record -> {
-                holdRecording = true
-                hapticFeedback()
-                listener.onHoldRecordingStart()
+                if (listener.allowsDictationGesture()) {
+                    holdRecording = true
+                    hapticFeedback()
+                    listener.onHoldRecordingStart()
+                }
             }
             FloatingBallAction.Menu -> {
                 // 如果按住后拖动用于移动球体，等松手再确认单纯长按。
@@ -249,14 +252,16 @@ internal class FloatingBallTouchHandler(
         val completed = phase
         val wasHoldingRecord = holdRecording
         val wasSecondTap = secondTap
+        val longPressAction = bindings.actionFor(FloatingBallTrigger.LongPress)
         resetTouch()
         when {
             completed == Phase.SelectingMenu -> listener.onMenuDragRelease(event.rawX, event.rawY)
             completed == Phase.Moving -> snapToEdge(view)
             wasHoldingRecord -> listener.onHoldRecordingRelease()
-            completed == Phase.Held && bindings.actionFor(FloatingBallTrigger.LongPress) == FloatingBallAction.Menu -> {
+            completed == Phase.Held &&
+                (longPressAction == FloatingBallAction.Menu || longPressAction == FloatingBallAction.Edit) -> {
                 hapticFeedback()
-                listener.onDiscreteGesture(FloatingBallAction.Menu)
+                listener.onDiscreteGesture(longPressAction)
             }
             completed == Phase.Pressed -> completeTap(event, wasSecondTap)
         }

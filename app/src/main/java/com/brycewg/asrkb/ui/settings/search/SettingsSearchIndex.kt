@@ -192,6 +192,7 @@ object SettingsSearchIndex {
             "タップ",
             "長押し"
         )
+        item(R.string.label_floating_ai_edit_gesture, R.string.section_floating_basic, "AI", "edit", "编辑")
         item(R.string.label_floating_menu_gestures, R.string.section_floating_basic, "menu", "swipe", "菜单", "滑动")
         item(R.string.label_floating_direct_drag, R.string.section_floating_basic, "drag", "move", "拖动", "移动")
         item(

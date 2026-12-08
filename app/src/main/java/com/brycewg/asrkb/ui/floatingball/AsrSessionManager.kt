@@ -30,7 +30,9 @@ import com.brycewg.asrkb.store.debug.StreamingPreviewDiag
 import com.brycewg.asrkb.store.getAsrRuntimeStatsSnapshotOrNull
 import com.brycewg.asrkb.store.recordPrimaryAsrRuntimeRequestIfSuccessful
 import com.brycewg.asrkb.ui.AsrAccessibilityService
+import com.brycewg.asrkb.ui.AsrAccessibilityService.EditTarget
 import com.brycewg.asrkb.ui.AsrAccessibilityService.FocusContext
+import com.brycewg.asrkb.util.AsrFinalFilters
 import com.brycewg.asrkb.util.TextSanitizer
 import com.brycewg.asrkb.util.TypewriterTextAnimator
 import java.util.UUID
@@ -65,6 +67,7 @@ class AsrSessionManager(
     interface AsrSessionListener {
         fun onSessionStateChanged(state: FloatingBallState)
         fun onResultCommitted(text: String, success: Boolean)
+        fun onAiEditCompleted(success: Boolean)
         fun onError(message: String)
         fun onAmplitude(amplitude: Float) { /* default no-op */ }
     }
@@ -95,6 +98,10 @@ class AsrSessionManager(
     private var aiPostProcessingBaseText: String? = null
     private var aiPostProcessingPreviewText: String? = null
     private var aiPostProcessingResolvedText: String? = null
+    private var aiEditTarget: EditTarget? = null
+    private var aiEditJob: Job? = null
+
+    internal val isAiEditActive: Boolean get() = aiEditTarget != null
 
     // 超时控制
     private var processingTimeoutJob: Job? = null
@@ -166,6 +173,10 @@ class AsrSessionManager(
                 ContinuousCaptureCoordinator.endSession(activeSessionToken)
             }
             activeSessionToken = 0L
+            aiEditJob?.cancel()
+            aiEditJob = null
+            aiEditTarget?.release()
+            aiEditTarget = null
         }
     }
 
@@ -174,16 +185,28 @@ class AsrSessionManager(
     private fun createEngineListener(sessionToken: Long): StreamingAsrEngine.Listener = object :
         StreamingAsrEngine.Listener,
         BackupAsrStatusListener {
+        private val isEdit = isAiEditActive
+
         override fun onFinal(text: String) {
-            this@AsrSessionManager.onFinal(sessionToken, text)
+            if (isEdit) {
+                serviceScope.launch { onEditInstructionFinal(sessionToken, text) }
+            } else {
+                this@AsrSessionManager.onFinal(sessionToken, text)
+            }
         }
 
         override fun onError(message: String) {
-            this@AsrSessionManager.onError(sessionToken, message)
+            if (isEdit) {
+                serviceScope.launch {
+                    if (aiEditJob == null) this@AsrSessionManager.onError(sessionToken, message)
+                }
+            } else {
+                this@AsrSessionManager.onError(sessionToken, message)
+            }
         }
 
         override fun onPartial(text: String) {
-            this@AsrSessionManager.onPartial(sessionToken, text)
+            if (!isEdit) this@AsrSessionManager.onPartial(sessionToken, text)
         }
 
         override fun onStopped() {
@@ -289,14 +312,15 @@ class AsrSessionManager(
     }
 
     /** 开始录音 */
-    fun startRecording(useA11yCompatibility: Boolean) {
+    internal fun startRecording(useA11yCompatibility: Boolean, editTarget: EditTarget?) {
         discardInFlightHistoryCapture()
         Log.d(TAG, "startRecording called")
         val sessionToken = createSessionToken()
+        aiEditTarget = editTarget
         stopActiveEngineIfRunning("start_recording")
         releaseRecordingResources("start_recording")
 
-        val useImeBridge = isImeBridgeEnabled()
+        val useImeBridge = editTarget == null && isImeBridgeEnabled()
         val bridgeStatus = if (useImeBridge) queryImeBridgeStatus() else null
         if (bridgeStatus != null &&
             (bridgeStatus.isSensitiveField || bridgeStatus.code == ImeBridgeContract.RESULT_SENSITIVE_FIELD)
@@ -313,14 +337,16 @@ class AsrSessionManager(
             return
         }
 
-        activeHistoryRecordId = UUID.randomUUID().toString()
-        historyAudioCapture = AsrHistoryAudioCapture.create(
-            context,
-            prefs,
-            activeHistoryRecordId.orEmpty()
-        )
-        activeHistoryTiming = AsrHistoryTimingRecorder(AsrHistoryTimingOrigin.ORIGINAL).also {
-            it.begin(AsrHistoryTimingStage.AUDIO_INPUT)
+        if (editTarget == null) {
+            activeHistoryRecordId = UUID.randomUUID().toString()
+            historyAudioCapture = AsrHistoryAudioCapture.create(
+                context,
+                prefs,
+                activeHistoryRecordId.orEmpty()
+            )
+            activeHistoryTiming = AsrHistoryTimingRecorder(AsrHistoryTimingOrigin.ORIGINAL).also {
+                it.begin(AsrHistoryTimingStage.AUDIO_INPUT)
+            }
         }
         try {
             sessionPrimaryVendor = prefs.asrVendor
@@ -370,7 +396,7 @@ class AsrSessionManager(
         imeBridgeSessionId = null
         useImeBridgeComposingPreviewForSession = bridgeStatus?.let(::prepareImeBridgeSession) ?: false
 
-        focusContext = if (!useImeBridge && !useA11yCompatibility) {
+        focusContext = if (editTarget == null && !useImeBridge && !useA11yCompatibility) {
             AsrAccessibilityService.getCurrentFocusContext()
         } else {
             null
@@ -703,6 +729,68 @@ class AsrSessionManager(
     }
 
     // ==================== StreamingAsrEngine.Listener ====================
+
+    private fun onEditInstructionFinal(sessionToken: Long, text: String) {
+        if (!isSessionActive(sessionToken) || aiEditJob != null) return
+        val target = aiEditTarget ?: return
+        processingTimeoutJob?.cancel()
+        processingTimeoutJob = null
+        snapshotAudioDurationIfPossible()
+        prefs.recordPrimaryAsrRuntimeRequestIfSuccessful(
+            engine = asrEngine,
+            fallbackPrimaryVendor = sessionPrimaryVendor,
+            audioMs = lastAudioMsForStats,
+            requestMs = lastRequestDurationMs
+        )
+        val compatibilityWrite = useA11yCompatibilityForSession
+        aiEditJob = serviceScope.launch {
+            val instruction = if (AsrFinalFilters.shouldTrimTrailingPunctAndEmoji(prefs, text)) {
+                TextSanitizer.trimTrailingPunctAndEmoji(text)
+            } else {
+                text
+            }
+            if (instruction.isBlank()) {
+                finishAiEdit(sessionToken, R.string.asr_error_empty_result)
+                return@launch
+            }
+            showShortToast(context.getString(R.string.status_ai_editing))
+            try {
+                val result = postproc.editTextWithStatus(target.original, instruction, prefs)
+                if (!isSessionActive(sessionToken)) return@launch
+                when {
+                    !result.ok -> finishAiEdit(sessionToken, R.string.status_llm_edit_failed)
+                    result.text.isBlank() -> finishAiEdit(sessionToken, R.string.status_llm_empty_result)
+                    else -> {
+                        val path = AsrAccessibilityService.replaceEditedText(context, target, result.text, compatibilityWrite)
+                        logAiEdit("ai_edit_delivered", mapOf("path" to path.id))
+                        finishAiEdit(sessionToken, success = path.ok)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logAiEdit("ai_edit_failed", mapOf("exception" to e.javaClass.simpleName))
+                finishAiEdit(sessionToken, R.string.status_llm_edit_failed)
+            }
+        }
+        stopActiveEngineIfRunning("ai_edit_instruction_final")
+        releaseRecordingResources("ai_edit_instruction_final")
+        listener.onSessionStateChanged(FloatingBallState.Processing)
+    }
+
+    private fun finishAiEdit(sessionToken: Long, messageRes: Int? = null, success: Boolean = false) {
+        if (!isSessionActive(sessionToken)) return
+        aiEditJob = null
+        clearActiveSessionToken(sessionToken)
+        clearPreviewSessionContext()
+        listener.onSessionStateChanged(FloatingBallState.Idle)
+        if (messageRes != null) showShortToast(context.getString(messageRes))
+        listener.onAiEditCompleted(success)
+    }
+
+    private fun logAiEdit(event: String, data: Map<String, Any?> = emptyMap()) {
+        DebugLogManager.logBase(context, "float", event, data)
+    }
 
     private fun onFinal(sessionToken: Long, text: String) {
         Log.d(TAG, "onFinal called with text: $text")
@@ -1234,7 +1322,7 @@ class AsrSessionManager(
     }
 
     private fun startProcessingTimeout(sessionToken: Long, audioMsOverride: Long? = null) {
-        if (!isSessionActive(sessionToken)) return
+        if (!isSessionActive(sessionToken) || aiEditJob != null) return
         try {
             processingTimeoutJob?.cancel()
         } catch (e: Throwable) {
@@ -1313,6 +1401,16 @@ class AsrSessionManager(
 
     private suspend fun handleProcessingTimeout(sessionToken: Long) {
         if (!isSessionActive(sessionToken)) return
+        if (isAiEditActive) {
+            clearActiveSessionToken(sessionToken)
+            stopActiveEngineIfRunning("ai_edit_instruction_timeout")
+            releaseRecordingResources("ai_edit_instruction_timeout")
+            clearPreviewSessionContext()
+            listener.onSessionStateChanged(FloatingBallState.Idle)
+            logAiEdit("ai_edit_instruction_timeout")
+            showShortToast(context.getString(R.string.error_asr_timeout))
+            return
+        }
         stopActiveEngineIfRunning("processing_timeout")
         releaseRecordingResources("processing_timeout")
         val candidate = lastPartialForPreview?.trim().orEmpty()

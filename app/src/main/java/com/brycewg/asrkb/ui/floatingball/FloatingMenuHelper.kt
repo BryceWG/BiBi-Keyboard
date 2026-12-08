@@ -11,6 +11,7 @@ import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -52,11 +53,12 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
         val root: View,
         private val container: LinearLayout,
         private val itemRows: List<View>,
-        private val actions: List<() -> Unit>,
+        private val items: List<MenuItem>,
         private val onDismiss: () -> Unit
     ) {
         private var highlightedIndex: Int = -1
         private var dismissed: Boolean = false
+        private var itemSelected = false
 
         /** 更新悬停高亮，返回命中索引（未命中为 -1） */
         fun updateHover(rawX: Float, rawY: Float): Int {
@@ -97,15 +99,16 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
             if (hit >= 0) {
                 // 触发反馈与点击
                 HapticFeedbackHelper.performTap(context, prefs, root)
-                try {
-                    actions.getOrNull(hit)?.invoke()
-                } catch (
-                    e: Throwable
-                ) {
-                    Log.e(TAG, "Drag select action failed", e)
-                }
+                selectItem(hit)
+            } else {
+                dismiss()
             }
-            dismiss()
+        }
+
+        internal fun selectItem(index: Int) {
+            if (dismissed || itemSelected) return
+            itemSelected = true
+            performRadialAction(root, items[index], ::dismiss)
         }
 
         fun dismiss() {
@@ -134,8 +137,46 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
         val iconRes: Int,
         val label: String,
         val contentDescription: String,
+        val preservesInputFocus: Boolean = false,
+        val needsWindowFocus: Boolean = false,
         val onClick: () -> Unit
     )
+
+    private fun performRadialAction(root: View, item: MenuItem, onComplete: () -> Unit) {
+        val runAction = {
+            try {
+                item.onClick()
+            } catch (e: Throwable) {
+                Log.e(TAG, "Radial item action failed", e)
+            } finally {
+                onComplete()
+            }
+        }
+        if (!item.needsWindowFocus || root.hasWindowFocus()) {
+            runAction()
+            return
+        }
+
+        // 显式上传剪贴板时才获取窗口焦点，供系统允许读取剪贴板。
+        val observer = root.viewTreeObserver
+        val listener = object : ViewTreeObserver.OnWindowFocusChangeListener {
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                if (!hasFocus) return
+                observer.removeOnWindowFocusChangeListener(this)
+                runAction()
+            }
+        }
+        observer.addOnWindowFocusChangeListener(listener)
+        val params = root.layoutParams as WindowManager.LayoutParams
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        try {
+            windowManager.updateViewLayout(root, params)
+        } catch (e: Exception) {
+            observer.removeOnWindowFocusChangeListener(listener)
+            Log.w(TAG, "Failed to focus radial window for action", e)
+            onComplete()
+        }
+    }
 
     /**
      * 创建并显示轮盘菜单
@@ -152,28 +193,20 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
         onDismiss: () -> Unit
     ): View? {
         try {
+            val preserveInputFocus = items.any { it.preservesInputFocus }
+            var itemSelected = false
             val root = android.widget.FrameLayout(context).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 isClickable = true
-                isFocusable = true
-                isFocusableInTouchMode = true
-                setOnClickListener {
-                    try {
-                        windowManager.removeView(this)
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "Failed to remove radial root on blank click", e)
-                    }
-                    onDismiss()
-                }
+                isFocusableInTouchMode = !preserveInputFocus
             }
+            val dismiss = {
+                hideMenu(root)
+                onDismiss()
+            }
+            root.setOnClickListener { dismiss() }
             root.alpha = 1.0f
-            try {
-                root.requestFocus()
-            } catch (
-                e: Throwable
-            ) {
-                Log.w(TAG, "Failed to request focus for radial root", e)
-            }
+            if (!preserveInputFocus) root.requestFocus()
 
             val (centerX, centerY) = anchorCenter
             val isLeft = centerX < (context.resources.displayMetrics.widthPixels / 2)
@@ -187,18 +220,10 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
 
             items.forEachIndexed { index, item ->
                 val row = buildCapsule(item.iconRes, item.label, item.contentDescription) {
-                    // 先执行动作，再移除菜单：确保动作期间应用保持前台焦点（例如读取剪贴板）
-                    try {
-                        item.onClick()
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "Radial item action failed", e)
+                    if (!itemSelected) {
+                        itemSelected = true
+                        performRadialAction(root, item, dismiss)
                     }
-                    try {
-                        windowManager.removeView(root)
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "Failed to remove radial root on item click", e)
-                    }
-                    onDismiss()
                 }
                 val lpRow = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -229,8 +254,7 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                // 允许获得焦点，以便本应用在菜单展示期间具备前台焦点（例如读取剪贴板）
-                0,
+                if (preserveInputFocus) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0,
                 PixelFormat.TRANSLUCENT
             )
             params.gravity = Gravity.TOP or Gravity.START
@@ -253,28 +277,14 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
         onDismiss: () -> Unit
     ): DragRadialMenuSession? {
         try {
+            val preserveInputFocus = items.any { it.preservesInputFocus }
             val root = android.widget.FrameLayout(context).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 isClickable = true
-                isFocusable = true
-                isFocusableInTouchMode = true
-                setOnClickListener {
-                    try {
-                        windowManager.removeView(this)
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "Failed to remove drag radial root on blank click", e)
-                    }
-                    onDismiss()
-                }
+                isFocusableInTouchMode = !preserveInputFocus
             }
             root.alpha = 1.0f
-            try {
-                root.requestFocus()
-            } catch (
-                e: Throwable
-            ) {
-                Log.w(TAG, "Failed to request focus for drag radial root", e)
-            }
+            if (!preserveInputFocus) root.requestFocus()
 
             val (centerX, centerY) = anchorCenter
             val isLeft = centerX < (context.resources.displayMetrics.widthPixels / 2)
@@ -287,29 +297,14 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
             }
 
             val rows = ArrayList<View>(items.size)
-            val actions = ArrayList<() -> Unit>(items.size)
+            val session = DragRadialMenuSession(context, windowManager, root, container, rows, items, onDismiss)
+            root.setOnClickListener { session.dismiss() }
 
             items.forEachIndexed { index, item ->
                 val row = buildCapsule(item.iconRes, item.label, item.contentDescription) {
-                    // 点击备用：也允许直接轻触选择
-                    try {
-                        item.onClick()
-                    } catch (
-                        e: Throwable
-                    ) {
-                        Log.e(TAG, "Drag radial item action failed", e)
-                    }
-                    try {
-                        windowManager.removeView(root)
-                    } catch (
-                        e: Throwable
-                    ) {
-                        Log.e(TAG, "Failed to remove drag radial root on item click", e)
-                    }
-                    onDismiss()
+                    session.selectItem(index)
                 }
                 rows.add(row)
-                actions.add(item.onClick)
 
                 val lpRow = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -340,21 +335,13 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                0,
+                if (preserveInputFocus) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0,
                 PixelFormat.TRANSLUCENT
             )
             params.gravity = Gravity.TOP or Gravity.START
 
             windowManager.addView(root, params)
-            return DragRadialMenuSession(
-                context,
-                windowManager,
-                root,
-                container,
-                rows,
-                actions,
-                onDismiss
-            )
+            return session
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to show radial menu (drag)", e)
             return null

@@ -612,10 +612,14 @@ class SyncClipboardManager(
      * 一次性上传当前系统粘贴板文本（不进行"与上次一致"跳过判断）。
      * 返回是否成功。
      */
-    fun uploadOnce(): Boolean {
+    fun uploadOnce(): Boolean = uploadOnce { clipboardPort.readText() }
+
+    internal fun uploadOnce(read: ClipboardTextRead): Boolean = uploadOnce { read }
+
+    private fun uploadOnce(readText: () -> ClipboardTextRead?): Boolean {
         val url = buildUrl() ?: return false
         val authB64 = authHeaderB64() ?: return false
-        val read = clipboardPort.readText() ?: return false
+        val read = readText() ?: return false
         if (read.isSensitive) {
             Log.d(TAG, "uploadOnce skipped: sensitive clipboard, chars=${read.text.length}")
             return false

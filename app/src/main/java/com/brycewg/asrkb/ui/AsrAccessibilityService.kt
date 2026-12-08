@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.text.InputType
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -50,6 +51,24 @@ class AsrAccessibilityService :
      */
     internal data class FocusContext(val prefix: String, val suffix: String)
 
+    internal class EditTarget(
+        private val service: AsrAccessibilityService,
+        private val node: AccessibilityNodeInfo,
+        val text: String,
+        val start: Int,
+        val end: Int
+    ) {
+        val packageName: String? = node.packageName?.toString()
+        val original: String get() = if (start == end) text else text.substring(start, end)
+
+        fun isSameEditor(service: AsrAccessibilityService, node: AccessibilityNodeInfo): Boolean = this.service === service &&
+            this.node == node &&
+            packageName == node.packageName?.toString()
+
+        @Suppress("DEPRECATION")
+        fun release() = node.recycle()
+    }
+
     internal enum class InsertPath(val id: String) {
         IME("ime"),
         SET_TEXT("set_text"),
@@ -82,6 +101,44 @@ class AsrAccessibilityService :
         } catch (e: Exception) {
             Log.w(TAG, "Failed to read focused text for preview", e)
             null
+        }
+
+        internal fun getCurrentEditTarget(): EditTarget? = try {
+            instance?.let { service ->
+                service.withDeliveryTarget { node ->
+                    if (!node.refresh() || !service.isSafeEditTarget(node)) return@withDeliveryTarget null
+                    val text = readFocusedText(node)
+                    val start = minOf(node.textSelectionStart, node.textSelectionEnd)
+                    val end = maxOf(node.textSelectionStart, node.textSelectionEnd)
+                    if (start !in 0..text.length || end !in start..text.length) return@withDeliveryTarget null
+                    val original = if (start == end) text else text.substring(start, end)
+                    if (original.isBlank()) return@withDeliveryTarget null
+                    @Suppress("DEPRECATION")
+                    EditTarget(service, AccessibilityNodeInfo.obtain(node), text, start, end)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read accessibility edit target", e)
+            null
+        }
+
+        internal fun replaceEditedText(
+            context: Context,
+            target: EditTarget,
+            text: String,
+            compatibilityWrite: Boolean
+        ): InsertPath {
+            val service = instance
+            try {
+                service?.writeEditedText(target, text, compatibilityWrite)?.let { return logWrite(it) }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to replace accessibility edit target", e)
+            }
+            service?.cancelClipboardRestore()
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard.setPrimaryClip(sensitiveTextClip("AI Edit", text))
+            Toast.makeText(context, R.string.floating_ai_edit_manual_replace, Toast.LENGTH_SHORT).show()
+            return logWrite(InsertPath.CLIPBOARD, "edit_target_or_write_unavailable")
         }
 
         /**
@@ -216,16 +273,31 @@ class AsrAccessibilityService :
             }
             if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
 
-            val selection = Bundle().apply {
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
-            }
             try {
-                node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)
+                setSelection(node, cursor, cursor)
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to move cursor after writing accessibility text", e)
             }
             return true
+        }
+
+        private fun setSelection(node: AccessibilityNodeInfo, start: Int, end: Int): Boolean {
+            val selection = Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+            }
+            return node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)
+        }
+
+        private fun sensitiveTextClip(label: String, text: String): ClipData {
+            val sensitiveKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ClipDescription.EXTRA_IS_SENSITIVE
+            } else {
+                "android.content.extra.IS_SENSITIVE"
+            }
+            return ClipData.newPlainText(label, text).apply {
+                description.extras = PersistableBundle().apply { putBoolean(sensitiveKey, true) }
+            }
         }
     }
 
@@ -655,30 +727,79 @@ class AsrAccessibilityService :
         setTextAndCursor(node, parts.prefix + text + parts.suffix, parts.prefix.length + text.length)
     } == true
 
-    private fun pasteText(text: String): Boolean {
-        cancelClipboardRestore()
-        return withDeliveryTarget { node ->
-            val clipboard = getSystemService(ClipboardManager::class.java)
-            val previous = try {
-                clipboard.primaryClip
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to read clipboard before accessibility paste", e)
+    private fun isSafeEditTarget(node: AccessibilityNodeInfo): Boolean {
+        if (!node.isFocused || !node.isEditable || node.isPassword) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && node.isAccessibilityDataSensitive) {
+            return false
+        }
+        val type = node.inputType
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        return when (type and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT ->
+                variation != InputType.TYPE_TEXT_VARIATION_PASSWORD &&
+                    variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD &&
+                    variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation != InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> true
+        }
+    }
+
+    private fun writeEditedText(target: EditTarget, text: String, compatibilityWrite: Boolean): InsertPath? = withDeliveryTarget { node ->
+        if (!matchesEditTarget(node, target, target.start, target.end)) return@withDeliveryTarget null
+        if (target.start != target.end) return@withDeliveryTarget replaceSelection(node, text)
+        if (!compatibilityWrite && setTextAndCursor(node, text, text.length)) {
+            return@withDeliveryTarget InsertPath.SET_TEXT
+        }
+
+        // commitText 和 ACTION_PASTE 替换当前选区，全文写回前必须确认全选成功。
+        if (!setSelection(node, 0, target.text.length)) return@withDeliveryTarget null
+        withDeliveryTarget { selectedNode ->
+            if (matchesEditTarget(selectedNode, target, 0, target.text.length)) {
+                replaceSelection(selectedNode, text)
+            } else {
                 null
             }
-            val temporaryClip = ClipData.newPlainText("ASR Paste", text)
-            val sensitiveKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ClipDescription.EXTRA_IS_SENSITIVE
-            } else {
-                "android.content.extra.IS_SENSITIVE"
-            }
-            temporaryClip.description.extras = PersistableBundle().apply { putBoolean(sensitiveKey, true) }
-            clipboard.setPrimaryClip(temporaryClip)
-            val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-            if (pasted && previous != null) {
-                scheduleClipboardRestore(clipboard, previous, text)
-            }
-            pasted
-        } == true
+        }
+    }
+
+    private fun matchesEditTarget(
+        node: AccessibilityNodeInfo,
+        target: EditTarget,
+        start: Int,
+        end: Int
+    ): Boolean = target.isSameEditor(this, node) &&
+        node.refresh() &&
+        isSafeEditTarget(node) &&
+        readFocusedText(node) == target.text &&
+        minOf(node.textSelectionStart, node.textSelectionEnd) == start &&
+        maxOf(node.textSelectionStart, node.textSelectionEnd) == end
+
+    private fun replaceSelection(node: AccessibilityNodeInfo, text: String): InsertPath? = when {
+        tryCommitViaA11yIme(text, node.packageName?.toString()) -> InsertPath.IME
+        pasteText(node, text) -> InsertPath.PASTE
+        else -> null
+    }
+
+    private fun pasteText(text: String): Boolean {
+        cancelClipboardRestore()
+        return withDeliveryTarget { node -> pasteText(node, text) } == true
+    }
+
+    private fun pasteText(node: AccessibilityNodeInfo, text: String): Boolean {
+        cancelClipboardRestore()
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        val previous = try {
+            clipboard.primaryClip
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read clipboard before accessibility paste", e)
+            null
+        }
+        clipboard.setPrimaryClip(sensitiveTextClip("ASR Paste", text))
+        val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        if (pasted && previous != null) {
+            scheduleClipboardRestore(clipboard, previous, text)
+        }
+        return pasted
     }
 
     private fun cancelClipboardRestore() {
@@ -744,10 +865,14 @@ class AsrAccessibilityService :
         false
     }
 
-    private fun tryCommitViaA11yIme(text: String): Boolean {
+    private fun tryCommitViaA11yIme(text: String, expectedPackage: String? = null): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
         return try {
-            val connection = getInputMethod()?.currentInputConnection ?: return false
+            val inputMethod = getInputMethod() ?: return false
+            if (expectedPackage != null && inputMethod.currentInputEditorInfo?.packageName != expectedPackage) {
+                return false
+            }
+            val connection = inputMethod.currentInputConnection ?: return false
             connection.commitText(text, 1, null)
             true
         } catch (e: Exception) {

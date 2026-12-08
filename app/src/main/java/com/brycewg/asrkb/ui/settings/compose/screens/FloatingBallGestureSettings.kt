@@ -37,7 +37,7 @@ internal fun FloatingBallGestureSettings(
                 summary = when {
                     occupant != null -> context.gestureOccupancy(occupant)
                     mustKeep -> context.getString(R.string.floating_gesture_keep_one)
-                    !multiSelect -> context.getString(trigger.recordingDescriptionRes())
+                    action == FloatingBallAction.Record -> context.getString(trigger.recordingDescriptionRes())
                     else -> null
                 },
                 enabled = occupant == null && !mustKeep
@@ -56,7 +56,7 @@ internal fun FloatingBallGestureSettings(
                     null
                 },
                 options = options,
-                selectedOptionId = if (multiSelect) "" else bindings.recording.id,
+                selectedOptionId = if (multiSelect) "" else selected.single().id,
                 selectedOptionIds = if (multiSelect) selected.mapTo(mutableSetOf()) { it.id } else null,
                 onSelectedOptionChange = { id ->
                     val current = prefs.floatingBallGestureBindings
@@ -84,6 +84,7 @@ private fun Context.gestureOccupancy(action: FloatingBallAction): String = getSt
         FloatingBallAction.Record -> R.string.floating_gesture_used_by_recording
         FloatingBallAction.Menu -> R.string.floating_gesture_used_by_menu
         FloatingBallAction.Move -> R.string.floating_gesture_used_by_move
+        FloatingBallAction.Edit -> R.string.floating_gesture_used_by_edit
     }
 )
 
@@ -91,12 +92,14 @@ private fun FloatingBallAction.entryId(): String = when (this) {
     FloatingBallAction.Record -> "floating_hold_to_record"
     FloatingBallAction.Menu -> "floating_menu_gestures"
     FloatingBallAction.Move -> "floating_direct_drag"
+    FloatingBallAction.Edit -> "floating_ai_edit_gesture"
 }
 
 private fun FloatingBallAction.titleRes(): Int = when (this) {
     FloatingBallAction.Record -> R.string.label_floating_hold_to_record
     FloatingBallAction.Menu -> R.string.label_floating_menu_gestures
     FloatingBallAction.Move -> R.string.label_floating_direct_drag
+    FloatingBallAction.Edit -> R.string.label_floating_ai_edit_gesture
 }
 
 private fun FloatingBallTrigger.labelRes(action: FloatingBallAction): Int = when (this) {
@@ -118,6 +121,7 @@ private fun FloatingBallTrigger.labelRes(action: FloatingBallAction): Int = when
         R.string.option_floating_gesture_hold_swipe
     }
     FloatingBallTrigger.MoveMenuItem -> R.string.option_floating_move_menu_item
+    FloatingBallTrigger.EditMenuItem -> R.string.option_floating_edit_menu_item
 }
 
 private fun FloatingBallTrigger.recordingDescriptionRes(): Int = when (this) {

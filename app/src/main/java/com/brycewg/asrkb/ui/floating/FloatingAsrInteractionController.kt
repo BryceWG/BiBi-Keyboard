@@ -14,12 +14,15 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.AsrErrorMessageMapper
 import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.clipboard.SystemClipboardActor
+import com.brycewg.asrkb.clipboard.SystemClipboardPortFactory
 import com.brycewg.asrkb.store.FloatingBallAction
 import com.brycewg.asrkb.store.FloatingBallTrigger
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.store.floatingWritePackageNames
 import com.brycewg.asrkb.ui.AsrAccessibilityService
+import com.brycewg.asrkb.ui.AsrAccessibilityService.EditTarget
 import com.brycewg.asrkb.ui.AsrVendorUi
 import com.brycewg.asrkb.ui.SettingsHostActivity
 import com.brycewg.asrkb.ui.floatingball.AsrSessionManager
@@ -80,6 +83,7 @@ internal class FloatingAsrInteractionController(
     private var recordingStatusActive: Boolean = false
     private var recordingFeedbackReleaseRunnable: Runnable? = null
     private var recordingFeedbackStartRecordingRunnable: Runnable? = null
+    private var pendingEditTarget: EditTarget? = null
     private var recordingFeedbackTrack: android.media.AudioTrack? = null
     private val recordingStopFeedbackRunnable = Runnable {
         playRecordingFeedback(starting = false)
@@ -178,7 +182,8 @@ internal class FloatingAsrInteractionController(
 
     private fun startRecording(
         fromVolumeKey: Boolean = false,
-        fromShake: Boolean = false
+        fromShake: Boolean = false,
+        editTarget: EditTarget? = null
     ): Boolean {
         if (stateMachine.isRecording ||
             stateMachine.isProcessing ||
@@ -191,22 +196,37 @@ internal class FloatingAsrInteractionController(
 
         if (!canStartRecording()) return false
 
-        val useA11yCompatibility = if (isImeBridgeEnabled()) {
+        val useA11yCompatibility = if (editTarget == null && isImeBridgeEnabled()) {
             false
         } else {
-            val foregroundPackage = AsrAccessibilityService.getForegroundAppPackage()
+            val foregroundPackage = if (editTarget != null) {
+                editTarget.packageName
+            } else {
+                AsrAccessibilityService.getForegroundAppPackage()
+            }
             foregroundPackage in floatingWritePackageNames(prefs.floatingWriteCompatibilityPackages)
         }
         handler.removeCallbacks(recordingStopFeedbackRunnable)
+        if (editTarget != null) {
+            showToast(context.getString(R.string.floating_ai_edit_started))
+        }
         // 先播开始音再开麦，避免提示音被录入或被音频焦点截断。
         playRecordingFeedback(starting = true) {
-            beginRecording(fromVolumeKey, fromShake, useA11yCompatibility)
+            pendingEditTarget = null
+            beginRecording(fromVolumeKey, fromShake, useA11yCompatibility, editTarget)
         }
+        if (recordingFeedbackStartRecordingRunnable != null) pendingEditTarget = editTarget
         return true
     }
 
-    private fun beginRecording(fromVolumeKey: Boolean, fromShake: Boolean, useA11yCompatibility: Boolean) {
+    private fun beginRecording(
+        fromVolumeKey: Boolean,
+        fromShake: Boolean,
+        useA11yCompatibility: Boolean,
+        editTarget: EditTarget?
+    ) {
         if (!startRecordingForeground()) {
+            editTarget?.release()
             Log.w(tag, "Failed to enter microphone foreground state")
             logRecordingStartPath(
                 event = "microphone_fgs_start_failed",
@@ -225,7 +245,7 @@ internal class FloatingAsrInteractionController(
             success = true
         )
 
-        startAsrRecording(fromVolumeKey, fromShake, useA11yCompatibility)
+        startAsrRecording(fromVolumeKey, fromShake, useA11yCompatibility, editTarget)
     }
 
     private fun canStartRecording(): Boolean {
@@ -247,7 +267,8 @@ internal class FloatingAsrInteractionController(
     private fun startAsrRecording(
         fromVolumeKey: Boolean,
         fromShake: Boolean,
-        useA11yCompatibility: Boolean
+        useA11yCompatibility: Boolean,
+        editTarget: EditTarget?
     ): Boolean {
         // 开始录音前切换为激活态图标
         try {
@@ -266,9 +287,10 @@ internal class FloatingAsrInteractionController(
             success = true
         )
         try {
-            asrSessionManager.startRecording(useA11yCompatibility)
+            asrSessionManager.startRecording(useA11yCompatibility, editTarget)
         } catch (t: Throwable) {
             Log.e(tag, "Failed to start ASR recording", t)
+            if (editTarget != null) asrSessionManager.cancelSession()
             volumeKeySessionActive = false
             shakeSessionActive = false
             stopRecordingForeground()
@@ -497,6 +519,8 @@ internal class FloatingAsrInteractionController(
     private fun cancelRecordingFeedbackStartRecording() {
         recordingFeedbackStartRecordingRunnable?.let { handler.removeCallbacks(it) }
         recordingFeedbackStartRecordingRunnable = null
+        pendingEditTarget?.release()
+        pendingEditTarget = null
     }
 
     private fun releaseRecordingFeedbackTrack() {
@@ -701,7 +725,9 @@ internal class FloatingAsrInteractionController(
             state is FloatingBallState.Recording
         ) {
             recordingStatusActive = true
-            showRecordingStatusToast(R.string.toast_volume_key_recording_started)
+            if (!asrSessionManager.isAiEditActive) {
+                showRecordingStatusToast(R.string.toast_volume_key_recording_started)
+            }
         } else if (recordingStatusActive &&
             state !is FloatingBallState.Recording &&
             !recordingActive
@@ -749,6 +775,15 @@ internal class FloatingAsrInteractionController(
                 persistFloatingCommit(text)
             }
             if (success) {
+                schedulePostCommitPartialHide()
+            }
+        }
+    }
+
+    override fun onAiEditCompleted(success: Boolean) {
+        if (success) {
+            handler.post {
+                viewManager.showCompletionTick()
                 schedulePostCommitPartialHide()
             }
         }
@@ -905,6 +940,7 @@ internal class FloatingAsrInteractionController(
         cancelEdgeHandleAutoHide()
         when (action) {
             FloatingBallAction.Record -> when {
+                !allowsDictationGesture() -> Unit
                 recordingFeedbackStartRecordingRunnable != null -> cancelRecordingFeedbackStartRecording()
                 stateMachine.isRecording -> stopRecording()
                 stateMachine.isProcessing -> cancelCurrentSession()
@@ -914,8 +950,36 @@ internal class FloatingAsrInteractionController(
             }
             FloatingBallAction.Menu -> onTapMenu()
             FloatingBallAction.Move -> enterMoveMode()
+            FloatingBallAction.Edit -> if (!revealEdgeHandleIfNeeded()) onAiEditGesture()
             null -> revealEdgeHandleIfNeeded()
         }
+    }
+
+    private fun onAiEditGesture() {
+        when {
+            pendingEditTarget != null -> cancelRecordingFeedbackStartRecording()
+            asrSessionManager.isAiEditActive && stateMachine.isRecording -> stopRecording()
+            asrSessionManager.isAiEditActive && stateMachine.isProcessing -> cancelCurrentSession()
+            recordingFeedbackStartRecordingRunnable != null || stateMachine.isRecording || stateMachine.isProcessing -> Unit
+            else -> startAiEdit()
+        }
+    }
+
+    private fun startAiEdit() {
+        if (!AsrAccessibilityService.isEnabled()) {
+            showToast(context.getString(R.string.toast_need_accessibility_perm))
+            return
+        }
+        if (!prefs.hasLlmKeys()) {
+            showToast(context.getString(R.string.hint_need_llm_keys))
+            return
+        }
+        val target = AsrAccessibilityService.getCurrentEditTarget()
+        if (target == null) {
+            showToast(context.getString(R.string.hint_cannot_read_text))
+            return
+        }
+        if (!startRecording(editTarget = target)) target.release()
     }
 
     private fun onTapMenu() {
@@ -935,6 +999,8 @@ internal class FloatingAsrInteractionController(
         Log.w(tag, "Failed to read IME bridge preference", e)
         false
     }
+
+    override fun allowsDictationGesture(): Boolean = pendingEditTarget == null && !asrSessionManager.isAiEditActive
 
     override fun onHoldRecordingStart() {
         holdRecordingGestureActive = true
@@ -1451,18 +1517,19 @@ internal class FloatingAsrInteractionController(
 
     private fun uploadClipboardOnceFromMenu() {
         try {
+            val clipboardPort = SystemClipboardPortFactory.create(context, prefs)
+            // Direct 读取需要当前菜单的窗口焦点，先取快照再关闭菜单。
+            val useDirect = clipboardPort.actor == SystemClipboardActor.DIRECT
+            val read = if (useDirect) clipboardPort.readText() else null
             val mgr = com.brycewg.asrkb.clipboard.SyncClipboardManager(
                 context,
                 prefs,
                 scope,
-                clipboardPort = com.brycewg.asrkb.clipboard.SystemClipboardPortFactory.create(
-                    context,
-                    prefs
-                )
+                clipboardPort = clipboardPort
             )
             scope.launch(Dispatchers.IO) {
                 val ok = try {
-                    mgr.uploadOnce()
+                    if (useDirect) read?.let { mgr.uploadOnce(it) } == true else mgr.uploadOnce()
                 } catch (t: Throwable) {
                     Log.e(tag, "Failed to upload clipboard", t)
                     false
@@ -1595,6 +1662,17 @@ internal class FloatingAsrInteractionController(
                 context.getString(R.string.label_radial_postproc)
             ) { togglePostprocFromMenu() }
         )
+        if (FloatingBallTrigger.EditMenuItem in prefs.floatingBallGestureBindings.edit) {
+            val label = context.getString(R.string.keyboard_layout_panel_ai_edit)
+            add(
+                FloatingMenuHelper.MenuItem(
+                    R.drawable.pencil_simple_line,
+                    label,
+                    label,
+                    preservesInputFocus = true
+                ) { onAiEditGesture() }
+            )
+        }
         add(
             FloatingMenuHelper.MenuItem(
                 R.drawable.textbox,
@@ -1615,7 +1693,8 @@ internal class FloatingAsrInteractionController(
                 FloatingMenuHelper.MenuItem(
                     R.drawable.cloud_arrow_up,
                     context.getString(R.string.label_radial_clipboard_upload),
-                    context.getString(R.string.label_radial_clipboard_upload)
+                    context.getString(R.string.label_radial_clipboard_upload),
+                    needsWindowFocus = true
                 ) { uploadClipboardOnceFromMenu() }
             )
             add(
