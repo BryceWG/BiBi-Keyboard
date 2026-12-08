@@ -1077,17 +1077,11 @@ class KeyboardActionHandler(
         }
     }
 
-    override fun onAsrStopped() {
+    override fun onAsrStopped(sessionSeq: Long, audioMs: Long) {
         scope.launch {
-            // 若仍在长按且为非点按模式，并且上一轮录音时长极短，则判定为系统提前中断，自动重启一次录音
-            // 这样用户的“持续按住说话”不会因为系统打断而直接被判定为取消
-            // 仅用于早停判定：读取但不清空，避免影响后续统计与历史写入
-            val earlyMs = try {
-                asrManager.peekLastAudioMsForStats()
-            } catch (t: Throwable) {
-                0L
-            }
-            if (!prefs.micTapToggleEnabled && micHoldActive && earlyMs in 1..250) {
+            if (dropPendingFinal || !asrManager.isSessionActive(sessionSeq)) return@launch
+            // 长按期间极短的自动停录允许重启一次。
+            if (!prefs.micTapToggleEnabled && micHoldActive && audioMs in 1..250) {
                 if (micHoldRestartCount < 1) {
                     micHoldRestartCount += 1
                     try {
@@ -1095,7 +1089,7 @@ class KeyboardActionHandler(
                             "ime",
                             "auto_restart_after_early_stop",
                             mapOf(
-                                "audioMs" to earlyMs,
+                                "audioMs" to audioMs,
                                 "count" to micHoldRestartCount,
                                 "opSeq" to opSeq
                             )
@@ -1111,7 +1105,7 @@ class KeyboardActionHandler(
                             "ime",
                             "auto_restart_skip",
                             mapOf(
-                                "audioMs" to earlyMs,
+                                "audioMs" to audioMs,
                                 "count" to micHoldRestartCount,
                                 "opSeq" to opSeq
                             )
@@ -1121,41 +1115,7 @@ class KeyboardActionHandler(
                     ) { }
                 }
             }
-            // 若强制停止，忽略迟到的 onStopped
-            if (dropPendingFinal) return@launch
-            // 若此时已经开始了新的录音（引擎运行中），则将本次 onStopped 视为上一会话的迟到事件并忽略。
-            if (asrManager.isRunning()) {
-                try {
-                    asrManager.popLastAudioMsForStats()
-                } catch (_: Throwable) { }
-                try {
-                    DebugLogManager.log(
-                        "ime",
-                        "asr_stopped_ignored",
-                        mapOf(
-                            "reason" to "new_session_running",
-                            "opSeq" to opSeq
-                        )
-                    )
-                } catch (_: Throwable) { }
-                return@launch
-            }
-            // 误触极短录音：直接取消，避免进入“识别中…”阻塞后续长按
-            val audioMs = earlyMs
-            // 若前面 earlyMs==0（例如未知或异常），再尝试一次以兼容既有逻辑
-            val audioMsVal = if (audioMs !=
-                0L
-            ) {
-                audioMs
-            } else {
-                try {
-                    asrManager.peekLastAudioMsForStats()
-                } catch (t: Throwable) {
-                    Log.w(TAG, "popLastAudioMsForStats failed", t)
-                    0L
-                }
-            }
-            if (audioMsVal in 1..250) {
+            if (audioMs in 1..250) {
                 // 将后续迟到回调丢弃并归位
                 markDropPendingRecognition()
                 transitionToIdle()
@@ -1165,7 +1125,7 @@ class KeyboardActionHandler(
                         "ime",
                         "asr_stopped",
                         mapOf(
-                            "audioMs" to audioMsVal,
+                            "audioMs" to audioMs,
                             "action" to "cancel_short",
                             "opSeq" to opSeq
                         )
@@ -1175,7 +1135,7 @@ class KeyboardActionHandler(
             }
             // 正常流程：进入 Processing，等待最终结果或兜底
             transitionToState(KeyboardState.Processing)
-            scheduleProcessingTimeout(audioMsVal)
+            scheduleProcessingTimeout(audioMs)
             uiListener?.onStatusMessage(context.getString(R.string.status_recognizing))
             try {
                 DebugLogManager.log(

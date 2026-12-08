@@ -12,12 +12,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.os.LocaleListCompat
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.AudioQualityMode
+import com.brycewg.asrkb.asr.VoxLock
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsFeatureExplainerDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFeatureExplainerDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
@@ -87,6 +94,12 @@ internal fun InputSettingsRouteContent(
 ) {
     val context = LocalContext.current
     val imeOptions = context.buildImeOptions()
+    var showVoxLock by remember { mutableStateOf(false) }
+    var qualityNotice by remember { mutableStateOf<SettingsFeatureExplainerDialogState?>(null) }
+    val audioItemOffset = if (uiState.audioQualityMode == AudioQualityMode.SpeakerExtraction) 1 else 0
+    SettingsFeatureExplainerDialog(qualityNotice, uiMode, onDismiss = { qualityNotice = null })
+    if (showVoxLock) VoxLockSettingsDialog(uiMode, prefs, onDismiss = { showVoxLock = false })
+
     val behaviorItemCount = if (uiState.trimTrailingPunct) 11 else 10
     val behaviorTrimThresholdOffset = if (uiState.trimTrailingPunct) 1 else 0
 
@@ -353,27 +366,50 @@ internal fun InputSettingsRouteContent(
                         ) { prefs.duckMediaOnRecordEnabled = it }
                     },
                     index = 0,
-                    count = 7
+                    count = 7 + audioItemOffset
                 )
-                InputExplainedSwitch(
-                    id = "offline_denoise",
-                    titleRes = R.string.label_offline_denoise,
-                    checked = uiState.offlineDenoise,
-                    onToggle = { target ->
-                        onApplyExplainedSwitch(
-                            uiState.offlineDenoise,
-                            target,
-                            R.string.label_offline_denoise,
-                            R.string.feature_offline_denoise_off_desc,
-                            R.string.feature_offline_denoise_on_desc,
-                            "offline_denoise_explained",
-                            null,
-                            null
-                        ) { prefs.offlineDenoiseEnabled = it }
-                    },
+                SettingsPreference(
+                    entry = SettingsEntry.Dropdown(
+                        id = "audio_quality_mode",
+                        titleRes = R.string.audio_quality_mode,
+                        options = AudioQualityMode.entries.map { DropdownOption(it.id, context.getString(it.labelRes)) },
+                        selectedOptionId = uiState.audioQualityMode.id,
+                        onSelectedOptionChange = { id ->
+                            val target = checkNotNull(AudioQualityMode.fromId(id))
+                            if (target != uiState.audioQualityMode) {
+                                qualityNotice = settingsFeatureExplainerDialogState(
+                                    context = context,
+                                    title = context.getString(R.string.audio_quality_mode),
+                                    offDescription = context.getString(uiState.audioQualityMode.descriptionRes),
+                                    onDescription = context.getString(target.descriptionRes),
+                                    currentState = false,
+                                    preferenceKey = "audio_quality_${uiState.audioQualityMode.id}_to_${target.id}",
+                                    onConfirm = {
+                                        prefs.audioQualityMode = target
+                                        VoxLock.preload(context, prefs)
+                                        onRefreshState()
+                                        if (target == AudioQualityMode.SpeakerExtraction && !prefs.voxLockModel.isInstalled(context)) {
+                                            showVoxLock = true
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    ),
                     index = 1,
-                    count = 7
+                    count = 7 + audioItemOffset
                 )
+                if (audioItemOffset != 0) {
+                    SettingsPreference(
+                        entry = SettingsEntry.Action(
+                            id = "voxlock_settings",
+                            titleRes = R.string.voxlock_settings,
+                            onClick = { showVoxLock = true }
+                        ),
+                        index = 2,
+                        count = 7 + audioItemOffset
+                    )
+                }
                 InputExplainedSwitch(
                     id = "auto_cancel_empty_audio_input",
                     titleRes = R.string.label_auto_cancel_empty_audio_input,
@@ -390,8 +426,8 @@ internal fun InputSettingsRouteContent(
                             null
                         ) { prefs.autoCancelEmptyAudioInputEnabled = it }
                     },
-                    index = 2,
-                    count = 7
+                    index = 2 + audioItemOffset,
+                    count = 7 + audioItemOffset
                 )
                 InputExplainedSwitch(
                     id = "auto_filter_silent_audio_segments",
@@ -409,8 +445,8 @@ internal fun InputSettingsRouteContent(
                             null
                         ) { prefs.autoFilterSilentAudioSegmentsEnabled = it }
                     },
-                    index = 3,
-                    count = 7
+                    index = 3 + audioItemOffset,
+                    count = 7 + audioItemOffset
                 )
                 InputExplainedSwitch(
                     id = "upload_audio_compression",
@@ -428,8 +464,8 @@ internal fun InputSettingsRouteContent(
                             null
                         ) { prefs.uploadAudioCompressionEnabled = it }
                     },
-                    index = 4,
-                    count = 7
+                    index = 4 + audioItemOffset,
+                    count = 7 + audioItemOffset
                 )
                 InputExplainedSwitch(
                     id = "headset_mic_priority",
@@ -455,8 +491,8 @@ internal fun InputSettingsRouteContent(
                             null
                         ) { prefs.headsetMicPriorityEnabled = it }
                     },
-                    index = 5,
-                    count = 7
+                    index = 5 + audioItemOffset,
+                    count = 7 + audioItemOffset
                 )
                 SettingsPreference(
                     entry = SettingsEntry.Switch(
@@ -469,8 +505,8 @@ internal fun InputSettingsRouteContent(
                             if (enabled) onShowExternalAidlGuideDialog()
                         }
                     ),
-                    index = 6,
-                    count = 7
+                    index = 6 + audioItemOffset,
+                    count = 7 + audioItemOffset
                 )
             }
         }

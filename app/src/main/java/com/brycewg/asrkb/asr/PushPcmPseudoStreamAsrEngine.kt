@@ -202,13 +202,7 @@ abstract class PushPcmPseudoStreamAsrEngine(
                     }
                     return@launch
                 }
-                val denoised = OfflineSpeechDenoiserManager.denoiseIfEnabled(
-                    context = context,
-                    prefs = prefs,
-                    pcm = processed.pcm,
-                    sampleRate = sampleRate
-                )
-                onSessionFinished(denoised)
+                onSessionFinished(processed.pcm)
             } catch (t: Throwable) {
                 if (t is CancellationException) {
                     Log.d(TAG, "final recognition cancelled: ${t.message}")

@@ -1,0 +1,48 @@
+sherpa-onnx v2.0.3 (38016c6e0622e90bf417c35e8b47e0eb805af417)
+
+Reuse saved VoxLock enrollment tensors across sessions. Flush still drains
+the tail and resets the signal and recurrent state.
+
+Apply with git apply from the v2.0.3 source root. Build sherpa-onnx-jni and
+sherpa-onnx-c-api using the upstream Android shared library configuration
+for arm64-v8a, armeabi-v7a, x86 and x86_64. This AAR replaces those two
+libraries per ABI with binaries built using NDK r29.
+
+--- a/sherpa-onnx/csrc/online-speech-denoiser-voxlock-impl.h
++++ b/sherpa-onnx/csrc/online-speech-denoiser-voxlock-impl.h
+@@ -138,8 +138,12 @@
+       stream_.reset();
+       num_faded_ = 0;
+     } else {
+-      stream_ = std::make_unique<SpeechDenoiserVoxLockStream>(
+-          &model_, voice_sample_.data(), voice_sample_.size());
++      if (stream_) {
++        stream_->Reset();
++      } else {
++        stream_ = std::make_unique<SpeechDenoiserVoxLockStream>(
++            &model_, voice_sample_.data(), voice_sample_.size());
++      }
+       num_faded_ = fade_length_;
+     }
+   }
+--- a/sherpa-onnx/csrc/speech-denoiser-voxlock-stream.h
++++ b/sherpa-onnx/csrc/speech-denoiser-voxlock-stream.h
+@@ -251,6 +251,18 @@
+     }
+   }
+
++  // Reset audio state while keeping the enrollment tensors for this speaker.
++  void Reset() {
++    states_ = model_->GetInitStates();
++    head_.clear();
++    buffer_.clear();
++    offset_ = 0;
++    overlap_add_.assign(n_fft_, 0);
++    window_sum_.assign(n_fft_, 0);
++    num_to_drop_ = 0;
++    started_ = false;
++  }
++
+   /* @param samples Audio samples at the model's sample rate
+    * @param n Number of samples
+    *

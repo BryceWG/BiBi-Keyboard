@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_quality_mode">تحسين جودة الصوت</string>
+    <string name="voxlock_mode_off_description">ميزة عزل صوت المتحدث متوقفة.</string>
+    <string name="audio_quality_speaker">استخلاص صوت المتحدث</string>
+    <string name="voxlock_settings">الإعدادات التفصيلية لاستخلاص صوت المتحدث</string>
+    <string name="voxlock_mode_description">يستخدم هذا الوضع البصمة الصوتية لعزل صوت المتحدث المستهدف أثناء التسجيل وتقليل التداخل، لكن قد تنخفض جودة التعرّف على الكلام قليلاً في البيئات الهادئة.</string>
+    <string name="voxlock_model">إصدار النموذج</string>
+    <string name="voxlock_official">INT8 الرسمي\nنحو 66.4 ميبيبايت · يُفضّل معالج أسرع</string>
+    <string name="voxlock_distilled">INT8 المقطّر\nنحو 27.3 ميبيبايت · نموذج خفيف</string>
+    <string name="voxlock_import_model">استيراد ZIP</string>
+    <string name="voxlock_delete_model">حذف النموذج</string>
+    <string name="voxlock_delete_model_message">هل تريد حذف هذا النموذج من الجهاز؟ يمكنك تنزيله أو استيراده من جديد.</string>
+    <string name="voxlock_import_failed">تعذّر الاستيراد. اختر ملف ZIP الرسمي لإصدار VoxLock المحدّد.</string>
+    <string name="voxlock_delete_voice_failed">تعذّر حذف العينة الصوتية.</string>
+    <string name="voxlock_download_progress">جارٍ التنزيل… %1$d%%</string>
+    <string name="voxlock_download_failed">تعذّر تنزيل النموذج.</string>
+    <string name="voxlock_download_required">نزّل نموذج استخلاص صوت المتحدث من إعدادات الإدخال.</string>
+    <string name="voxlock_voice_section">العينة الصوتية</string>
+    <string name="voxlock_voice_prompt">اقرأ في مكان هادئ لمدة 5 إلى 10 ثوانٍ. يبقى التسجيل على هذا الجهاز.</string>
+    <string name="voxlock_voice_script">أسجّل اليوم عينة من صوتي. سأقرأ هذه الجملة بوضوح وبسرعتي المعتادة.</string>
+    <string name="voxlock_record">تسجيل</string>
+    <string name="voxlock_recorded_seconds">مدة التسجيل %1$d ث</string>
+    <string name="voxlock_record_failed">تعذّر حفظ العينة الصوتية.</string>
+    <string name="voxlock_input_overload">تعذّر على استخلاص صوت المتحدث مجاراة سرعة التسجيل.</string>
+</resources>

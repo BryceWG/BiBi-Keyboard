@@ -323,7 +323,7 @@ internal class GenericPushFileAsrAdapter(
     }
 
     private suspend fun recognizePcm(data: ByteArray, progressive: Boolean = false, probabilities: VadProbabilities? = null) {
-        // applyAudioPreprocess=false 表示上层（主备 wrapper）已对人声过滤与降噪，
+        // applyAudioPreprocess=false 表示主备封装已完成人声过滤。
         val processed = if (applyAudioPreprocess) preprocessForRecognition(data, probabilities) ?: return else null
         val audio = processed?.pcm ?: data
         val analysis = processed?.probabilities ?: probabilities
@@ -351,7 +351,7 @@ internal class GenericPushFileAsrAdapter(
             )
             return null
         }
-        return processed.denoiseIfEnabled(context, prefs, 16000)
+        return processed
     }
 
     private fun releaseProbabilityStream() = probabilityBuffer.release()

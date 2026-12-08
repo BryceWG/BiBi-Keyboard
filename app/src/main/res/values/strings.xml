@@ -306,7 +306,6 @@
   <string name="label_audio_ducking_on_record">Audio ducking during recording</string>
   <string name="label_auto_cancel_empty_audio_input">Auto discard invalid input</string>
   <string name="label_auto_filter_silent_audio_segments">Auto filter silent parts</string>
-  <string name="label_offline_denoise">Offline denoise for non-streaming ASR</string>
   <string name="label_upload_audio_compression">Compress audio before upload</string>
   <string name="label_headset_mic_priority">Try headset microphone (experimental)</string>
   <!-- External IME linking (AIDL) -->
@@ -434,15 +433,10 @@
   <string name="feature_duck_media_on_record_off_desc">The app does not ask other apps to lower their volume or pause during recording, so media audio may be picked up by the microphone.</string>
   <string name="feature_duck_media_on_record_on_desc">During recording, the app asks other apps to temporarily lower their volume or pause to reduce media interference. The result depends on the system and the media app.</string>
 
-  <!-- Offline denoise -->
   <string name="feature_auto_cancel_empty_audio_input_off_desc">Non-streaming recognition requests are sent even when the recording contains no detected speech.</string>
   <string name="feature_auto_cancel_empty_audio_input_on_desc">Before sending a completed recording, the app checks it on your device. If it contains no speech, the recording is discarded instead of being sent to the recognition provider.</string>
   <string name="feature_auto_filter_silent_audio_segments_off_desc">Non-streaming recognition uses the original recording, including silent pauses.</string>
   <string name="feature_auto_filter_silent_audio_segments_on_desc">Before recognition, the app removes silent parts of a completed recording on your device. This shortens the audio and can reduce upload time.</string>
-
-  <!-- Offline denoise -->
-  <string name="feature_offline_denoise_off_desc">Raw audio is used without model-based denoise.</string>
-  <string name="feature_offline_denoise_on_desc">Applies model-based denoise before non-streaming upload or offline recognition. Limited improvement for low-volume speech.</string>
 
   <!-- Upload audio compression -->
   <string name="feature_upload_audio_compression_off_desc">Completed recordings are uploaded in their original uncompressed format. Uploads use more data, but no extra compression is performed first.</string>

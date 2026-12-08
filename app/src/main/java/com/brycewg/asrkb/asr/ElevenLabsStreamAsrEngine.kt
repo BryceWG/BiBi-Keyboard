@@ -42,6 +42,7 @@ class ElevenLabsStreamAsrEngine(
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcmMode: Boolean = false
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     ExternalPcmConsumer,
     AudioFrameSinkOwner {
 
@@ -66,6 +67,7 @@ class ElevenLabsStreamAsrEngine(
     private val finalEmitted = AtomicBoolean(false)
     private var ws: WebSocket? = null
     private var audioJob: Job? = null
+    private var finalizeJob: Job? = null
     private val prebuffer = ArrayDeque<ByteArray>()
     private val prebufferLock = Any()
     private val finalText = StringBuilder()
@@ -100,16 +102,43 @@ class ElevenLabsStreamAsrEngine(
         openWebSocket(startAudio = !externalPcmMode)
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        running.set(false)
+        finalEmitted.set(true)
+        closingByUser.set(true)
+        audioJob?.cancel()
+        finalizeJob?.cancel()
+        ws?.cancel()
+        ws = null
+        wsReady.set(false)
+        synchronized(prebufferLock) { prebuffer.clear() }
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) finishStop()
+    }
+
+    private fun finishStop() {
         if (!running.getAndSet(false)) return
         closingByUser.set(true)
-        wsReady.set(false)
         notifyStoppedIfNeeded()
         audioJob?.cancel()
         audioJob = null
-        scope.launch(Dispatchers.IO) {
+        finalizeJob = scope.launch(Dispatchers.IO) {
+            var waited = 0
+            while (!wsReady.get() && ws != null && waited < 500) {
+                delay(50)
+                waited += 50
+            }
             try {
-                sendCommitChunk()
+                synchronized(prebufferLock) {
+                    if (wsReady.get()) {
+                        flushPrebuffer()
+                        sendCommitChunk()
+                    }
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed to send commit chunk on stop", t)
             }
@@ -163,8 +192,10 @@ class ElevenLabsStreamAsrEngine(
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     Log.d(TAG, "WebSocket opened: $response")
-                    wsReady.set(true)
-                    flushPrebuffer()
+                    synchronized(prebufferLock) {
+                        wsReady.set(true)
+                        flushPrebuffer()
+                    }
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -256,10 +287,9 @@ class ElevenLabsStreamAsrEngine(
                 sampleRate = sampleRate
             )
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = sampleRate)
-            val maxFrames = (2000 / chunkMillis).coerceAtLeast(1)
 
             try {
-                audioManager.startCapture().collect { chunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { chunk ->
                     if (!isActive || !running.get()) return@collect
 
                     val leveled = vadInputLeveler.process(chunk)
@@ -270,24 +300,23 @@ class ElevenLabsStreamAsrEngine(
                         Log.w(TAG, "Failed to compute amplitude", t)
                     }
 
-                    if (vadDetector?.shouldStop(chunk, chunk.size) == true) {
-                        Log.d(TAG, "VAD silence detected, stopping stream")
-                        notifyStoppedIfNeeded()
-                        stop()
-                        return@collect
-                    }
-
                     if (!wsReady.get()) {
                         synchronized(prebufferLock) {
-                            prebuffer.addLast(chunk.copyOf())
-                            while (prebuffer.size > maxFrames) prebuffer.removeFirst()
+                            prebuffer.appendPcmWindow(chunk.copyOf(), sampleRate, 2_000)
                         }
                     } else {
                         flushPrebuffer()
                         sendAudioChunk(chunk, commit = false)
                     }
 
-                    if (maxDurationLimiter.acceptPcm(chunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.shouldStop(chunk, chunk.size) == true) {
+                        Log.d(TAG, "VAD silence detected, stopping stream")
+                        notifyStoppedIfNeeded()
+                        stop()
+                        return@collect
+                    }
+
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(chunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping stream")
                         notifyStoppedIfNeeded()
                         stop()
@@ -326,7 +355,7 @@ class ElevenLabsStreamAsrEngine(
         } catch (_: Throwable) {
         }
         if (!wsReady.get()) {
-            synchronized(prebufferLock) { prebuffer.addLast(pcm.copyOf()) }
+            synchronized(prebufferLock) { prebuffer.appendPcmWindow(pcm.copyOf(), sampleRate, 2_000) }
         } else {
             flushPrebuffer()
             sendAudioChunk(pcm, commit = false)

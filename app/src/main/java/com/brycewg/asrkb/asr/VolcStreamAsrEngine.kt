@@ -43,6 +43,7 @@ class VolcStreamAsrEngine(
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcmMode: Boolean = false
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     ExternalPcmConsumer,
     AudioFrameSinkOwner {
 
@@ -122,7 +123,24 @@ class VolcStreamAsrEngine(
         openWebSocket(startAudio = !externalPcmMode)
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        running.set(false)
+        awaitingFinal.set(false)
+        audioJob?.cancel()
+        closeJob?.cancel()
+        ws?.cancel()
+        ws = null
+        wsReady.set(false)
+        synchronized(prebufferLock) { prebuffer.clear() }
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) finishStop()
+    }
+
+    private fun finishStop() {
         if (!running.get()) return
         running.set(false)
         awaitingFinal.set(true)
@@ -140,28 +158,7 @@ class VolcStreamAsrEngine(
                 delay(50)
                 waited += 50
             }
-            // 就绪后冲刷预缓冲
-            if (wsReady.get()) {
-                var flushed: Array<ByteArray>? = null
-                synchronized(prebufferLock) {
-                    if (prebuffer.isNotEmpty()) {
-                        flushed = prebuffer.toTypedArray()
-                        prebuffer.clear()
-                    }
-                }
-                flushed?.forEach { b ->
-                    try {
-                        sendAudioFrame(b, last = false)
-                    } catch (_: Throwable) { }
-                }
-                // 发送最后一包标记（空载荷亦可作为结束信号）
-                if (!audioLastSent.get()) {
-                    try {
-                        sendAudioFrame(byteArrayOf(), last = true)
-                        audioLastSent.set(true)
-                    } catch (_: Throwable) { }
-                }
-            }
+            flushPrebufferAndSendLast()
 
             // 等待最终结果返回或超时再关闭连接：严格等待最终标志，兜底 10s 超时
             val finalWaitMs = 10_000L
@@ -313,7 +310,7 @@ class VolcStreamAsrEngine(
             _: Throwable
         ) { }
         if (!wsReady.get()) {
-            synchronized(prebufferLock) { prebuffer.addLast(pcm.copyOf()) }
+            synchronized(prebufferLock) { prebuffer.appendPcmWindow(pcm.copyOf(), sampleRate, 2_000) }
         } else {
             var flushed: Array<ByteArray>? = null
             synchronized(prebufferLock) {
@@ -372,11 +369,9 @@ class VolcStreamAsrEngine(
             )
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = sampleRate)
 
-            val maxFrames = (2000 / chunkMillis).coerceAtLeast(1) // 预缓冲上限≈2s
-
             try {
                 Log.d(TAG, "Starting audio capture with chunk size ${chunkMillis}ms")
-                audioManager.startCapture().collect { audioChunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { audioChunk ->
                     if (!isActive || !running.get()) return@collect
 
                     val leveled = vadInputLeveler.process(audioChunk)
@@ -389,23 +384,12 @@ class VolcStreamAsrEngine(
                     }
 
                     // VAD 自动判停
-                    if (vadDetector?.shouldStop(audioChunk, audioChunk.size) == true) {
-                        Log.d(TAG, "Silence detected, stopping recording")
-                        try {
-                            listener.onStopped()
-                        } catch (t: Throwable) {
-                            Log.e(TAG, "Failed to notify stopped", t)
-                        }
-                        stop()
-                        return@collect
-                    }
 
                     // 发送音频帧
                     if (!wsReady.get()) {
                         // WS 未就绪：写入预缓冲（滑窗上限）；保留最近 2s 的音频
                         synchronized(prebufferLock) {
-                            prebuffer.addLast(audioChunk)
-                            while (prebuffer.size > maxFrames) prebuffer.removeFirst()
+                            prebuffer.appendPcmWindow(audioChunk, sampleRate, 2_000)
                         }
                     } else {
                         // WS 就绪：先冲刷预缓冲，再发送当前块
@@ -430,7 +414,18 @@ class VolcStreamAsrEngine(
                         }
                     }
 
-                    if (maxDurationLimiter.acceptPcm(audioChunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.shouldStop(audioChunk, audioChunk.size) == true) {
+                        Log.d(TAG, "Silence detected, stopping recording")
+                        try {
+                            listener.onStopped()
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Failed to notify stopped", t)
+                        }
+                        stop()
+                        return@collect
+                    }
+
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(audioChunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping recording")
                         try {
                             listener.onStopped()
@@ -459,30 +454,13 @@ class VolcStreamAsrEngine(
     }
 
     private fun flushPrebufferAndSendLast() {
-        if (!wsReady.get()) return
-        var flushed: Array<ByteArray>? = null
         synchronized(prebufferLock) {
-            if (prebuffer.isNotEmpty()) {
-                flushed = prebuffer.toTypedArray()
-                prebuffer.clear()
-                Log.d(TAG, "Flushing ${flushed.size} prebuffered frames")
+            if (!wsReady.get() || audioLastSent.get()) return
+            while (prebuffer.isNotEmpty()) {
+                sendAudioFrame(prebuffer.removeFirst(), last = false)
             }
-        }
-        flushed?.forEach { b ->
-            try {
-                sendAudioFrame(b, last = false)
-            } catch (t: Throwable) {
-                Log.e(TAG, "Failed to send prebuffered frame", t)
-            }
-        }
-        if (!audioLastSent.get()) {
-            try {
-                sendAudioFrame(byteArrayOf(), last = true)
-                audioLastSent.set(true)
-                Log.d(TAG, "Sent final audio frame marker")
-            } catch (t: Throwable) {
-                Log.e(TAG, "Failed to send final audio frame", t)
-            }
+            sendAudioFrame(byteArrayOf(), last = true)
+            audioLastSent.set(true)
         }
     }
 

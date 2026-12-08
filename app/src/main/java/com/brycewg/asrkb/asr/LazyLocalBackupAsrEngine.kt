@@ -217,7 +217,13 @@ internal class LazyLocalBackupAsrEngine(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::stopAfterCapture)) stopAfterCapture()
+    }
+
+    private fun stopAfterCapture() {
         val gate = synchronized(stateLock) {
             if (stopRequested.getAndSet(true)) return
             running.set(false)
@@ -389,7 +395,7 @@ internal class LazyLocalBackupAsrEngine(
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = SAMPLE_RATE)
 
             try {
-                audioManager.startCapture().collect { chunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { chunk ->
                     if (!isActive || !running.get()) return@collect
                     if (terminalCoordinator.terminalDelivered) return@collect
 
@@ -411,13 +417,13 @@ internal class LazyLocalBackupAsrEngine(
                         return@collect
                     }
 
-                    if (maxDurationLimiter.acceptPcm(chunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(chunk.size)) {
                         notifyStoppedIfNeeded()
                         stop()
                         return@collect
                     }
 
-                    if (vadDetector?.accept(probabilities) == true) {
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.accept(probabilities) == true) {
                         notifyStoppedIfNeeded()
                         stop()
                         return@collect
@@ -966,9 +972,9 @@ internal class LazyLocalBackupAsrEngine(
                     AsrLocalVendorLifecycles.isReady(backupVendor)
                 },
                 processBufferedPcm = { pcm ->
-                    // 备用引擎仍在停录后一次性投喂整段缓冲；人声过滤与降噪在这里完成，
+                    // 备用引擎在停录后一次性接收整段缓冲，人声过滤在这里完成。
                     // backup adapter 以 applyAudioPreprocess=false 构造，避免重复处理。
-                    val filtered = RecordedAudioVoiceFilter.processIfEnabled(
+                    RecordedAudioVoiceFilter.processIfEnabled(
                         context = context,
                         prefs = prefs,
                         pcm = pcm,
@@ -977,11 +983,6 @@ internal class LazyLocalBackupAsrEngine(
                         probabilities = probabilityBuffer.snapshot(0, pcm.size.toLong()),
                         emptyAudioHandledBySession = true
                     )
-                    if (filtered.droppedAsEmptyAudio) {
-                        filtered
-                    } else {
-                        filtered.denoiseIfEnabled(context, prefs, SAMPLE_RATE)
-                    }
                 },
                 primaryNetworkGateEvent = {
                     AsrPrimaryNetworkGate.preflightEvent(

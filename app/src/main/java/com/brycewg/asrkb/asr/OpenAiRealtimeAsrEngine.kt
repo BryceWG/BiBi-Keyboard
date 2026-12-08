@@ -45,6 +45,7 @@ class OpenAiRealtimeAsrEngine(
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcmMode: Boolean = false
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     ExternalPcmConsumer,
     AudioFrameSinkOwner {
 
@@ -138,7 +139,24 @@ class OpenAiRealtimeAsrEngine(
         openWebSocket(startAudio = !externalPcmMode)
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        running.set(false)
+        awaitingFinal.set(false)
+        audioJob?.cancel()
+        finalizeJob?.cancel()
+        ws?.cancel()
+        ws = null
+        wsReady.set(false)
+        synchronized(prebufferLock) { prebuffer.clear() }
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) finishStop()
+    }
+
+    private fun finishStop() {
         if (!running.getAndSet(false)) return
         closingByUser.set(true)
         awaitingFinal.set(true)
@@ -177,8 +195,9 @@ class OpenAiRealtimeAsrEngine(
                     closeWebSocket("audio_too_short")
                     return@launch
                 }
-                stopCommitSent.set(true)
-                sendCommitIfSupported("stop")
+                if (stopCommitSent.compareAndSet(false, true)) {
+                    sendCommitIfSupported("stop")
+                }
             }
 
             var left = FINAL_WAIT_TIMEOUT_MS
@@ -346,10 +365,9 @@ class OpenAiRealtimeAsrEngine(
                 sampleRate = targetSampleRate
             )
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = targetSampleRate)
-            val maxFrames = (PREBUFFER_MS / chunkMillis).coerceAtLeast(1)
 
             try {
-                audioManager.startCapture().collect { chunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { chunk ->
                     if (!isActive || !running.get()) return@collect
 
                     val leveled = vadInputLeveler.process(chunk)
@@ -360,17 +378,9 @@ class OpenAiRealtimeAsrEngine(
                         Log.w(TAG, "Failed to compute amplitude", t)
                     }
 
-                    if (vadDetector?.shouldStop(chunk, chunk.size) == true) {
-                        Log.d(TAG, "VAD silence detected, stopping stream")
-                        notifyStoppedIfNeeded()
-                        stop()
-                        return@collect
-                    }
-
                     if (!wsReady.get()) {
                         synchronized(prebufferLock) {
-                            prebuffer.addLast(chunk.copyOf())
-                            while (prebuffer.size > maxFrames) prebuffer.removeFirst()
+                            prebuffer.appendPcmWindow(chunk.copyOf(), targetSampleRate, PREBUFFER_MS)
                         }
                     } else {
                         flushPrebuffer()
@@ -378,7 +388,14 @@ class OpenAiRealtimeAsrEngine(
                         if (socket != null) sendAppendAudio(socket, chunk)
                     }
 
-                    if (maxDurationLimiter.acceptPcm(chunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.shouldStop(chunk, chunk.size) == true) {
+                        Log.d(TAG, "VAD silence detected, stopping stream")
+                        notifyStoppedIfNeeded()
+                        stop()
+                        return@collect
+                    }
+
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(chunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping stream")
                         notifyStoppedIfNeeded()
                         stop()
@@ -423,8 +440,7 @@ class OpenAiRealtimeAsrEngine(
 
         if (!wsReady.get()) {
             synchronized(prebufferLock) {
-                prebuffer.addLast(pcmForSend)
-                while (prebuffer.size > 20) prebuffer.removeFirst()
+                prebuffer.appendPcmWindow(pcmForSend, targetSampleRate, PREBUFFER_MS)
             }
         } else {
             flushPrebuffer()
@@ -519,17 +535,13 @@ class OpenAiRealtimeAsrEngine(
     }
 
     private fun flushPrebuffer() {
-        val socket = ws ?: return
-        if (!wsReady.get()) return
-        val flushed = drainPrebuffer()
-        flushed.forEach { sendAppendAudio(socket, it) }
-    }
-
-    private fun drainPrebuffer(): Array<ByteArray> = synchronized(prebufferLock) {
-        if (prebuffer.isEmpty()) return@synchronized emptyArray()
-        val flushed = prebuffer.toTypedArray()
-        prebuffer.clear()
-        flushed
+        synchronized(prebufferLock) {
+            val socket = ws ?: return
+            if (!wsReady.get()) return
+            while (prebuffer.isNotEmpty()) {
+                sendAppendAudio(socket, prebuffer.removeFirst())
+            }
+        }
     }
 
     private fun bufferedAudioBytes(): Long = synchronized(prebufferLock) {
@@ -596,8 +608,7 @@ class OpenAiRealtimeAsrEngine(
                     // stop() 可能发生在 session.updated 之前：此处补发 commit
                     if (!running.get() && awaitingFinal.get()) {
                         val sentMs = audioMsFromBytes(appendedAudioBytes.get())
-                        if (sentMs >= MIN_COMMIT_AUDIO_MS) {
-                            stopCommitSent.set(true)
+                        if (sentMs >= MIN_COMMIT_AUDIO_MS && stopCommitSent.compareAndSet(false, true)) {
                             sendCommitIfSupported("stop_after_session_updated")
                         }
                     }
@@ -795,42 +806,6 @@ class OpenAiRealtimeAsrEngine(
         } else {
             SAMPLE_RATE_NON_OFFICIAL
         }
-    }
-
-    private fun resamplePcm16Mono(pcm: ByteArray, fromRate: Int, toRate: Int): ByteArray {
-        if (fromRate <= 0 || toRate <= 0 || pcm.isEmpty()) return pcm
-        if (fromRate == toRate) return pcm
-        val srcSamples = pcm.size / 2
-        if (srcSamples <= 1) return pcm
-
-        val dstSamples = ((srcSamples.toLong() * toRate) / fromRate).toInt().coerceAtLeast(1)
-        val out = ByteArray(dstSamples * 2)
-        var i = 0
-        while (i < dstSamples) {
-            val srcPos = i.toDouble() * fromRate.toDouble() / toRate.toDouble()
-            val idx0 = srcPos.toInt().coerceIn(0, srcSamples - 1)
-            val idx1 = (idx0 + 1).coerceAtMost(srcSamples - 1)
-            val frac = srcPos - idx0
-            val s0 = readPcm16LE(pcm, idx0)
-            val s1 = readPcm16LE(pcm, idx1)
-            val v = (s0 + (s1 - s0) * frac).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-            writePcm16LE(out, i, v.toShort())
-            i++
-        }
-        return out
-    }
-
-    private fun readPcm16LE(src: ByteArray, sampleIndex: Int): Int {
-        val o = sampleIndex * 2
-        val lo = src[o].toInt() and 0xFF
-        val hi = src[o + 1].toInt()
-        return (hi shl 8) or lo
-    }
-
-    private fun writePcm16LE(dst: ByteArray, sampleIndex: Int, value: Short) {
-        val o = sampleIndex * 2
-        dst[o] = (value.toInt() and 0xFF).toByte()
-        dst[o + 1] = ((value.toInt() shr 8) and 0xFF).toByte()
     }
 
     private fun hasRecordPermission(): Boolean = ContextCompat.checkSelfPermission(

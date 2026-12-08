@@ -22,8 +22,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -61,10 +63,13 @@ class AudioCaptureManager(
          *
          * read() 是阻塞调用且不响应协程取消，停录后必须等当前这次 read 满额返回才能退出循环，
          * 这段等待均值就是 read 粒度的一半。把 read 粒度与 emit 粒度解耦后，下游仍按
-         * chunkMillis 收帧（VAD 判停窗口、降噪块长、编码队列深度、波形回调频率都不变），
+         * chunkMillis 收帧（VAD 判停窗口、编码队列深度、波形回调频率都不变），
          * 只有停录退出被加速。
          */
         private const val READ_SLICE_MILLIS = 40
+
+        // Allow microphone reads to run while VoxLock initializes or processes PCM.
+        private const val VOXLOCK_CAPTURE_BUFFER_FRAMES = 128
 
         /**
          * 音源探测的累积时长上限。
@@ -192,18 +197,38 @@ class AudioCaptureManager(
      * @throws SecurityException 如果缺少录音权限
      * @throws IllegalStateException 如果 AudioRecord 初始化失败
      */
-    fun startCapture(): Flow<ByteArray> = ContinuousCaptureCoordinator.attachActiveSessionFlow(
-        sampleRate = sampleRate,
-        channelConfig = channelConfig,
-        audioFormat = audioFormat
-    )?.onEach { audioFrameSinkProvider?.invoke()?.onAudioFrame(it, sampleRate, 1) }
-        ?: startPlatformCapture().onEach {
-            audioFrameSinkProvider?.invoke()?.onAudioFrame(it, sampleRate, 1)
-        }
+    internal fun startRawCapture(): Flow<ByteArray> = ContinuousCaptureCoordinator.attachActiveSession(sampleRate, channelConfig, audioFormat)?.pcm
+        ?: startPlatformCapture()
 
-    internal fun startPlatformCapture(): Flow<ByteArray> = flow {
+    internal fun startCapture(end: PcmCaptureEnd): Flow<ByteArray> = flow {
+        val continuous = ContinuousCaptureCoordinator.attachActiveSession(sampleRate, channelConfig, audioFormat)
+        val capture = end.attach { continuous?.close?.invoke() }
+        var inputEnded = false
+        try {
+            val model = if (prefs.audioQualityMode == AudioQualityMode.SpeakerExtraction) prefs.voxLockModel else null
+            val frameMillis = minOf(chunkMillis, model?.chunkMillis ?: chunkMillis)
+            val raw = continuous?.pcm ?: startPlatformCapture(frameMillis) { capture.isStopping }
+            val pcm = if (model != null) {
+                raw.buffer(VOXLOCK_CAPTURE_BUFFER_FRAMES).extractSpeaker(context, prefs, model, sampleRate)
+            } else {
+                raw
+            }
+            pcm.onEach { audioFrameSinkProvider?.invoke()?.onAudioFrame(it, sampleRate, 1) }.collect { emit(it) }
+            inputEnded = true
+        } finally {
+            continuous?.close?.invoke()
+            val onInputEnded = end.detach(capture)
+            if (inputEnded && currentCoroutineContext().isActive) onInputEnded?.invoke()
+        }
+    }
+
+    internal fun startPlatformCapture(
+        frameMillis: Int = chunkMillis,
+        stopRequested: () -> Boolean = { false }
+    ): Flow<ByteArray> = flow {
         // 上一次采集的收尾可能仍在后台执行；AudioRecord 独占，必须等它释放完再新建。
         awaitPendingCaptureCleanup()
+        if (stopRequested()) return@flow
         // 采集收尾诊断：最后一次 read 的阻塞时长，与 read 返回后到真正退出循环的调度开销。
         var lastReadEndedAtMs = 0L
         var lastReadMs = 0L
@@ -213,7 +238,7 @@ class AudioCaptureManager(
                 event = "acm_start",
                 data = mapOf(
                     "sr" to sampleRate,
-                    "chunkMs" to chunkMillis
+                    "chunkMs" to frameMillis
                 )
             )
         } catch (_: Throwable) { }
@@ -244,7 +269,7 @@ class AudioCaptureManager(
         // 2. 计算缓冲区大小与读缓冲。分配放在路由准备之前：路由激活后只剩 AudioRecord 创建
         // （内部已捕获异常），避免中途抛异常/取消时把耳机通信设备或 SCO 留在已终止的录音上。
         val minBuffer = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
-        val chunkBytes = ((sampleRate * chunkMillis) / 1000) * bytesPerSample
+        val chunkBytes = ((sampleRate * frameMillis) / 1000) * bytesPerSample
         val bufferSize = maxOf(minBuffer, chunkBytes)
         // read 粒度不超过 emit 粒度；小于时循环内累积到 chunkBytes 再 emit。
         val readSliceBytes = minOf(
@@ -327,7 +352,7 @@ class AudioCaptureManager(
                 error,
                 data = mapOf(
                     "sr" to sampleRate,
-                    "chunkMs" to chunkMillis
+                    "chunkMs" to frameMillis
                 )
             )
             throw error
@@ -455,7 +480,7 @@ class AudioCaptureManager(
             }
 
             // 9. 持续读取音频数据
-            while (true) {
+            while (!stopRequested()) {
                 val readStartedAtMs = SystemClock.elapsedRealtime()
                 val read = try {
                     activeRecorder.read(buf, 0, readSliceBytes)
@@ -485,6 +510,7 @@ class AudioCaptureManager(
                 // read 阻塞且不响应取消，而 flow 只在 emit 处感知取消、emit 粒度仍是 chunkMillis，
                 // 不显式检查就要等累积满一帧才能退出。这里让停录后最多再等一次 read。
                 currentCoroutineContext().ensureActive()
+                if (stopRequested()) break
 
                 if (read > 0) {
                     pendingCacheSource?.let { source ->
@@ -547,6 +573,10 @@ class AudioCaptureManager(
                         pendingCacheSource = recovered.source
                     }
                 }
+            }
+            if (pendingSize > 0) {
+                emit(checkNotNull(pending).copyOf(pendingSize))
+                pendingSize = 0
             }
         } finally {
             // 10. 清理资源：搬到独立作用域，避免 stop/release 与路由恢复阻塞识别启动。

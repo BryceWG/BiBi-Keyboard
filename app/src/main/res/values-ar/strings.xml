@@ -306,7 +306,6 @@
   <string name="label_audio_ducking_on_record">خفض الصوت أثناء التسجيل</string>
   <string name="label_auto_cancel_empty_audio_input">تجاهل الإدخال غير الصالح تلقائياً</string>
   <string name="label_auto_filter_silent_audio_segments">تصفية الأجزاء الصامتة تلقائياً</string>
-  <string name="label_offline_denoise">إزالة ضوضاء دون اتصال لـ ASR غير المباشر</string>
   <string name="label_upload_audio_compression">ضغط الصوت قبل الرفع</string>
   <string name="label_headset_mic_priority">تجربة ميكروفون السماعة (تجريبي)</string>
   <!-- External IME linking (AIDL) -->
@@ -434,15 +433,10 @@
   <string name="feature_duck_media_on_record_off_desc">لا يطلب التطبيق من التطبيقات الأخرى خفض الصوت أو الإيقاف أثناء التسجيل، فقد يلتقط الميكروفون صوت الوسائط.</string>
   <string name="feature_duck_media_on_record_on_desc">أثناء التسجيل، يطلب التطبيق من التطبيقات الأخرى خفض الصوت مؤقتاً أو الإيقاف لتقليل تداخل الوسائط. النتيجة تعتمد على النظام وتطبيق الوسائط.</string>
 
-  <!-- Offline denoise -->
   <string name="feature_auto_cancel_empty_audio_input_off_desc">تُرسل طلبات التعرّف غير المباشر حتى عند عدم اكتشاف كلام في التسجيل.</string>
   <string name="feature_auto_cancel_empty_audio_input_on_desc">قبل إرسال تسجيل مكتمل، يفحصه التطبيق على جهازك. إن لم يحتوِ كلاماً، يُتجاهل بدل إرساله لمزود التعرّف.</string>
   <string name="feature_auto_filter_silent_audio_segments_off_desc">يستخدم التعرّف غير المباشر التسجيل الأصلي، بما فيه التوقفات الصامتة.</string>
   <string name="feature_auto_filter_silent_audio_segments_on_desc">قبل التعرّف، يزيل التطبيق الأجزاء الصامتة من التسجيل المكتمل على جهازك. يقصّر الصوت وقد يقلّل وقت الرفع.</string>
-
-  <!-- Offline denoise -->
-  <string name="feature_offline_denoise_off_desc">يُستخدم الصوت الخام دون إزالة ضوضاء قائمة على نموذج.</string>
-  <string name="feature_offline_denoise_on_desc">يطبّق إزالة ضوضاء قائمة على نموذج قبل الرفع غير المباشر أو التعرّف دون اتصال. تحسّن محدود للكلام منخفض الصوت.</string>
 
   <!-- Upload audio compression -->
   <string name="feature_upload_audio_compression_off_desc">تُرفع التسجيلات المكتملة بصيغتها الأصلية غير المضغوطة. يستخدم الرفع بيانات أكثر، دون ضغط إضافي مسبقاً.</string>

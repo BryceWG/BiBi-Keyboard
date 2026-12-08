@@ -37,6 +37,7 @@ class SonioxStreamAsrEngine(
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcmMode: Boolean = false
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     ExternalPcmConsumer,
     AudioFrameSinkOwner {
 
@@ -106,7 +107,24 @@ class SonioxStreamAsrEngine(
         openWebSocketAndMaybeStartAudio(startAudio = !externalPcmMode)
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        running.set(false)
+        awaitingFinal.set(false)
+        audioJob?.cancel()
+        finalizeJob?.cancel()
+        ws?.cancel()
+        ws = null
+        wsReady.set(false)
+        synchronized(prebufferLock) { prebuffer.clear() }
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) finishStop()
+    }
+
+    private fun finishStop() {
         if (!running.get()) return
         running.set(false)
         awaitingFinal.set(true)
@@ -302,11 +320,9 @@ class SonioxStreamAsrEngine(
             )
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = sampleRate)
 
-            val maxFrames = (2000 / chunkMillis).coerceAtLeast(1) // 预缓冲≈2s
-
             try {
                 Log.d(TAG, "Starting audio capture with chunk size ${chunkMillis}ms")
-                audioManager.startCapture().collect { audioChunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { audioChunk ->
                     if (!running.get()) return@collect
 
                     val leveled = vadInputLeveler.process(audioChunk)
@@ -319,22 +335,11 @@ class SonioxStreamAsrEngine(
                     }
 
                     // VAD 自动判停
-                    if (vadDetector?.shouldStop(audioChunk, audioChunk.size) == true) {
-                        Log.d(TAG, "Silence detected, stopping recording")
-                        try {
-                            listener.onStopped()
-                        } catch (t: Throwable) {
-                            Log.e(TAG, "Failed to notify stopped", t)
-                        }
-                        stop()
-                        return@collect
-                    }
 
                     if (!wsReady.get()) {
                         // WS 未就绪：写入预缓冲
                         synchronized(prebufferLock) {
-                            prebuffer.addLast(audioChunk)
-                            while (prebuffer.size > maxFrames) prebuffer.removeFirst()
+                            prebuffer.appendPcmWindow(audioChunk, sampleRate, 2_000)
                         }
                     } else {
                         // WS 就绪：先冲刷预缓冲，再发送当前块
@@ -362,7 +367,18 @@ class SonioxStreamAsrEngine(
                         }
                     }
 
-                    if (maxDurationLimiter.acceptPcm(audioChunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.shouldStop(audioChunk, audioChunk.size) == true) {
+                        Log.d(TAG, "Silence detected, stopping recording")
+                        try {
+                            listener.onStopped()
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Failed to notify stopped", t)
+                        }
+                        stop()
+                        return@collect
+                    }
+
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(audioChunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping recording")
                         try {
                             listener.onStopped()
@@ -430,7 +446,7 @@ class SonioxStreamAsrEngine(
             _: Throwable
         ) {}
         if (!wsReady.get()) {
-            synchronized(prebufferLock) { prebuffer.addLast(pcm.copyOf()) }
+            synchronized(prebufferLock) { prebuffer.appendPcmWindow(pcm.copyOf(), sampleRate, 2_000) }
         } else {
             var flushed: Array<ByteArray>? = null
             synchronized(prebufferLock) {
@@ -550,20 +566,14 @@ class SonioxStreamAsrEngine(
     }
 
     private fun flushPrebufferAndRequestEnd(reason: String) {
-        val socket = ws ?: return
-        if (!wsReady.get()) return
-        val flushed = drainPrebuffer()
-        flushed.forEach { sendAudioFrame(socket, it) }
-        sendFinalizeRequest(reason)
-        sendEndOfStream(reason)
-    }
-
-    private fun drainPrebuffer(): Array<ByteArray> {
         synchronized(prebufferLock) {
-            if (prebuffer.isEmpty()) return emptyArray()
-            val flushed = prebuffer.toTypedArray()
-            prebuffer.clear()
-            return flushed
+            val socket = ws ?: return
+            if (!wsReady.get() || endOfStreamSent.get()) return
+            while (prebuffer.isNotEmpty()) {
+                sendAudioFrame(socket, prebuffer.removeFirst())
+            }
+            sendFinalizeRequest(reason)
+            sendEndOfStream(reason)
         }
     }
 

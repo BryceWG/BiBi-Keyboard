@@ -14,6 +14,8 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.LocalModelCheck
 import com.brycewg.asrkb.asr.LocalModelFileSpec
 import com.brycewg.asrkb.asr.LocalModelSpecs
+import com.brycewg.asrkb.asr.VoxLock
+import com.brycewg.asrkb.asr.VoxLockModel
 import com.brycewg.asrkb.asr.findGigaAmModelDir
 import com.brycewg.asrkb.asr.requireModelFilesCached
 import com.brycewg.asrkb.store.Prefs
@@ -29,6 +31,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +53,7 @@ class ModelDownloadService : Service() {
     }
 
     companion object {
+        internal const val MODEL_TYPE_VOXLOCK = "voxlock"
         private const val TAG = "ModelDownloadService"
         private const val CHANNEL_ID = "model_download"
         private const val GROUP_ID = "model_download_group"
@@ -63,8 +69,23 @@ class ModelDownloadService : Service() {
         private const val EXTRA_KEY = "key"
         private const val EXTRA_MODEL_TYPE = "modelType" // sensevoice | funasr_nano | qwen3_asr | parakeet | giga_am | x_asr | firered_asr | punctuation
 
+        private val mutableVoxLockDownloads = MutableStateFlow<Map<String, VoxLockDownloadStatus>>(emptyMap())
+        internal val voxLockDownloads = mutableVoxLockDownloads.asStateFlow()
+
+        internal fun startVoxLockDownload(context: Context, url: String, model: VoxLockModel) {
+            startDownload(context, url, model.id, MODEL_TYPE_VOXLOCK)
+            updateVoxLockDownload(model.id, VoxLockDownloadStatus(0, context.getString(R.string.voxlock_download_progress, 0)))
+        }
+
+        internal fun updateVoxLockDownload(variant: String, status: VoxLockDownloadStatus?) {
+            mutableVoxLockDownloads.update { downloads ->
+                if (status == null) downloads - variant else downloads + (variant to status)
+            }
+        }
+
         private fun buildDownloadKey(variant: String, modelType: String): DownloadKey {
             val sourceId = when (modelType) {
+                MODEL_TYPE_VOXLOCK -> "download_voxlock"
                 "x_asr" -> "download_x_asr"
                 "firered_asr" -> "download_firered_asr"
                 "punctuation" -> "download_punctuation"
@@ -209,6 +230,13 @@ class ModelDownloadService : Service() {
                 val key = DownloadKey.fromSerializedKey(serializedKey)
                 val cancelledText = getString(R.string.error_model_download_cancelled)
 
+                if (key == buildDownloadKey(key.variant, MODEL_TYPE_VOXLOCK)) {
+                    val task = tasks[key] ?: return START_NOT_STICKY
+                    userCancelledKeys.add(key)
+                    task.cancel()
+                    activeCalls[key]?.cancel()
+                    return START_NOT_STICKY
+                }
                 userCancelledKeys.add(key)
                 // 先移除 handler，避免 doDownloadTask catch 再次弹出「失败」通知
                 val handler = notificationHandlers.remove(key)
@@ -261,9 +289,11 @@ class ModelDownloadService : Service() {
         // 仅在下载未完成（失败/取消）时保留部分 zip，供断点续传
         var keepPartialCache = true
         var downloadCompleted = false
-        pruneDownloadCaches("doDownloadTask", cacheFile, url)
+        val isVoxLock = modelType == MODEL_TYPE_VOXLOCK
+        var voxLockFailure: String? = null
 
         try {
+            pruneDownloadCaches("doDownloadTask", cacheFile, url)
             if (!url.lowercase().substringBefore('#').substringBefore('?').endsWith(".zip")) {
                 throw IllegalArgumentException(getString(R.string.error_only_zip_supported))
             }
@@ -274,11 +304,18 @@ class ModelDownloadService : Service() {
             // zip 已完整；解压/校验失败时不应再当作可续传部分文件
             keepPartialCache = false
 
-            // 解压归档
-            val modelDir = extractArchive(cacheFile, key, variant, modelType, notificationHandler)
-
-            // 验证并安装模型
-            verifyAndInstallModel(modelDir, variant, modelType)
+            if (isVoxLock) {
+                val model = VoxLockModel.entries.first { it.id == variant }
+                val cancelIntent = notificationHandler.createCancelIntent()
+                notificationHandler.notifyExtractProgressImmediate(0, cancelIntent)
+                model.installArchive(this, cacheFile) { progress ->
+                    notificationHandler.notifyExtractProgress(progress, cancelIntent)
+                }
+                VoxLock.preload(this, Prefs(this))
+            } else {
+                val modelDir = extractArchive(cacheFile, key, variant, modelType, notificationHandler)
+                verifyAndInstallModel(modelDir, variant, modelType)
+            }
 
             val doneText = when (modelType) {
                 "x_asr" -> getString(R.string.x_asr_download_status_done)
@@ -305,6 +342,7 @@ class ModelDownloadService : Service() {
                 t.message == onlyZipMsg -> onlyZipMsg
                 downloadCompleted ->
                     getString(R.string.error_model_package_verify_failed)
+                isVoxLock -> getString(R.string.voxlock_download_failed)
                 modelType == "x_asr" -> getString(R.string.x_asr_download_status_failed)
                 modelType == "firered_asr" -> getString(R.string.fr_download_status_failed)
                 modelType == "punctuation" -> getString(R.string.punct_download_status_failed)
@@ -315,9 +353,11 @@ class ModelDownloadService : Service() {
                 else -> getString(R.string.sv_download_status_failed)
             }
             // 用户取消：ACTION_CANCEL 已展示「已取消下载」，禁止被 OkHttp IOException 等覆盖成失败
-            if (!userCancelled) {
+            if (isVoxLock) voxLockFailure = failText
+            if (!userCancelled || isVoxLock) {
                 notificationHandler.notifyFailed(failText)
-            } else if (keepPartialCache && cacheFile.exists()) {
+            }
+            if (userCancelled && keepPartialCache && cacheFile.exists()) {
                 ModelDownloadCache.touch(cacheFile)
             }
         } finally {
@@ -332,6 +372,9 @@ class ModelDownloadService : Service() {
                 } catch (e: Throwable) {
                     Log.w(TAG, "Error deleting cache file: ${cacheFile.path}", e)
                 }
+            }
+            if (isVoxLock) {
+                updateVoxLockDownload(variant, voxLockFailure?.let { VoxLockDownloadStatus(progress = null, text = it) })
             }
         }
     }
@@ -1336,6 +1379,8 @@ data class DownloadKey(val variant: String, val url: String) {
     fun notifIdForKey(): Int = 2000 + (toSerializedKey().hashCode() and 0x7fffffff) % 100000
 }
 
+internal data class VoxLockDownloadStatus(val progress: Int?, val text: String)
+
 private class ModelIntegrityException(message: String) : IllegalStateException(message)
 
 /**
@@ -1582,6 +1627,9 @@ class NotificationHandler(
         builder.setContentIntent(pi)
 
         notificationManager.notify(notifId, builder.build())
+        if (modelType == ModelDownloadService.MODEL_TYPE_VOXLOCK && ongoing && !done) {
+            ModelDownloadService.updateVoxLockDownload(variant, VoxLockDownloadStatus(progress, text))
+        }
     }
 
     private fun shouldThrottle(progress: Int, indeterminate: Boolean): Boolean {
@@ -1606,6 +1654,10 @@ class NotificationHandler(
     }
 
     private fun getTitleForVariant(): String = when (modelType) {
+        ModelDownloadService.MODEL_TYPE_VOXLOCK -> {
+            val label = if (VoxLockModel.fromId(variant) == VoxLockModel.Official) R.string.voxlock_official else R.string.voxlock_distilled
+            "VoxLock · ${context.getString(label).substringBefore('\n')}"
+        }
         "x_asr" -> context.getString(R.string.notif_x_asr_title_480ms)
         "firered_asr" -> context.getString(R.string.notif_fr_title_ctc_int8)
         "punctuation" -> context.getString(R.string.notif_punct_title)

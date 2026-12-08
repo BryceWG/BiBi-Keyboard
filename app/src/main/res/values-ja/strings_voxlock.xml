@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_quality_mode">音声品質の最適化</string>
+    <string name="voxlock_mode_off_description">話者の音声抽出をオフにします。</string>
+    <string name="audio_quality_speaker">話者抽出</string>
+    <string name="voxlock_settings">話者抽出の詳細設定</string>
+    <string name="voxlock_mode_description">声紋を使って録音中に対象話者の声を分離し、干渉を抑えます。静かな環境では、音声認識の精度がわずかに低下することがあります。</string>
+    <string name="voxlock_model">モデルのバージョン</string>
+    <string name="voxlock_official">公式 INT8\n約 66.4 MiB · 高性能 CPU 推奨</string>
+    <string name="voxlock_distilled">蒸留 INT8\n約 27.3 MiB · 軽量モデル</string>
+    <string name="voxlock_import_model">ZIP をインポート</string>
+    <string name="voxlock_delete_model">モデルを削除</string>
+    <string name="voxlock_delete_model_message">端末からこのモデルを削除しますか？後で再ダウンロードまたはインポートできます。</string>
+    <string name="voxlock_import_failed">インポートできませんでした。選択した VoxLock バージョンの配布 ZIP を指定してください。</string>
+    <string name="voxlock_delete_voice_failed">音声サンプルを削除できませんでした。</string>
+    <string name="voxlock_download_progress">ダウンロード中… %1$d%%</string>
+    <string name="voxlock_download_failed">モデルをダウンロードできませんでした。</string>
+    <string name="voxlock_download_required">入力設定で話者抽出モデルをダウンロードしてください。</string>
+    <string name="voxlock_voice_section">音声サンプル</string>
+    <string name="voxlock_voice_prompt">静かな場所で 5～10 秒間読み上げてください。録音は端末内に保存されます。</string>
+    <string name="voxlock_voice_script">今日は自分の声を録音します。いつもの速さで、この文章をはっきりと読み上げます。</string>
+    <string name="voxlock_record">録音</string>
+    <string name="voxlock_recorded_seconds">録音時間 %1$d 秒</string>
+    <string name="voxlock_record_failed">音声サンプルを保存できませんでした。</string>
+    <string name="voxlock_input_overload">話者抽出の処理が録音速度に追いつきませんでした。</string>
+</resources>

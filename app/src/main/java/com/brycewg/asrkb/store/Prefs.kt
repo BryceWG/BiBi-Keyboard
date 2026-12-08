@@ -14,6 +14,7 @@ import androidx.core.content.edit
 import androidx.core.os.LocaleListCompat
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.asr.AudioQualityMode
 import com.brycewg.asrkb.asr.BackupAsrLocalResidency
 import com.brycewg.asrkb.asr.GeminiAsrMode
 import com.brycewg.asrkb.asr.LlmReasoningThreshold
@@ -323,10 +324,17 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_AUTO_FILTER_SILENT_AUDIO_SEGMENTS, false)
         set(value) = sp.edit { putBoolean(KEY_AUTO_FILTER_SILENT_AUDIO_SEGMENTS, value) }
 
-    // 非流式音频降噪（上传前/本地离线识别前），默认开启
-    var offlineDenoiseEnabled: Boolean
-        get() = sp.getBoolean(KEY_OFFLINE_DENOISE_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_OFFLINE_DENOISE_ENABLED, value) }
+    var audioQualityMode: AudioQualityMode
+        get() = AudioQualityMode.fromId(sp.getString(KEY_AUDIO_QUALITY_MODE, null)) ?: AudioQualityMode.Off
+        set(value) = sp.edit { putString(KEY_AUDIO_QUALITY_MODE, value.id) }
+
+    internal var voxLockModel: com.brycewg.asrkb.asr.VoxLockModel
+        get() = com.brycewg.asrkb.asr.VoxLockModel.fromId(sp.getString(KEY_VOXLOCK_MODEL, null))
+        set(value) = sp.edit { putString(KEY_VOXLOCK_MODEL, value.id) }
+
+    var voxLockKeepAliveMinutes: Int
+        get() = sp.getInt(KEY_VOXLOCK_KEEP_ALIVE_MINUTES, -1)
+        set(value) = sp.edit { putInt(KEY_VOXLOCK_KEEP_ALIVE_MINUTES, value) }
 
     // 在线非流式识别上传前压缩，默认开启以节省上传体积
     var uploadAudioCompressionEnabled: Boolean

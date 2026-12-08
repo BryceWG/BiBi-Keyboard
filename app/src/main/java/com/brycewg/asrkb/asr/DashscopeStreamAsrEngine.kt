@@ -47,6 +47,7 @@ class DashscopeStreamAsrEngine(
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcmMode: Boolean = false
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     ExternalPcmConsumer,
     AudioFrameSinkOwner {
 
@@ -530,7 +531,22 @@ class DashscopeStreamAsrEngine(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        running.set(false)
+        audioJob?.cancel()
+        controlJob?.cancel()
+        finalResultDeferred?.cancel()
+        synchronized(prebufferLock) { prebuffer.clear() }
+        safeClose(disposeRecognition = true, reason = "cancel")
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) finishStop()
+    }
+
+    private fun finishStop() {
         if (!running.get()) return
         running.set(false)
 
@@ -666,7 +682,7 @@ class DashscopeStreamAsrEngine(
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = sampleRate)
 
             try {
-                audioManager.startCapture().collect { audioChunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { audioChunk ->
                     if (!running.get()) {
                         logDiag("dash_capture_abort", mapOf("reason" to "stopped"))
                         throw CancellationException("engine stopped")
@@ -682,7 +698,16 @@ class DashscopeStreamAsrEngine(
                     }
 
                     // 客户端 VAD 自动停止（可选，与服务端 VAD 独立）
-                    if (vadDetector?.shouldStop(audioChunk, audioChunk.size) == true) {
+
+                    // 发送音频
+                    if (!recognizerReady) {
+                        synchronized(prebufferLock) { prebuffer.addLast(audioChunk.copyOf()) }
+                    } else {
+                        flushPrebuffer()
+                        sendAudioFrame(audioChunk)
+                    }
+
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.shouldStop(audioChunk, audioChunk.size) == true) {
                         Log.d(TAG, "Client VAD: silence detected, stopping recording")
                         try {
                             listener.onStopped()
@@ -695,15 +720,7 @@ class DashscopeStreamAsrEngine(
                         return@collect
                     }
 
-                    // 发送音频
-                    if (!recognizerReady) {
-                        synchronized(prebufferLock) { prebuffer.addLast(audioChunk.copyOf()) }
-                    } else {
-                        flushPrebuffer()
-                        sendAudioFrame(audioChunk)
-                    }
-
-                    if (maxDurationLimiter.acceptPcm(audioChunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(audioChunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping recording")
                         try {
                             listener.onStopped()

@@ -35,6 +35,7 @@ abstract class BaseFileAsrEngine(
     onRequestDuration: ((Long) -> Unit)? = null,
     private val progressiveChunkingEnabled: Boolean = true
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     AudioFrameSinkOwner,
     SessionAudioSourceOwner,
     ProgressiveRetryStatusOwner {
@@ -172,20 +173,15 @@ abstract class BaseFileAsrEngine(
                                 if (!progressiveChunkingEnabled) {
                                     lastNonProgressiveSegmentForRetry = RecordedSegment.Pcm(processed.pcm, probabilities = processed.probabilities)
                                 }
-                                val denoiseStartedAt = SystemClock.elapsedRealtime()
-                                val denoised = processed.denoiseIfEnabled(context, prefs, sampleRate)
-                                val denoiseMs =
-                                    (SystemClock.elapsedRealtime() - denoiseStartedAt).coerceAtLeast(0L)
                                 logCallLatency(
                                     "t_recognize_enter",
                                     mapOf(
-                                        "bytes" to denoised.pcm.size,
+                                        "bytes" to processed.pcm.size,
                                         "preprocess_ms" to preprocessMs,
-                                        "denoise_ms" to denoiseMs,
                                         "attempt" to seg.attempt
                                     )
                                 )
-                                recognizeWithVad(denoised.pcm, denoised.probabilities, progressive = true)
+                                recognizeWithVad(processed.pcm, processed.probabilities, progressive = true)
                                 handleSegmentRecognitionOutcome(seg)
                             }
                             is RecordedSegment.Encoded -> {
@@ -329,19 +325,27 @@ abstract class BaseFileAsrEngine(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        markDiscardOnStop()
+        running.set(false)
+        audioJob?.cancel()
+    }
+
     override fun stop() {
-        val wasRunning = running.getAndSet(false)
-        if (wasRunning) {
-            AsrCallLatencyProbe.markStop(reason = "user_stop", path = capturePath)
+        AsrCallLatencyProbe.markStop(reason = "user_stop", path = capturePath)
+        if (!running.get()) return
+        if (!pcmCaptureEnd.requestStop(::finishStop)) {
+            finishStop()
+            audioJob?.cancel()
         }
+    }
+
+    private fun finishStop() {
+        val wasRunning = running.getAndSet(false)
         stopRequested = true
         markProgressiveStopped()
-        // 主动停止采集：取消录音协程以触发 finally 冲刷尾段并关闭通道
-        try {
-            audioJob?.cancel()
-        } catch (t: Throwable) {
-            Log.e(TAG, "Failed to cancel audio job on stop", t)
-        }
         // 通知 UI 录音已结束（与静音判停一致），便于及时切换到“识别中”
         if (wasRunning) {
             try {
@@ -426,7 +430,7 @@ abstract class BaseFileAsrEngine(
         val currentSeg = ByteArrayOutputStream()
 
         fun enqueuePcm(pcm: ByteArray) {
-            if (pcm.isEmpty()) return
+            if (discardOnStop || pcm.isEmpty()) return
             progressiveAudioBytes += pcm.size
             val probabilities = if (needsProbabilities) probabilityStream.snapshot(enqueuedBytes, enqueuedBytes + pcm.size) else null
             val segmentIndex = currentStore?.appendSegment(pcm, probabilities) ?: -1
@@ -436,7 +440,7 @@ abstract class BaseFileAsrEngine(
         }
 
         try {
-            audioManager.startCapture().collect { audioChunk ->
+            audioManager.startCapture(pcmCaptureEnd).collect { audioChunk ->
                 if (!running.get()) return@collect
 
                 val leveled = vadInputLeveler.process(audioChunk)
@@ -461,6 +465,7 @@ abstract class BaseFileAsrEngine(
                 }
 
                 val stopReason = when {
+                    pcmCaptureEnd.isStopping -> null
                     vadDetector?.accept(checkNotNull(probabilities)) == true ->
                         "Silence detected, stopping recording"
                     maxDurationLimiter.acceptPcm(audioChunk.size) ->
@@ -468,34 +473,10 @@ abstract class BaseFileAsrEngine(
                     else -> null
                 }
 
-                // 自动停止：结束录音，推送最后一段
                 if (stopReason != null) {
                     AsrCallLatencyProbe.markStop(reason = "auto_stop", path = capturePath)
                     vadLevelerFinishReason = stopReason
-                    running.set(false)
-                    Log.d(TAG, stopReason)
-                    try {
-                        markProgressiveStopped()
-                        listener.onStopped()
-                        stoppedDelivered = true
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "Failed to notify stopped", t)
-                    }
-
-                    val last = progressiveChunker?.finish() ?: currentSeg.toByteArray()
-                    if (last.isNotEmpty()) {
-                        enqueuePcm(last)
-                        // 已投递/入队最后一段后，重置缓冲，避免 finally 重复推送
-                        currentSeg.reset()
-                        Log.d(TAG, "Final segment enqueued (${last.size} bytes)")
-                    }
-                    // 取消录音协程，尽快退出采集循环并在 finally 中完成清理
-                    try {
-                        audioJob?.cancel()
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "Failed to cancel audio job after silence stop", t)
-                    }
-                    return@collect
+                    pcmCaptureEnd.requestStop(::finishStop)
                 }
             }
         } catch (t: Throwable) {
@@ -590,8 +571,7 @@ abstract class BaseFileAsrEngine(
             sampleRate = sampleRate,
             spec = encodingSpec
         )
-        // 降噪与 MediaCodec 编码放到独立协程：AudioRecord 缓冲区只有约 chunkMillis 的余量，
-        // 在采集协程内同步跑这两步会挤占单帧预算并直接丢帧。
+        // MediaCodec 编码放到独立协程，避免阻塞 AudioRecord 读取。
         // 该协程挂在引擎 scope 而非采集 Job 之下，以便 stop() 取消采集后仍能冲刷并收尾最后一段。
         val encodeChan = Channel<EncodeRequest>(capacity = ENCODE_QUEUE_CAPACITY)
         val encodeJob = scope.launch(Dispatchers.Default) {
@@ -603,7 +583,7 @@ abstract class BaseFileAsrEngine(
         }
 
         try {
-            audioManager.startCapture().collect { audioChunk ->
+            audioManager.startCapture(pcmCaptureEnd).collect { audioChunk ->
                 if (!running.get()) return@collect
 
                 val leveled = vadInputLeveler.process(audioChunk)
@@ -617,6 +597,7 @@ abstract class BaseFileAsrEngine(
                 encodeChan.send(EncodeRequest(audioChunk))
 
                 val stopReason = when {
+                    pcmCaptureEnd.isStopping -> null
                     vadDetector?.shouldStop(audioChunk, audioChunk.size) == true ->
                         "Silence detected, stopping recording"
                     maxDurationLimiter.acceptPcm(audioChunk.size) ->
@@ -627,21 +608,7 @@ abstract class BaseFileAsrEngine(
                 if (stopReason != null) {
                     AsrCallLatencyProbe.markStop(reason = "auto_stop", path = capturePath)
                     vadLevelerFinishReason = stopReason
-                    running.set(false)
-                    Log.d(TAG, stopReason)
-                    try {
-                        markProgressiveStopped()
-                        listener.onStopped()
-                        stoppedDelivered = true
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "Failed to notify stopped", t)
-                    }
-                    try {
-                        audioJob?.cancel()
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "Failed to cancel audio job after silence stop", t)
-                    }
-                    return@collect
+                    pcmCaptureEnd.requestStop(::finishStop)
                 }
             }
         } catch (t: Throwable) {
@@ -662,7 +629,12 @@ abstract class BaseFileAsrEngine(
             logCallLatency("t_capture_exit")
             Log.d(TAG, "Cleaning up encoded capture")
             // 关闭后 worker 会把队列里剩余帧编码完并冲刷尾段；join 必须不可取消，否则尾段丢失。
-            encodeChan.close()
+            if (discardOnStop) {
+                encodeChan.cancel()
+                encodeJob.cancel()
+            } else {
+                encodeChan.close()
+            }
             val drainStartedAt = System.nanoTime()
             withContext(NonCancellable) { encodeJob.join() }
             val drainMs = (System.nanoTime() - drainStartedAt) / 1_000_000
@@ -680,7 +652,7 @@ abstract class BaseFileAsrEngine(
     }
 
     /**
-     * 消费采集协程投递的 PCM 帧：降噪 → 上传编码 → 录音结束后投递。
+     * 消费采集协程投递的 PCM 帧，在录音结束后投递编码结果。
      *
      * 编码器与待投递队列都由本协程独占，避免与采集协程竞争同一 [UploadAudioEncodingSession]。
      */
@@ -728,18 +700,14 @@ abstract class BaseFileAsrEngine(
 
         try {
             for (request in encodeChan) {
-                val encodedInput = OfflineSpeechDenoiserManager.denoiseIfEnabled(
-                    context = context,
-                    prefs = prefs,
-                    pcm = request.pcm,
-                    sampleRate = sampleRate
-                )
-                encoder.writePcm(encodedInput)
+                encoder.writePcm(request.pcm)
                 encodedBytes += request.pcm.size
                 flushPending()
             }
             cutSegment()
             flushPending()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (t: Throwable) {
             // 编码器已不可用：主动废弃队列，让采集侧的 send 立即失败并结束会话。
             encodeChan.cancel()
@@ -958,8 +926,7 @@ abstract class BaseFileAsrEngine(
                     val analysis = probabilities?.slice(offset, offset + chunk.size)
                     offset += chunk.size
                     val processed = processPcmForRecognition(chunk, analysis) ?: continue
-                    val denoised = processed.denoiseIfEnabled(context, prefs, sampleRate)
-                    recognizeWithVad(denoised.pcm, denoised.probabilities, progressive = true)
+                    recognizeWithVad(processed.pcm, processed.probabilities, progressive = true)
                     if (progressiveChunkingEnabled && chunkResults.hasFatalError) break
                 }
             } catch (t: Throwable) {
@@ -991,15 +958,7 @@ abstract class BaseFileAsrEngine(
         scope.launch(Dispatchers.IO) {
             try {
                 when (segment) {
-                    is RecordedSegment.Pcm -> {
-                        val denoised = OfflineSpeechDenoiserManager.denoiseIfEnabled(
-                            context = context,
-                            prefs = prefs,
-                            pcm = segment.pcm,
-                            sampleRate = sampleRate
-                        )
-                        recognizeWithVad(denoised, segment.probabilities?.slice(0, denoised.size.toLong()), progressive = true)
-                    }
+                    is RecordedSegment.Pcm -> recognizeWithVad(segment.pcm, segment.probabilities, progressive = true)
                     is RecordedSegment.Encoded -> recognizeEncoded(segment.audio)
                 }
             } catch (t: Throwable) {

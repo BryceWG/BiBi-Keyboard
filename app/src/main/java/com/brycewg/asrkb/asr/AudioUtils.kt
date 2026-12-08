@@ -1,5 +1,10 @@
 package com.brycewg.asrkb.asr
 
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.ArrayDeque
+
 /**
  * 振幅非零判定阈值
  *
@@ -78,4 +83,81 @@ fun calculateNormalizedAmplitude(audioChunk: ByteArray): Float {
     val normalized = (rms / 3000.0).coerceIn(0.0, 1.0).toFloat()
 
     return normalized
+}
+
+internal fun resamplePcm16Mono(pcm: ByteArray, fromRate: Int, toRate: Int): ByteArray {
+    if (fromRate <= 0 || toRate <= 0 || pcm.isEmpty()) return pcm
+    if (fromRate == toRate) return pcm
+    val srcSamples = pcm.size / 2
+    if (srcSamples <= 1) return pcm
+
+    val dstSamples = ((srcSamples.toLong() * toRate) / fromRate).toInt().coerceAtLeast(1)
+    val out = ByteArray(dstSamples * 2)
+    var i = 0
+    while (i < dstSamples) {
+        val srcPos = i.toDouble() * fromRate.toDouble() / toRate.toDouble()
+        val idx0 = srcPos.toInt().coerceIn(0, srcSamples - 1)
+        val idx1 = (idx0 + 1).coerceAtMost(srcSamples - 1)
+        val frac = srcPos - idx0
+        val s0 = readPcm16LE(pcm, idx0)
+        val s1 = readPcm16LE(pcm, idx1)
+        val v = (s0 + (s1 - s0) * frac).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+        writePcm16LE(out, i, v.toShort())
+        i++
+    }
+    return out
+}
+
+internal fun pcm16MonoToWav(pcm: ByteArray, sampleRate: Int): ByteArray {
+    val channels = 1
+    val bitsPerSample = 16
+    val byteRate = sampleRate * channels * bitsPerSample / 8
+    val dataSize = pcm.size
+    val out = ByteArrayOutputStream(44 + dataSize)
+    out.write("RIFF".toByteArray())
+    out.write(intToBytesLE(dataSize + 36))
+    out.write("WAVE".toByteArray())
+    out.write("fmt ".toByteArray())
+    out.write(intToBytesLE(16))
+    out.write(shortToBytesLE(1))
+    out.write(shortToBytesLE(channels))
+    out.write(intToBytesLE(sampleRate))
+    out.write(intToBytesLE(byteRate))
+    out.write(shortToBytesLE(channels * bitsPerSample / 8))
+    out.write(shortToBytesLE(bitsPerSample))
+    out.write("data".toByteArray())
+    out.write(intToBytesLE(dataSize))
+    out.write(pcm)
+    return out.toByteArray()
+}
+
+private fun intToBytesLE(value: Int): ByteArray = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array()
+
+private fun shortToBytesLE(value: Int): ByteArray = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(value.toShort()).array()
+
+internal fun readPcm16LE(src: ByteArray, sampleIndex: Int): Int {
+    val o = sampleIndex * 2
+    val lo = src[o].toInt() and 0xFF
+    val hi = src[o + 1].toInt()
+    return (hi shl 8) or lo
+}
+
+internal fun writePcm16LE(dst: ByteArray, sampleIndex: Int, value: Short) {
+    val o = sampleIndex * 2
+    dst[o] = (value.toInt() and 0xFF).toByte()
+    dst[o + 1] = ((value.toInt() shr 8) and 0xFF).toByte()
+}
+
+/** Keep the newest PCM16 mono audio within the pre-connect buffer duration. */
+internal fun ArrayDeque<ByteArray>.appendPcmWindow(pcm: ByteArray, sampleRate: Int, durationMs: Int) {
+    val maxBytes = sampleRate * durationMs / 1000 * 2
+    addLast(pcm)
+    var excess = sumOf { it.size } - maxBytes
+    while (excess > 0) {
+        val oldest = removeFirst()
+        if (oldest.size > excess) {
+            addFirst(oldest.copyOfRange(excess, oldest.size))
+        }
+        excess -= oldest.size
+    }
 }

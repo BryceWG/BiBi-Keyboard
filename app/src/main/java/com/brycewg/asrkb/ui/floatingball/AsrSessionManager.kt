@@ -458,7 +458,6 @@ class AsrSessionManager(
     fun cancelSession() {
         Log.d(TAG, "cancelSession called")
         val sessionToken = activeSessionToken
-        ContinuousCaptureCoordinator.endSession(sessionToken)
         val commitText = peekInterruptedPostProcessingCommitText(sessionToken)
         if (commitText.isNullOrEmpty()) {
             archiveUncommittedHistoryRecords(
@@ -480,7 +479,8 @@ class AsrSessionManager(
         }
         processingTimeoutJob = null
         hasCommittedResult = false
-        stopActiveEngineIfRunning("cancel_session")
+        asrEngine?.cancelSession()
+        ContinuousCaptureCoordinator.endSession(sessionToken)
         releaseRecordingResources("cancel_session")
         asrEngine = null
         sessionStartUptimeMs = 0L

@@ -24,7 +24,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -43,6 +42,7 @@ class XAsrStreamAsrEngine(
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcmMode: Boolean = false
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     ExternalPcmConsumer,
     AudioFrameSinkOwner {
 
@@ -246,7 +246,23 @@ class XAsrStreamAsrEngine(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        running.set(false)
+        audioJob?.cancel()
+        stopController.captureJob?.cancel()
+        session?.cancel()
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) {
+            audioJob?.cancel()
+            finishStop()
+        }
+    }
+
+    private fun finishStop() {
         running.set(false)
         val armed = stopController.tryBeginStop(externalPcmMode)
         if (armed == null) {
@@ -377,14 +393,7 @@ class XAsrStreamAsrEngine(
         )
         val vadInputLeveler = VadInputLevelerBranch(sampleRate = sampleRate)
 
-        val continuousFlow = ContinuousCaptureCoordinator.attachActiveSessionFlow(
-            sampleRate = sampleRate,
-            channelConfig = channelConfig,
-            audioFormat = audioFormat
-        )
-        val fromContinuous = continuousFlow != null
-        val captureFlow = (continuousFlow ?: audioManager.startPlatformCapture())
-            .onEach { audioFrameSink?.onAudioFrame(it, sampleRate, 1) }
+        val captureFlow = audioManager.startCapture(pcmCaptureEnd)
 
         try {
             Log.d(TAG, "Starting audio capture for X-ASR with chunk=${chunkMillis}ms")
@@ -398,16 +407,17 @@ class XAsrStreamAsrEngine(
                     Log.w(TAG, "Failed to calculate amplitude", t)
                 }
 
-                val shouldStopForVad = vadDetector?.shouldStop(
-                    audioChunk,
-                    audioChunk.size
-                ) == true
+                val shouldStopForVad = !pcmCaptureEnd.isStopping &&
+                    vadDetector?.shouldStop(
+                        audioChunk,
+                        audioChunk.size
+                    ) == true
                 val active = session
                 if (active != null && active.enqueuePcm(audioChunk)) {
                     loggedAudioBytes.addAndGet(audioChunk.size)
                 }
 
-                if (maxDurationLimiter.acceptPcm(audioChunk.size)) {
+                if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(audioChunk.size)) {
                     Log.d(TAG, "Max recording duration reached, stopping recording")
                     try {
                         listener.onStopped()
@@ -428,10 +438,6 @@ class XAsrStreamAsrEngine(
                         Log.e(TAG, "Failed to notify stopped", t)
                     }
                     stop()
-                }
-                // 平台采集在 stop 后收完当前块即可退出；热采集要等到 Channel 关闭才能排空尾帧。
-                if (!running.get() && !fromContinuous) {
-                    throw CancellationException("xasr-capture-stop")
                 }
             }
         } catch (t: Throwable) {

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.asr.AudioQualityMode
 import com.brycewg.asrkb.asr.LEGACY_X_ASR_VENDOR_ID
 import com.brycewg.asrkb.asr.VolcAsrModelCatalog
 import com.brycewg.asrkb.asr.VolcLegacyFlags
@@ -56,6 +57,15 @@ internal object PrefsInitTasks {
         migrateFloatingWriteCompatibilityPackages(sp)
         migrateRecordingAutoStopModeIfNeeded(sp)
         migrateSileroVadSettings(sp)
+        removeLegacyAudioDenoise(sp)
+        if (sp.contains(KEY_VOXLOCK_KEEP_RESIDENT)) {
+            sp.edit {
+                if (!sp.contains(KEY_VOXLOCK_KEEP_ALIVE_MINUTES)) {
+                    putInt(KEY_VOXLOCK_KEEP_ALIVE_MINUTES, if (sp.getBoolean(KEY_VOXLOCK_KEEP_RESIDENT, true)) -1 else 5)
+                }
+                remove(KEY_VOXLOCK_KEEP_RESIDENT)
+            }
+        }
         migrateOnboardingGuideStateIfNeeded(sp)
         migrateTeleSpeechToFireRedAsrIfNeeded(sp)
         normalizeFireRedVariantIfNeeded(sp)
@@ -179,6 +189,18 @@ internal object PrefsInitTasks {
                 )
             }
             legacyKeys.forEach { remove(it) }
+        }
+    }
+
+    private fun removeLegacyAudioDenoise(sp: SharedPreferences) {
+        val hadLegacySwitch = sp.contains(KEY_OFFLINE_DENOISE_ENABLED)
+        val qualityMode = sp.getString(KEY_AUDIO_QUALITY_MODE, null)
+        if (!hadLegacySwitch && qualityMode != "denoise") return
+        sp.edit {
+            if (qualityMode == null || qualityMode == "denoise") {
+                putString(KEY_AUDIO_QUALITY_MODE, AudioQualityMode.Off.id)
+            }
+            remove(KEY_OFFLINE_DENOISE_ENABLED)
         }
     }
 

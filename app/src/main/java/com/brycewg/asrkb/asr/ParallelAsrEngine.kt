@@ -218,7 +218,13 @@ class ParallelAsrEngine(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::stopAfterCapture)) stopAfterCapture()
+    }
+
+    private fun stopAfterCapture() {
         val gate = synchronized(stateLock) {
             if (stopRequested.getAndSet(true)) return
             running.set(false)
@@ -447,7 +453,7 @@ class ParallelAsrEngine(
             val vadInputLeveler = VadInputLevelerBranch(sampleRate = SAMPLE_RATE)
 
             try {
-                audioManager.startCapture().collect { chunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { chunk ->
                     if (!isActive || !running.get()) return@collect
                     if (terminalCoordinator.terminalDelivered) return@collect
 
@@ -462,14 +468,14 @@ class ParallelAsrEngine(
 
                     val probabilities = appendPcmToConsumers(chunk, sourceLabel = "capture")
 
-                    if (maxDurationLimiter.acceptPcm(chunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(chunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping session")
                         notifyStoppedIfNeeded()
                         stop()
                         return@collect
                     }
 
-                    if (vadDetector?.accept(checkNotNull(probabilities)) == true) {
+                    if (!pcmCaptureEnd.isStopping && vadDetector?.accept(checkNotNull(probabilities)) == true) {
                         Log.d(TAG, "VAD silence detected, stopping session")
                         notifyStoppedIfNeeded()
                         stop()

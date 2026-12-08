@@ -101,6 +101,13 @@ object ContinuousCaptureCoordinator {
         }
     }
 
+    internal fun beginVoiceSample(sessionId: Long) {
+        synchronized(lock) {
+            check(activeSession == null) { "Cannot record a voice sample during dictation" }
+            beginSession(sessionId)
+        }
+    }
+
     fun endSession(sessionId: Long) {
         synchronized(lock) {
             if (activeSession?.id == sessionId) {
@@ -119,11 +126,13 @@ object ContinuousCaptureCoordinator {
         }
     }
 
-    internal fun attachActiveSessionFlow(
+    internal class SessionInput(val pcm: Flow<ByteArray>, val close: () -> Unit)
+
+    internal fun attachActiveSession(
         sampleRate: Int,
         channelConfig: Int,
         audioFormat: Int
-    ): Flow<ByteArray>? {
+    ): SessionInput? {
         val session = synchronized(lock) {
             val current = activeSession ?: return@synchronized null
             if (!ContinuousCaptureAudioSpec.isCompatible(sampleRate, channelConfig, audioFormat)) {
@@ -139,15 +148,24 @@ object ContinuousCaptureCoordinator {
             current
         } ?: return null
 
-        return flow {
+        val close: () -> Unit = {
+            synchronized(lock) {
+                if (activeSession === session) {
+                    closeActiveSessionLocked()
+                    ensureCaptureLocked()
+                }
+            }
+        }
+        val pcm = flow {
             try {
                 for (chunk in session.chunks) {
                     emit(chunk)
                 }
             } finally {
-                endSession(session.id)
+                close()
             }
         }
+        return SessionInput(pcm, close)
     }
 
     private fun isEnabledLocked(): Boolean {
@@ -173,7 +191,11 @@ object ContinuousCaptureCoordinator {
                 sampleRate = ContinuousCaptureAudioSpec.SAMPLE_RATE,
                 channelConfig = ContinuousCaptureAudioSpec.CHANNEL_CONFIG,
                 audioFormat = ContinuousCaptureAudioSpec.AUDIO_FORMAT,
-                chunkMillis = ContinuousCaptureAudioSpec.CHUNK_MS
+                chunkMillis = if (Prefs(context).audioQualityMode == AudioQualityMode.SpeakerExtraction) {
+                    VoxLockModel.entries.minOf { it.chunkMillis }
+                } else {
+                    ContinuousCaptureAudioSpec.CHUNK_MS
+                }
             )
             try {
                 manager.startPlatformCapture().collect { chunk ->

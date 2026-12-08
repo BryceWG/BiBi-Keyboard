@@ -27,6 +27,7 @@ import com.brycewg.asrkb.asr.ContinuousCaptureCoordinator
 import com.brycewg.asrkb.asr.ContinuousCaptureOwner
 import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.asr.LocalModelCheck
+import com.brycewg.asrkb.asr.VoxLock
 import com.brycewg.asrkb.asr.isLocalAsrPrepared
 import com.brycewg.asrkb.asr.localModelErrorMessage
 import com.brycewg.asrkb.asr.partitionAsrVendorsByConfigured
@@ -312,6 +313,7 @@ class AsrKeyboardService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        VoxLock.preload(this, prefs)
         imeViewVisible = true
         layoutController?.onInputViewStarted()
         if (layoutController?.applyKeyboardHeightScale() == true) {

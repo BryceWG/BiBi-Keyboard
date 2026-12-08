@@ -482,6 +482,7 @@ class FloatingAsrService : Service() {
         }
 
         startContinuousCaptureForBall()
+        com.brycewg.asrkb.asr.VoxLock.preload(this, prefs)
         tryPreloadLocalAsrOnce()
     }
 

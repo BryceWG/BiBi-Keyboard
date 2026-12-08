@@ -22,6 +22,10 @@ interface CancelableAsrEngine {
     fun cancel()
 }
 
+internal fun StreamingAsrEngine.cancelSession() {
+    if (this is CancelableAsrEngine) cancel() else stop()
+}
+
 /**
  * 统一的“批量 PCM 识别”接口。
  *
@@ -57,7 +61,7 @@ internal fun ExternalPcmConsumer.appendPcmWithVad(
     }
 }
 
-/** 主备外层已经决定整轮是否跳过；子引擎只做裁剪/降噪，不再逐段判空。 */
+/** 主备外层已经决定整轮是否跳过；子引擎只做裁剪，不再逐段判空。 */
 internal interface SessionEmptyAudioConsumer {
     var emptyAudioHandledBySession: Boolean
 }

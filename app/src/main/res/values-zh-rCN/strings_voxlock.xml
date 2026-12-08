@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_quality_mode">音频质量优化</string>
+    <string name="voxlock_mode_off_description">关闭声纹提取。</string>
+    <string name="audio_quality_speaker">声纹提取</string>
+    <string name="voxlock_settings">声纹提取详细配置</string>
+    <string name="voxlock_mode_description">利用声纹在录音时分离出目标说话人的声音，减少干扰，但在安静场景中可能略微降低语音识别质量。</string>
+    <string name="voxlock_model">模型版本</string>
+    <string name="voxlock_official">官方 INT8\n约 66.4 MiB · 建议高性能 CPU</string>
+    <string name="voxlock_distilled">蒸馏 INT8\n约 27.3 MiB · 轻量模型</string>
+    <string name="voxlock_import_model">导入 ZIP</string>
+    <string name="voxlock_delete_model">删除模型</string>
+    <string name="voxlock_delete_model_message">删除本机的这个模型？之后可重新下载或导入。</string>
+    <string name="voxlock_import_failed">导入失败。请选择当前 VoxLock 版本的发布 ZIP。</string>
+    <string name="voxlock_delete_voice_failed">无法删除声纹录音。</string>
+    <string name="voxlock_download_progress">正在下载… %1$d%%</string>
+    <string name="voxlock_download_failed">模型下载失败。</string>
+    <string name="voxlock_download_required">请在输入设置中下载声纹提取模型。</string>
+    <string name="voxlock_voice_section">声纹录制</string>
+    <string name="voxlock_voice_prompt">在安静处朗读 5～10 秒。录音仅保存在本机。</string>
+    <string name="voxlock_voice_script">今天我来录制一段自己的声音。我会用平时的语速，清楚地读出这段话。</string>
+    <string name="voxlock_record">录制</string>
+    <string name="voxlock_recorded_seconds">已录制 %1$d 秒</string>
+    <string name="voxlock_record_failed">无法保存声纹录音。</string>
+    <string name="voxlock_input_overload">声纹提取未能跟上录音速度。</string>
+</resources>

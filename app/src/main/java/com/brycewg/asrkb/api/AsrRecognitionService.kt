@@ -362,9 +362,9 @@ class AsrRecognitionService : RecognitionService() {
             releaseAutoStopSuppression()
             cancelProcessingTimeout()
             try {
-                engine?.stop()
+                engine?.cancelSession()
             } catch (t: Throwable) {
-                Log.w(TAG, "Engine stop failed on cancel", t)
+                Log.w(TAG, "Engine cancel failed", t)
             } finally {
                 recordingAudioFocusController.release()
             }

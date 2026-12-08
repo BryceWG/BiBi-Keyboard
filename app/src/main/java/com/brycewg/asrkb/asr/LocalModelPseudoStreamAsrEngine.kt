@@ -26,6 +26,7 @@ abstract class LocalModelPseudoStreamAsrEngine(
     protected val listener: StreamingAsrEngine.Listener,
     protected val onRequestDuration: ((Long) -> Unit)? = null
 ) : StreamingAsrEngine,
+    CancelableAsrEngine,
     AudioFrameSinkOwner {
 
     companion object {
@@ -169,7 +170,7 @@ abstract class LocalModelPseudoStreamAsrEngine(
                 )
                 val vadInputLeveler = VadInputLevelerBranch(sampleRate = sampleRate)
 
-                audioManager.startCapture().collect { audioChunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { audioChunk ->
                     if (!running.get()) return@collect
 
                     val probabilities = if (needsProbabilities) probabilityBuffer.append(audioChunk) else null
@@ -223,7 +224,7 @@ abstract class LocalModelPseudoStreamAsrEngine(
                         segmentElapsedMs = 0L
                     }
 
-                    if (maxDurationLimiter.acceptPcm(audioChunk.size)) {
+                    if (!pcmCaptureEnd.isStopping && maxDurationLimiter.acceptPcm(audioChunk.size)) {
                         Log.d(TAG, "Max recording duration reached, stopping pseudo stream")
                         stop()
                         return@collect
@@ -231,7 +232,7 @@ abstract class LocalModelPseudoStreamAsrEngine(
 
                     // 停录 VAD：启用静音自动停止时持续喂入，避免分段缓冲导致判停失效
                     val stopVad = stopVadDetector
-                    if (autoStopEnabled && stopVad != null && audioChunk.isNotEmpty()) {
+                    if (!pcmCaptureEnd.isStopping && autoStopEnabled && stopVad != null && audioChunk.isNotEmpty()) {
                         val shouldStop = try {
                             stopVad.accept(checkNotNull(probabilities))
                         } catch (t: Throwable) {
@@ -320,18 +321,12 @@ abstract class LocalModelPseudoStreamAsrEngine(
                         running.set(false)
                         return@launch
                     }
-                    val denoised = OfflineSpeechDenoiserManager.denoiseIfEnabled(
-                        context = context,
-                        prefs = prefs,
-                        pcm = processed.pcm,
-                        sampleRate = sampleRate
-                    )
                     // stop() 会 cancel 录音协程。若直接在 finally 内调用 suspend 的 onSessionFinished，
                     // 其内部若使用可取消的 suspend API（mutex.withLock / ensureActive 等）会被 CancellationException 中断，
                     // 导致最终结果无法覆盖预览结果。
                     finalRecognitionJob = scope.launch(Dispatchers.IO) {
                         try {
-                            onSessionFinished(sessionId, denoised)
+                            onSessionFinished(sessionId, processed.pcm)
                         } catch (t: CancellationException) {
                             Log.d(TAG, "onSessionFinished cancelled: ${t.message}")
                         } catch (t: Throwable) {
@@ -355,7 +350,20 @@ abstract class LocalModelPseudoStreamAsrEngine(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
+    override fun cancel() {
+        activeSessionId = 0L
+        running.set(false)
+        audioJob?.cancel()
+        finalRecognitionJob?.cancel()
+    }
+
     override fun stop() {
+        if (!pcmCaptureEnd.requestStop(::finishStop)) finishStop()
+    }
+
+    private fun finishStop() {
         val wasRunning = running.getAndSet(false)
         if (!wasRunning) return
         val job = audioJob

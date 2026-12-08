@@ -7,6 +7,7 @@ package com.brycewg.asrkb.store
 
 import android.util.Log
 import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.asr.AudioQualityMode
 import com.brycewg.asrkb.asr.LlmReasoningThreshold
 import com.brycewg.asrkb.asr.LlmVendor
 import com.brycewg.asrkb.asr.VolcAsrModelCatalog
@@ -42,7 +43,9 @@ internal object PrefsBackup {
         o.put(KEY_DUCK_MEDIA_ON_RECORD, duckMediaOnRecordEnabled)
         o.put(KEY_AUTO_CANCEL_EMPTY_AUDIO_INPUT, autoCancelEmptyAudioInputEnabled)
         o.put(KEY_AUTO_FILTER_SILENT_AUDIO_SEGMENTS, autoFilterSilentAudioSegmentsEnabled)
-        o.put(KEY_OFFLINE_DENOISE_ENABLED, offlineDenoiseEnabled)
+        o.put(KEY_AUDIO_QUALITY_MODE, audioQualityMode.id)
+        o.put(KEY_VOXLOCK_MODEL, voxLockModel.id)
+        o.put(KEY_VOXLOCK_KEEP_ALIVE_MINUTES, voxLockKeepAliveMinutes)
         o.put(KEY_UPLOAD_AUDIO_COMPRESSION_ENABLED, uploadAudioCompressionEnabled)
         o.put(KEY_RECORDING_AUTO_STOP_MODE, recordingAutoStopMode.id)
         o.put(KEY_RECORDING_MAX_DURATION_MS, recordingMaxDurationMs)
@@ -358,7 +361,13 @@ internal object PrefsBackup {
             optBool(KEY_DUCK_MEDIA_ON_RECORD)?.let { duckMediaOnRecordEnabled = it }
             optBool(KEY_AUTO_CANCEL_EMPTY_AUDIO_INPUT)?.let { autoCancelEmptyAudioInputEnabled = it }
             optBool(KEY_AUTO_FILTER_SILENT_AUDIO_SEGMENTS)?.let { autoFilterSilentAudioSegmentsEnabled = it }
-            optBool(KEY_OFFLINE_DENOISE_ENABLED)?.let { offlineDenoiseEnabled = it }
+            if (o.has(KEY_AUDIO_QUALITY_MODE) || o.has(KEY_OFFLINE_DENOISE_ENABLED)) {
+                audioQualityMode = AudioQualityMode.fromId(o.optString(KEY_AUDIO_QUALITY_MODE))
+                    ?: AudioQualityMode.Off
+            }
+            if (o.has(KEY_VOXLOCK_MODEL)) voxLockModel = com.brycewg.asrkb.asr.VoxLockModel.fromId(o.optString(KEY_VOXLOCK_MODEL))
+            optInt(KEY_VOXLOCK_KEEP_ALIVE_MINUTES)?.let { voxLockKeepAliveMinutes = it }
+                ?: optBool(KEY_VOXLOCK_KEEP_RESIDENT)?.let { voxLockKeepAliveMinutes = if (it) -1 else 5 }
             optBool(KEY_UPLOAD_AUDIO_COMPRESSION_ENABLED)?.let { uploadAudioCompressionEnabled = it }
             val importedAutoStopMode = optString(KEY_RECORDING_AUTO_STOP_MODE)
             if (importedAutoStopMode != null) {

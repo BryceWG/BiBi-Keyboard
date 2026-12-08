@@ -954,7 +954,7 @@ private fun funAsrLanguageOptions(context: Context, variant: String): List<Dropd
     )
 }
 
-private fun keepAliveOptions(context: Context): List<DropdownOption> = listOf(
+internal fun keepAliveOptions(context: Context): List<DropdownOption> = listOf(
     DropdownOption("0", context.getString(R.string.sv_keep_alive_immediate)),
     DropdownOption("5", context.getString(R.string.sv_keep_alive_5m)),
     DropdownOption("15", context.getString(R.string.sv_keep_alive_15m)),

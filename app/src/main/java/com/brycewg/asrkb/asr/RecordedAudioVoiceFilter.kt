@@ -73,17 +73,7 @@ object RecordedAudioVoiceFilter {
         val originalDurationMs: Long,
         val outputDurationMs: Long,
         val probabilities: VadProbabilities? = null
-    ) {
-        internal fun denoiseIfEnabled(context: Context, prefs: Prefs, sampleRate: Int): Result {
-            val denoised = OfflineSpeechDenoiserManager.denoiseIfEnabled(context, prefs, pcm, sampleRate)
-            // GTCRN 的居中 STFT/ISTFT 抵消首部填充，输出是同一起点、按 hop 截短的前缀。
-            return copy(
-                pcm = denoised,
-                probabilities = probabilities?.slice(0, denoised.size.toLong()),
-                outputDurationMs = durationMs(denoised.size, sampleRate)
-            )
-        }
-    }
+    )
 
     data class SilenceAnalysis(
         val silentPercent: Int

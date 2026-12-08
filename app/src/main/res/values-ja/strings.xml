@@ -305,7 +305,6 @@
   <string name="label_audio_ducking_on_record">録音中のオーディオダッキング</string>
   <string name="label_auto_cancel_empty_audio_input">無効な入力を自動破棄</string>
   <string name="label_auto_filter_silent_audio_segments">無音部分を自動フィルタリング</string>
-  <string name="label_offline_denoise">非ストリーミング認識のノイズ低減</string>
   <string name="label_upload_audio_compression">アップロード前に音声を圧縮</string>
   <string name="label_headset_mic_priority">ヘッドセットマイクを試す（実験的）</string>
   <!-- 外部IME連携（AIDL） -->
@@ -438,10 +437,6 @@
   <string name="feature_auto_cancel_empty_audio_input_on_desc">録音終了後、端末上で人の声が含まれているか確認します。声が検出されなければ、その録音は破棄され、認識プロバイダーには送信されません。</string>
   <string name="feature_auto_filter_silent_audio_segments_off_desc">非ストリーミング認識では、無音の間を含む元の録音を使用します。</string>
   <string name="feature_auto_filter_silent_audio_segments_on_desc">認識前に、録音の無音部分を端末上で削除します。音声が短くなり、アップロード時間を減らせる場合があります。</string>
-
-  <!-- 非ストリーミングのノイズ低減 -->
-  <string name="feature_offline_denoise_off_desc">非ストリーミングのアップロード/オフライン認識前にノイズ低減を行いません。</string>
-  <string name="feature_offline_denoise_on_desc">非ストリーミングのアップロード/オフライン認識前にモデルのノイズ低減を行います。小さな声の改善は限定的です。</string>
 
   <!-- アップロード音声圧縮 -->
   <string name="feature_upload_audio_compression_off_desc">録音終了後、未圧縮の元の音声をそのままアップロードします。通信量は増えますが、事前の圧縮処理は行いません。</string>

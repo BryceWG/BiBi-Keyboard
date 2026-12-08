@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_quality_mode">Audio quality optimization</string>
+    <string name="voxlock_mode_off_description">Speaker extraction is off.</string>
+    <string name="audio_quality_speaker">Speaker extraction</string>
+    <string name="voxlock_settings">Speaker extraction settings</string>
+    <string name="voxlock_mode_description">Uses a voiceprint to isolate the target speaker’s voice during recording and reduce interference, but may slightly reduce speech recognition quality in quiet environments.</string>
+    <string name="voxlock_model">Model version</string>
+    <string name="voxlock_official">Official INT8\n66.4 MiB · Faster CPUs</string>
+    <string name="voxlock_distilled">Distilled INT8\n27.3 MiB · Lightweight</string>
+    <string name="voxlock_import_model">Import ZIP</string>
+    <string name="voxlock_delete_model">Delete model</string>
+    <string name="voxlock_delete_model_message">Delete this model from this device? You can download or import it again.</string>
+    <string name="voxlock_import_failed">Import failed. Select the release ZIP for the selected VoxLock version.</string>
+    <string name="voxlock_delete_voice_failed">Could not delete the voice sample.</string>
+    <string name="voxlock_download_progress">Downloading… %1$d%%</string>
+    <string name="voxlock_download_failed">Model download failed.</string>
+    <string name="voxlock_download_required">Download the speaker extraction model in Input Settings.</string>
+    <string name="voxlock_voice_section">Voice sample</string>
+    <string name="voxlock_voice_prompt">Read aloud in a quiet room for 5–10 seconds. The recording stays on this device.</string>
+    <string name="voxlock_voice_script">Today I’m recording a sample of my voice. I’ll speak clearly and at my normal pace.</string>
+    <string name="voxlock_record">Record</string>
+    <string name="voxlock_recorded_seconds">Recorded %1$d s</string>
+    <string name="voxlock_record_failed">Could not save the voice sample.</string>
+    <string name="voxlock_input_overload">Speaker extraction could not keep up with the incoming audio.</string>
+</resources>

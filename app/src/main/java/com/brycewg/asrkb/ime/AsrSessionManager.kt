@@ -75,7 +75,7 @@ class AsrSessionManager(
         /**
          * ASR 停止录音
          */
-        fun onAsrStopped()
+        fun onAsrStopped(sessionSeq: Long, audioMs: Long)
 
         /**
          * 本地模型加载开始
@@ -129,8 +129,10 @@ class AsrSessionManager(
     }
     private var lastFinalVendorForStats: AsrVendor? = null
 
-    // 本地模型：Processing 阶段等待“模型就绪”的耗时（用于将处理耗时统计从模型就绪开始）
-    private var sessionSeq: Long = 0L
+    private var lastSessionSeq = 0L
+
+    @Volatile private var sessionSeq = 0L
+
     private var engineSessionSeq: Long = 0L
     private var engineListenerBridge: SessionBoundEngineListener? = null
     private val stoppedSessionGate = AsrStoppedSessionGate()
@@ -158,9 +160,7 @@ class AsrSessionManager(
     )
 
     private fun nextSessionSeq(): Long {
-        sessionSeq += 1L
-        // 会话序号会被复用（结束时归零、下次又从 1 开始），onStopped 去重闸门必须跟着新会话重置，
-        // 否则自动判停这条只靠 onStopped 驱动的链路从第二次录音起就会整段丢失。
+        sessionSeq = ++lastSessionSeq
         stoppedSessionGate.reset()
         return sessionSeq
     }
@@ -174,7 +174,7 @@ class AsrSessionManager(
         }
     }
 
-    private fun isSessionActive(seq: Long): Boolean = seq != 0L && sessionSeq == seq
+    internal fun isSessionActive(seq: Long): Boolean = seq != 0L && sessionSeq == seq
 
     private inner class SessionBoundEngineListener(
         initialSessionSeq: Long
@@ -584,14 +584,17 @@ class AsrSessionManager(
      * 取消录音并可选丢弃已采集的片段，避免上传识别。
      */
     fun cancelRecording(discardPending: Boolean) {
-        if (discardPending) {
-            try {
-                (asrEngine as? BaseFileAsrEngine)?.markDiscardOnStop()
-            } catch (t: Throwable) {
-                Log.e(TAG, "Failed to mark discard on stop", t)
-            }
+        if (!discardPending) {
+            stopRecording()
+            return
         }
-        stopRecording()
+        try {
+            asrEngine?.cancelSession()
+        } finally {
+            ContinuousCaptureCoordinator.endSession(sessionSeq)
+            recordingAudioFocusController.release()
+            setRecordingKeepScreenOn(active = false)
+        }
     }
 
     /**
@@ -813,8 +816,8 @@ class AsrSessionManager(
         recordingAudioFocusController.release()
         setRecordingKeepScreenOn(active = false)
         clearActiveSession()
+        asrEngine?.cancelSession()
         ContinuousCaptureCoordinator.endAnySession()
-        asrEngine?.stop()
         try {
             localModelReadyWaitJob?.cancel()
         } catch (t: Throwable) {
@@ -1062,7 +1065,7 @@ class AsrSessionManager(
                 )
             )
         } catch (_: Throwable) { }
-        listener?.onAsrStopped()
+        listener?.onAsrStopped(seq, lastAudioMsForStats)
     }
 
     private fun onAmplitude(seq: Long, amplitude: Float) {

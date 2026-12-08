@@ -25,7 +25,7 @@ import com.brycewg.asrkb.asr.AudioCaptureManager
 import com.brycewg.asrkb.asr.CancelableAsrEngine
 import com.brycewg.asrkb.asr.ExternalPcmConsumer
 import com.brycewg.asrkb.asr.LlmPostProcessor
-import com.brycewg.asrkb.asr.OfflineSpeechDenoiserManager
+import com.brycewg.asrkb.asr.PcmCaptureEnd
 import com.brycewg.asrkb.asr.RecordedAudioVoiceFilter
 import com.brycewg.asrkb.asr.RecordingAudioFocusController
 import com.brycewg.asrkb.asr.RecordingAudioFocusLoss
@@ -35,6 +35,7 @@ import com.brycewg.asrkb.asr.VadProbabilityStream
 import com.brycewg.asrkb.asr.appendPcmWithVad
 import com.brycewg.asrkb.asr.asrEngineModePreferencesSnapshot
 import com.brycewg.asrkb.asr.isAsrVendorConfigured
+import com.brycewg.asrkb.asr.pcm16MonoToWav
 import com.brycewg.asrkb.asr.preloadLocalAsrForImmediateUse
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.PromptPreset
@@ -42,8 +43,6 @@ import com.brycewg.asrkb.util.AsrFinalFilters
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -390,7 +389,7 @@ internal class RecordingTestViewModel(
             val output = ByteArrayOutputStream()
             val probabilityStream = VadProbabilityStream(appContext, RECORDING_TEST_SAMPLE_RATE)
             try {
-                audioManager.startCapture().collect { chunk ->
+                audioManager.startCapture(pcmCaptureEnd).collect { chunk ->
                     val now = SystemClock.elapsedRealtime()
                     val first = firstFrameUptimeMs == null
                     if (first) {
@@ -440,12 +439,15 @@ internal class RecordingTestViewModel(
         }
     }
 
+    private val pcmCaptureEnd = PcmCaptureEnd()
+
     private fun stopRecording() {
         val job = captureJob
         captureJob = null
+        val draining = pcmCaptureEnd.requestStop {}
         viewModelScope.launch {
             try {
-                job?.cancelAndJoin()
+                if (draining) job?.join() else job?.cancelAndJoin()
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed to stop recording test capture", t)
             }
@@ -487,18 +489,10 @@ internal class RecordingTestViewModel(
                 chunkMillis = RECORDING_TEST_CHUNK_MS,
                 probabilities = probabilities
             )
-            OfflineSpeechDenoiserManager.denoiseIfEnabled(
-                context = localizedContext,
-                prefs = prefs,
-                pcm = if (filtered.droppedAsEmptyAudio) source else filtered.pcm,
-                sampleRate = RECORDING_TEST_SAMPLE_RATE
+            FinalizedRecording(
+                processedPcm = if (filtered.droppedAsEmptyAudio) source else filtered.pcm,
+                silentPercent = silenceAnalysis?.silentPercent
             )
-                .let { processed ->
-                    FinalizedRecording(
-                        processedPcm = processed,
-                        silentPercent = silenceAnalysis?.silentPercent
-                    )
-                }
         }
         val file = withContext(Dispatchers.IO) {
             writeWavFile(finalized.processedPcm)
@@ -726,7 +720,7 @@ internal class RecordingTestViewModel(
 
     private fun writeWavFile(pcm: ByteArray): File {
         val file = File(appContext.cacheDir, "recording_test_${System.currentTimeMillis()}.wav")
-        FileOutputStream(file).use { it.write(pcmToWav(pcm)) }
+        FileOutputStream(file).use { it.write(pcm16MonoToWav(pcm, RECORDING_TEST_SAMPLE_RATE)) }
         return file
     }
 
@@ -823,30 +817,3 @@ private fun dbFromAbs(abs: Int): Float? {
     if (abs <= 0) return null
     return (20.0 * kotlin.math.log10(abs.toDouble() / Short.MAX_VALUE)).toFloat()
 }
-
-private fun pcmToWav(pcm: ByteArray): ByteArray {
-    val channels = 1
-    val bitsPerSample = 16
-    val byteRate = RECORDING_TEST_SAMPLE_RATE * channels * bitsPerSample / 8
-    val dataSize = pcm.size
-    val out = ByteArrayOutputStream(44 + dataSize)
-    out.write("RIFF".toByteArray())
-    out.write(intToBytesLE(dataSize + 36))
-    out.write("WAVE".toByteArray())
-    out.write("fmt ".toByteArray())
-    out.write(intToBytesLE(16))
-    out.write(shortToBytesLE(1))
-    out.write(shortToBytesLE(channels))
-    out.write(intToBytesLE(RECORDING_TEST_SAMPLE_RATE))
-    out.write(intToBytesLE(byteRate))
-    out.write(shortToBytesLE(channels * bitsPerSample / 8))
-    out.write(shortToBytesLE(bitsPerSample))
-    out.write("data".toByteArray())
-    out.write(intToBytesLE(dataSize))
-    out.write(pcm)
-    return out.toByteArray()
-}
-
-private fun intToBytesLE(value: Int): ByteArray = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array()
-
-private fun shortToBytesLE(value: Int): ByteArray = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(value.toShort()).array()
