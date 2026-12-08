@@ -1,204 +1,242 @@
 <div align="center">
 
-<img src="images/new-design/icon_rounded.svg" width="128" height="128" alt="Logo">
+<a id="top"></a>
+
+<img src="images/new-design/icon_rounded.svg" width="112" height="112" alt="BiBi Keyboard Logo">
 
 # BiBi Keyboard
 
-**Умная клавиатура с голосовым вводом на основе ИИ | Голосовой ввод стал естественнее и эффективнее**
-
-### 🌐 [Официальный сайт](https://bibi.brycewg.com) • 📖 [Документация](https://bibi.brycewg.com/docs/en/)
-
-[简体中文](README.md) | [English](README_EN.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [العربية](README_AR.md) | Русский
-
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Latest Release](https://img.shields.io/github/v/release/BryceWG/BiBi-Keyboard?sort=semver&label=release)](https://github.com/BryceWG/BiBi-Keyboard/releases)
-[![Downloads](https://img.shields.io/github/downloads/BryceWG/BiBi-Keyboard/total?label=downloads&logo=github)](https://github.com/BryceWG/BiBi-Keyboard/releases)
-[![Stars](https://img.shields.io/github/stars/BryceWG/BiBi-Keyboard?style=flat&logo=github&label=stars)](https://github.com/BryceWG/BiBi-Keyboard/stargazers)
-[![Platform](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://www.android.com/)
-[![Language](https://img.shields.io/badge/Language-Kotlin-blue.svg)](https://kotlinlang.org/)
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Chat-blue?logo=telegram)](https://t.me/+UGFobXqi2bYzMDFl)
-
-[Возможности](#-возможности) • [Интерфейс](#-интерфейс) • [Быстрый старт](#-быстрый-старт)
-
-</div>
-
-## 📱 Интерфейс
-
-<div align="center">
-<img src="images/readme-showcase-en.png" width="100%" alt="Экраны знакомства, голосовой клавиатуры и умных настроек BiBi Keyboard">
-</div>
-
-<table>
-<tr>
-<td width="33%" align="center"><b>Готово к работе</b><br/><sub>Пошаговая настройка клавиатуры и разрешений</sub></td>
-<td width="34%" align="center"><b>Говорите — и текст готов</b><br/><sub>Откройте клавиатуру и удерживайте микрофон, чтобы говорить</sub></td>
-<td width="33%" align="center"><b>Умные улучшения</b><br/><sub>Распознавание, ИИ-коррекция и история в одном месте</sub></td>
-</tr>
-</table>
-
-## ✨ Возможности
-
-<table>
-<tr>
-<td width="50%">
-
-### 🎤 Распознавание речи
-
-- **Запись по удержанию** - простое и интуитивное управление записью
-- **Умная автоостановка** - запись автоматически прекращается при тишине, без ручных действий
-- **Быстрое распознавание** - отпустите кнопку, и аудио сразу отправляется на сервер
-- **Поддержка нескольких движков** - 18 поставщиков ASR (12 облачных + 6 локальных)
-- **Локальные модели ASR** - SenseVoice / FunASR Nano / Qwen3-ASR / Parakeet / FireRedASR / X-ASR работают офлайн
-- **Основной и резервный движки** - резервные движки и резидентная локальная копия для нестабильных сетей
-- **ИИ-коррекция текста** - LLM исправляет результат распознавания; в истории можно кэшировать аудио и повторно запускать распознавание или коррекцию
-
-</td>
-<td width="50%">
-
-### 🟣 Ввод через плавающий шар ⭐
-
-- **Работает с любой клавиатурой** - голосовой ввод в любом приложении
-- **Запись по удержанию** - удерживайте, чтобы записывать, отпустите, чтобы остановить
-- **Бесшовная интеграция** - сохраняйте привычный способ ввода
-- **Автоматическая вставка** - результат распознавания вставляется автоматически
-- **Режим совместимости** - поддержка Telegram, TikTok и других особых приложений
-- **Визуальная обратная связь** - состояние записи и обработки видно сразу
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### 📝 Умный ввод
-
-- **Панель ИИ-редактирования** - отдельный интерфейс для редактирования текста голосовыми командами
-- **Пользовательская раскладка клавиатуры** - свободно настраивайте набор клавиш и расположение панелей
-- **Синхронизация и история буфера обмена** - интеграция с SyncClipboard: выгрузка, загрузка и история внутри приложения
-- **IME Bridge** - запись, ввод текста и синхронизация буфера обмена в сторонних клавиатурах через модуль LSPosed/LSPatch
-- **Интеграция с Fcitx5/Trime** - вызов распознавания BiBi из модифицированных Fcitx5-Android/Trime
-- **Внешний интерфейс голосового ввода** - сторонние приложения могут использовать SpeechRecognizer / AIDL ([открытый тестовый инструмент](https://github.com/BryceWG/SpeechRecognizer-Tester))
-
-</td>
-<td width="50%">
-
-### 🎨 Пользовательский опыт
-
-- **Material3 / Miuix** - современный интерфейс настроек со стилями Monet и Miuix
-- **Многоязычность** - упрощённый и традиционный китайский, английский, японский, арабский
-- **Регулировка высоты клавиатуры** - три варианта высоты
-- **Автоматический Enter после распознавания** - автоматическая отправка в чатах
-- **Резервное копирование и восстановление** - экспорт и импорт настроек в один клик
-- **Вибрационная обратная связь** - вибрация микрофона и клавиш
-- **Автопроверка обновлений** - ежедневная проверка новой версии при запуске
-
-</td>
-</tr>
-</table>
-
-## 🌟 Pro-версия уже доступна
-
-> 💎 **«BiBi Keyboard Pro»** официально доступна в Play Store по разовой цене всего $5.49!
-
-Pro-версия предлагает больше продвинутых функций и лучший опыт (горячие слова, преобразование упрощённого/традиционного китайского, режим непрерывной диктовки, автоматическое резервное копирование WebDAV и другое).
-Узнать больше можно в разделе **About → Learn about Pro** или в [документации по Pro-функциям](https://bibi.brycewg.com/docs/en/pro/features.html). Будем рады вашим отзывам — вместе мы сделаем продукт лучше!
-
-[Пояснение о плане постепенного открытия функций Pro-версии](https://github.com/BryceWG/BiBi-Keyboard/issues/132#issuecomment-6263138716)
-
-Если вам интересен BiBi Keyboard, присоединяйтесь к нашей [группе в Telegram](https://t.me/+UGFobXqi2bYzMDFl).
-
-## 🚀 Быстрый старт
-
-[Руководство по настройке поставщика](https://bibi.brycewg.com/docs/en/getting-started/asr-providers.html)
-
-### 📋 Системные требования
-
-- Android 8.0 (API 26) или новее
-- Разрешение на микрофон (для распознавания речи)
-- Разрешение на наложение поверх других окон (опционально, для плавающего шара)
-- Разрешение на доступность (опционально, для автоматической вставки текста)
-- LSPosed / LSPatch (опционально, для интеграции с любыми сторонними клавиатурами)
-
-### 📥 Установка
-
-1. **Скачайте и установите**
-   - Скачайте последнюю версию APK со страницы [Releases](../../releases)
-   - Установите на устройство Android
-
-2. **Включите клавиатуру**
-
-   ```
-   Настройки → Система → Язык и ввод → Экранная клавиатура → Управление клавиатурами → Включить «BiBi Keyboard»
-   ```
-
-3. **Настройте сервис ASR**
-   - Откройте настройки BiBi Keyboard
-   - Выберите поставщика ASR (рекомендуется: Volcengine)
-   - Введите API-ключ
-
-4. **Начните использовать**
-   - Переключитесь на BiBi Keyboard в любом поле ввода
-   - Нажмите и удерживайте кнопку микрофона, чтобы начать голосовой ввод
-
-> 💡 **Совет**: новым пользователям рекомендуется сначала настроить Volcengine — доступно 20 часов бесплатного лимита!
-
-### 🎨 Технологии
-
-```
-Kotlin 2.3.21
-Android SDK (Compile SDK 37, Target SDK 35, Min SDK 26)
-Jetpack Compose + Material Design 3 / Miuix
-Coroutines (асинхронная обработка)
-OkHttp 5.3.2 (сетевые запросы)
-SharedPreferences (хранение данных)
-sherpa-onnx (локальные модели ASR)
-```
-
-## 📄 Лицензия
-
-Проект распространяется по **лицензии Apache 2.0**, подробности в файле [LICENSE](LICENSE).
-
-```
-Apache 2.0 License - свободное использование, изменение и распространение при сохранении уведомления об авторских правах
-```
-
-## Star History
-
-<a href="https://www.star-history.com/?type=date&legend=top-left&repos=BryceWG%2FBiBi-Keyboard">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&theme=dark&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
- </picture>
-</a>
-
-## ☕ Поддержка проекта
-
-Если проект оказался полезен, поставьте Star ⭐️ и угостите меня кофе или купите Pro-версию ☕️
-
-<div align="center">
-<img src="images/wechat.jpg" alt="QR-код для поддержки через WeChat" width="300"/>
+**Умная клавиатура с голосовым вводом на основе ИИ для Android**
 <br/>
-<sub>Отсканируйте в WeChat, чтобы поддержать проект</sub>
+<sub>Облачные движки ASR · Локальные офлайн-модели · ИИ-коррекция и ИИ-редактирование · Плавающий шар для любых клавиатур</sub>
+
+<p>
+  <a href="https://bibi.brycewg.com"><strong>🌐 Сайт</strong></a> ·
+  <a href="https://bibi.brycewg.com/docs/en/"><strong>📖 Документация</strong></a> ·
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/releases"><strong>📦 Релизы</strong></a> ·
+  <a href="https://play.google.com/store/apps/details?id=com.brycewg.asrkb.pro"><strong>▶️ Google Play (Pro)</strong></a> ·
+  <a href="https://t.me/+UGFobXqi2bYzMDFl"><strong>💬 Telegram</strong></a>
+</p>
+
+<p>
+  <a href="README.md">简体中文</a> | <a href="README_EN.md">English</a> | <a href="README_JA.md">日本語</a> | <a href="README_KO.md">한국어</a> | <a href="README_AR.md">العربية</a> | Русский
+</p>
+
+<p>
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/releases"><img src="https://img.shields.io/github/v/release/BryceWG/BiBi-Keyboard?sort=semver&style=flat&label=Release&color=2563EB" alt="Release"></a>
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/releases"><img src="https://img.shields.io/github/downloads/BryceWG/BiBi-Keyboard/total?style=flat&logo=github&label=Downloads&color=0EA5E9" alt="Downloads"></a>
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/stargazers"><img src="https://img.shields.io/github/stars/BryceWG/BiBi-Keyboard?style=flat&logo=github&label=Stars&color=F59E0B" alt="Stars"></a>
+  <a href="https://www.android.com/"><img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat&logo=android&logoColor=white" alt="Android 8.0+"></a>
+  <a href="https://kotlinlang.org/"><img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat&logo=kotlin&logoColor=white" alt="Kotlin 2.4"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-10B981?style=flat" alt="Apache 2.0 License"></a>
+  <a href="https://t.me/+UGFobXqi2bYzMDFl"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat&logo=telegram&logoColor=white" alt="Telegram Community"></a>
+</p>
+
+<p>
+  <a href="#-обзор-интерфейса">Интерфейс</a> ·
+  <a href="#-ключевые-возможности">Возможности</a> ·
+  <a href="#-движки-и-экосистема">Движки и экосистема</a> ·
+  <a href="#-быстрый-старт">Быстрый старт</a> ·
+  <a href="#-oss-и-pro-версии">OSS и Pro</a> ·
+  <a href="#-стек-технологий">Технологии</a>
+</p>
+
 </div>
 
 ---
 
-## 🙏 Благодарности
+## 📱 Обзор интерфейса
 
-Благодарим следующие открытые проекты за техническую поддержку:
+<div align="center">
+<img src="images/readme-showcase-en.png" width="100%" alt="Экраны знакомства, голосовой клавиатуры и умных настроек BiBi Keyboard">
+<br/><br/>
+<sub>
+  <b>Готово к работе</b> (пошаговая настройка разрешений) &nbsp;·&nbsp;
+  <b>Говорите — и текст готов</b> (удерживайте микрофон и говорите) &nbsp;·&nbsp;
+  <b>Умные улучшения</b> (распознавание, ИИ-коррекция и история)
+</sub>
+</div>
 
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) - техническая основа локальных моделей ASR, благодаря которой стал возможен офлайн-голосовой ввод
-- [TEN-VAD](https://github.com/TEN-framework/ten-vad) - поддержка актуальной модели VAD
-- [SyncClipboard](https://github.com/Jeric-X/SyncClipboard) - серверная часть синхронизации буфера обмена (работает не локально, требуется сервер)
-- [Phosphor](https://github.com/phosphor-icons/homepage) - практически все иконки в приложении
-- [miuix](https://github.com/compose-miuix-ui/miuix) - Compose-компоненты, иконки и элементы настроек в стиле Miuix
-- [WaveLineView](https://github.com/Jay-Goo/WaveLineView) - реализация анимации звуковой волны, делающая визуализацию записи плавнее и красивее
-- [foxlet-translate](https://github.com/yinvoke/foxlet-translate) - техническая поддержка офлайн-перевода
-- Благодарим автора набора иконок «Completion Project» NURKE (南㲺) за дизайн новой иконки приложения
+## ✨ Ключевые возможности
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎙️ Мультидвижковое распознавание речи
+
+- **Гибкие триггеры записи**: несколько способов запуска записи с умной автоостановкой по тишине **VAD** и потоковым выводом в реальном времени.
+- **Облако + офлайн**: **14+ облачных ASR-сервисов** и **7+ локальных офлайн-моделей** для баланса точности, скорости и приватности.
+- **Резервирование**: автоматическое переключение на запасной движок или резидентную локальную модель при нестабильной сети.
+- **Кэш аудио и повторный запуск**: локальное кэширование записей в истории позволяет в любой момент заново запустить распознавание или ИИ-коррекцию.
+
+</td>
+<td width="50%" valign="top">
+
+### 🤖 ИИ-постобработка и перевод
+
+- **ИИ-коррекция через LLM**: исправление опечаток, расстановка знаков препинания и улучшение стиля с поддержкой пользовательских промптов.
+- **ИИ-редактирование голосом**: плавающий шар и отдельная панель редактирования позволяют переписывать, корректировать или упорядочивать текст голосовыми командами.
+- **Перевод результатов распознавания**: перевод готового текста на выбранный язык перед вставкой через **офлайн-движок Foxlet** или онлайн-сервисы.
+- **Удобство для мессенджеров**: опциональная автоотправка клавишей Enter и умная очистка завершающей пунктуации.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🫧 Плавающий шар и интеграция
+
+- **Плавающий шар поверх любых клавиатур**: голосовой ввод и автовставка результата в любом приложении, с совместимостью с различными специальными приложениями.
+- **[Модуль IME Bridge](https://bibi.brycewg.com/docs/en/advanced/ime-bridge)**: расширение LSPosed / LSPatch для прямой записи, вставки текста и синхронизации буфера внутри любой сторонней клавиатуры.
+- **Связка со сторонними IME**: поддержка модифицированных **[Fcitx5-Android (小企鹅)](https://github.com/BryceWG/fcitx5-android-bibi-keyboard)**, **[Trime (同文)](https://github.com/BryceWG/trime-bibi-keyboard)** и **[CyIME](https://github.com/BryceWG/CyIME-BiBi-Keyboard)**, а также стандартных интерфейсов `SpeechRecognizer` / AIDL ([тестовый инструмент SpeechRecognizer](https://github.com/BryceWG/SpeechRecognizer-Tester)).
+
+</td>
+<td width="50%" valign="top">
+
+### 🎨 Современный интерфейс и глубокая кастомизация
+
+- **Стили Material 3 и Miuix**: интерфейс на Jetpack Compose с поддержкой динамических цветов Monet и элементов Miuix.
+- **Гибкая раскладка и буфер обмена**: визуальный редактор набора клавиш, встроенная история буфера и двусторонняя синхронизация **SyncClipboard**.
+- **Мультиязычность и перенос настроек**: интерфейс на английском, упрощённом/традиционном китайском, японском и арабском; экспорт и импорт настроек в один клик.
+
+</td>
+</tr>
+</table>
+
+## 🧩 Движки и экосистема
+
+BiBi Keyboard объединяет облачные API, локальный инференс на устройстве и конвейер постобработки в одном приложении:
+
+- **Бесплатный старт без настройки**: встроенный бесплатный сервис **SiliconFlow (ASR и LLM)** работает сразу после установки без собственного API-ключа.
+- **Широкая облачная и офлайн-матрица**: потоковые движки с низкой задержкой, многоязычная транскрипция через LLM и полностью автономный инференс на устройстве.
+
+<details>
+<summary><strong>Полный список ASR-движков, локальных моделей и интеграций (14 облачных + 7 локальных)</strong></summary>
+
+| Категория | Поддерживаемые движки / сервисы | Потоковый режим | Оптимально для |
+| --- | --- | :---: | --- |
+| **Облачный ASR (Китай)** | SiliconFlow (встроенный бесплатный) / Volcengine / Alibaba Qianwen / Tencent Cloud / Zhipu GLM / StepAudio / Xiaomi MiMo / DeepSeek | Частично | Быстрой диктовки, низкой задержки и потокового распознавания |
+| **Облачный ASR (глобальный)** | OpenAI (и совместимые эндпоинты) / OpenRouter / ElevenLabs / Gemini / Soniox / Cohere | Частично | Мультиязычного ввода, глобальной маршрутизации и Realtime-потока |
+| **Локальные офлайн-модели** | SenseVoice / FunASR Nano / Qwen3-ASR / Parakeet / GigaAM / FireRedASR V2 / X-ASR | Частично | Работы без интернета, приватности и локального псевдопотока |
+| **Детектор речи (VAD)** | VAD | — | Умной автоостановки по тишине и сокращения лишних загрузок |
+| **Сервисы перевода** | Foxlet (офлайн) / Microsoft / Tencent / Volcengine / Bilibili / Google | — | Мультиязычного ввода с автопереводом после распознавания |
+| **Синхронизация буфера** | SyncClipboard (требуется свой или совместимый сервер) | — | Обмена буфером между устройствами и локальной истории |
+
+> Подробные инструкции по настройке см. в [Руководстве по настройке ASR](https://bibi.brycewg.com/docs/en/getting-started/asr-providers.html).
+
+</details>
+
+## 🚀 Быстрый старт
+
+### 1. Скачивание и установка
+
+- **OSS-версия**: скачайте APK для вашей архитектуры со страницы [GitHub Releases](https://github.com/BryceWG/BiBi-Keyboard/releases): `arm64-v8a` для современных устройств, `armeabi-v7a` для старых 32-битных устройств (в 32-битных сборках офлайн-распознавание не поддерживается).
+- **Pro-версия**: найдите **«BiBi Keyboard Pro»** в [Google Play](https://play.google.com/store/apps/details?id=com.brycewg.asrkb.pro) для покупки и установки.
+
+### 2. Включение клавиатуры
+
+Перейдите в `Настройки → Система → Язык и ввод → Экранная клавиатура → Управление клавиатурами`, включите **BiBi Keyboard** и выберите её.
+
+### 3. Выбор режима распознавания
+
+При первом запуске мастер настройки предлагает три готовых сценария:
+
+| Сценарий | Рекомендуемый движок | Преимущества |
+| --- | --- | --- |
+| ⭐ **Старт без настройки** | **SiliconFlow (встроенный бесплатный)** | Работает сразу после установки без регистрации и API-ключа |
+| ⚡ **Потоковый ввод в реальном времени** | **Volcengine / Qianwen / Soniox** | Текст появляется по мере речи с минимальной задержкой |
+| 🔒 **Офлайн и приватность** | **SenseVoice / FunASR Nano / X-ASR** | Модели работают локально без передачи аудио в сеть |
+
+### 4. Выдача разрешений
+
+Используйте встроенный гид **«Настройка в один клик»** на главном экране для выдачи нужных разрешений:
+
+<details>
+<summary><strong>Системные требования и описание разрешений</strong></summary>
+
+- **Требования**: Android 8.0 (API 26) и выше; ~20 МБ для базовой установки плюс 100 МБ – 1 ГБ при загрузке локальных моделей.
+
+| Разрешение / модуль | Назначение | Необходимость |
+| --- | --- | :---: |
+| Микрофон (`RECORD_AUDIO`) | Запись речи для распознавания | Обязательно |
+| Поверх других окон (`SYSTEM_ALERT_WINDOW`) | Отображение плавающего шара поверх других клавиатур | Для плавающего шара |
+| Служба специальных возможностей (`Accessibility`) | Автовставка распознанного текста из плавающего шара | Опционально для шара (можно заменить IME Bridge) |
+| Исключение из оптимизации батареи | Стабильная работа плавающего шара и фоновых служб | Рекомендуется |
+| LSPosed / LSPatch (опционально) | Загрузка модуля IME Bridge для глубокой интеграции со сторонними клавиатурами | Опционально |
+
+</details>
+
+## 💎 OSS и Pro версии
+
+**BiBi Keyboard OSS** полностью открыта под лицензией Apache 2.0 и уже включает ключевые возможности: распознавание речи, локальные модели, ИИ-коррекцию, плавающий шар и перевод.
+**BiBi Keyboard Pro** (разовая покупка в Google Play за **$5.49 / ¥36**, пакет `com.brycewg.asrkb.pro`, устанавливается параллельно с OSS) добавляет функции эффективности для активных пользователей голосового ввода, а часть Pro-возможностей со временем переносится в OSS ([см. пояснение о планах](https://github.com/BryceWG/BiBi-Keyboard/issues/132#issuecomment-6263138716)).
+
+| Возможность | OSS | Pro |
+| --- | :---: | :---: |
+| Распознавание речи, 20+ облачных/локальных моделей, ИИ-коррекция и перевод | ✅ | ✅ |
+| Плавающий шар, IME Bridge, интеграция с AIDL / Fcitx5 / Trime | ✅ | ✅ |
+| Режим непрерывной речи (непрерывная диктовка) | — | ✅ |
+| Горячие слова, замена созвучных слов и автообучение | — | ✅ |
+| Отдельные промпты для приложений, голосовые команды ИИ-ассистента и учёт контекста ввода | — | ✅ |
+| Конвертация в традиционный китайский и регулярные выражения с порядком | — | ✅ |
+| Всенаправленное управление курсором, темы AMOLED/клавиш и автобэкап WebDAV | — | ✅ |
+
+📖 Подробнее: [Возможности Pro](https://bibi.brycewg.com/docs/en/pro/features.html) и [Сравнение OSS и Pro](https://bibi.brycewg.com/docs/en/pro/comparison.html).
+
+## 🛠️ Стек технологий
+
+| Уровень | Технологии |
+| --- | --- |
+| **Язык и асинхронность** | Kotlin 2.4 · Kotlin Coroutines · kotlinx.serialization |
+| **Платформа Android** | Compile SDK 37 · Target SDK 36 · Min SDK 26 (Android 8.0+) |
+| **UI и темы** | Jetpack Compose · Material Design 3 (Monet) · Miuix |
+| **Сеть и синхронизация** | OkHttp 5.5 · SyncClipboard · WebDAV |
+| **Локальный инференс** | sherpa-onnx · TEN-VAD · Foxlet Translate |
+
+## 📈 Star History
+
+<a href="https://www.star-history.com/?type=date&legend=top-left&repos=BryceWG%2FBiBi-Keyboard">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&theme=dark&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
+  </picture>
+</a>
+
+## ☕ Поддержка и благодарности
+
+Если BiBi Keyboard упрощает вашу повседневную работу, поставьте **Star ⭐️**, присоединяйтесь к [группе в Telegram](https://t.me/+UGFobXqi2bYzMDFl), купите Pro-версию или поддержите разработку донатом:
+
+<details>
+<summary><strong>QR-код для поддержки через WeChat</strong></summary>
+
+<div align="center">
+<br/>
+<img src="images/wechat.jpg" alt="QR-код для поддержки через WeChat" width="240"/>
+<br/>
+<sub>Отсканируйте в WeChat, чтобы поддержать проект</sub>
+</div>
+
+</details>
+
+Благодарим следующие открытые проекты и авторов:
+
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — движок локального инференса ASR для офлайн-распознавания речи
+- [TEN-VAD](https://github.com/TEN-framework/ten-vad) — высокоточная модель определения голосовой активности (VAD)
+- [SyncClipboard](https://github.com/Jeric-X/SyncClipboard) — протокол синхронизации буфера обмена (требуется сервер)
+- [Phosphor](https://github.com/phosphor-icons/homepage) — большинство иконок в интерфейсе приложения
+- [miuix](https://github.com/compose-miuix-ui/miuix) — Compose-компоненты и настройки в стиле Miuix
+- [WaveLineView](https://github.com/Jay-Goo/WaveLineView) — вдохновение для плавной анимации звуковой волны
+- [foxlet-translate](https://github.com/yinvoke/foxlet-translate) — локальный офлайн-перевод на устройстве
+- Благодарим **NURKE (南㲺)**, автора набора иконок *Completion Project*, за дизайн новой иконки приложения
+
+## 📄 Лицензия
+
+Проект распространяется под **[лицензией Apache 2.0](LICENSE)** — свободно используйте, изменяйте и распространяйте с сохранением уведомлений об авторских правах и лицензии.
 
 <div align="center">
 
-**Made with ❤️ by BryceWG**
+<sub>Made with ❤️ by BryceWG · <a href="#top">Наверх ↑</a></sub>
 
 </div>

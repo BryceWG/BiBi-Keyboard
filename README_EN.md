@@ -1,204 +1,242 @@
 <div align="center">
 
-<img src="images/new-design/icon_rounded.svg" width="128" height="128" alt="Logo">
+<a id="top"></a>
+
+<img src="images/new-design/icon_rounded.svg" width="112" height="112" alt="BiBi Keyboard Logo">
 
 # BiBi Keyboard
 
-**AI-powered Smart Voice Input Method | Make Voice Input More Natural and Efficient**
+**AI-Powered Smart Voice Input Method for Android**
+<br/>
+<sub>Multi-Engine Cloud ASR · On-Device Offline Models · AI Polish & AI Editing · Cross-IME Floating Ball</sub>
 
-### 🌐 [Official Website](https://bibi.brycewg.com) • 📖 [Documentation](https://bibi.brycewg.com/docs/en/)
+<p>
+  <a href="https://bibi.brycewg.com"><strong>🌐 Website</strong></a> ·
+  <a href="https://bibi.brycewg.com/docs/en/"><strong>📖 Documentation</strong></a> ·
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/releases"><strong>📦 Releases</strong></a> ·
+  <a href="https://play.google.com/store/apps/details?id=com.brycewg.asrkb.pro"><strong>▶️ Google Play (Pro)</strong></a> ·
+  <a href="https://t.me/+UGFobXqi2bYzMDFl"><strong>💬 Telegram</strong></a>
+</p>
 
-English | [简体中文](README.md) | [日本語](README_JA.md) | [한국어](README_KO.md) | [العربية](README_AR.md) | [Русский](README_RU.md)
+<p>
+  English | <a href="README.md">简体中文</a> | <a href="README_JA.md">日本語</a> | <a href="README_KO.md">한국어</a> | <a href="README_AR.md">العربية</a> | <a href="README_RU.md">Русский</a>
+</p>
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Latest Release](https://img.shields.io/github/v/release/BryceWG/BiBi-Keyboard?sort=semver&label=release)](https://github.com/BryceWG/BiBi-Keyboard/releases)
-[![Downloads](https://img.shields.io/github/downloads/BryceWG/BiBi-Keyboard/total?label=downloads&logo=github)](https://github.com/BryceWG/BiBi-Keyboard/releases)
-[![Stars](https://img.shields.io/github/stars/BryceWG/BiBi-Keyboard?style=flat&logo=github&label=stars)](https://github.com/BryceWG/BiBi-Keyboard/stargazers)
-[![Platform](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com/)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](https://www.android.com/)
-[![Language](https://img.shields.io/badge/Language-Kotlin-blue.svg)](https://kotlinlang.org/)
-[![Telegram](https://img.shields.io/badge/Telegram-Join%20Chat-blue?logo=telegram)](https://t.me/+UGFobXqi2bYzMDFl)
+<p>
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/releases"><img src="https://img.shields.io/github/v/release/BryceWG/BiBi-Keyboard?sort=semver&style=flat&label=Release&color=2563EB" alt="Release"></a>
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/releases"><img src="https://img.shields.io/github/downloads/BryceWG/BiBi-Keyboard/total?style=flat&logo=github&label=Downloads&color=0EA5E9" alt="Downloads"></a>
+  <a href="https://github.com/BryceWG/BiBi-Keyboard/stargazers"><img src="https://img.shields.io/github/stars/BryceWG/BiBi-Keyboard?style=flat&logo=github&label=Stars&color=F59E0B" alt="Stars"></a>
+  <a href="https://www.android.com/"><img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat&logo=android&logoColor=white" alt="Android 8.0+"></a>
+  <a href="https://kotlinlang.org/"><img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat&logo=kotlin&logoColor=white" alt="Kotlin 2.4"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-10B981?style=flat" alt="Apache 2.0 License"></a>
+  <a href="https://t.me/+UGFobXqi2bYzMDFl"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat&logo=telegram&logoColor=white" alt="Telegram Community"></a>
+</p>
 
-[Features](#-features) • [UI Showcase](#-ui-showcase) • [Quick Start](#-quick-start)
+<p>
+  <a href="#-ui-showcase">UI Showcase</a> ·
+  <a href="#-core-capabilities">Core Capabilities</a> ·
+  <a href="#-engines--ecosystem">Engines &amp; Ecosystem</a> ·
+  <a href="#-quick-start">Quick Start</a> ·
+  <a href="#-oss-vs-pro">OSS vs Pro</a> ·
+  <a href="#-tech-stack">Tech Stack</a>
+</p>
 
 </div>
+
+---
 
 ## 📱 UI Showcase
 
 <div align="center">
 <img src="images/readme-showcase-en.png" width="100%" alt="BiBi Keyboard onboarding, voice keyboard, and smart settings">
+<br/><br/>
+<sub>
+  <b>Easy Setup</b> (guided permissions) &nbsp;·&nbsp;
+  <b>Voice-first Typing</b> (hold the microphone and speak) &nbsp;·&nbsp;
+  <b>Smart Enhancements</b> (recognition, AI polish &amp; history)
+</sub>
 </div>
 
-<table>
-<tr>
-<td width="33%" align="center"><b>Easy Setup</b><br/><sub>Step-by-step guidance for IME and permission setup</sub></td>
-<td width="34%" align="center"><b>Voice-first Typing</b><br/><sub>Open the keyboard and hold the microphone to speak</sub></td>
-<td width="33%" align="center"><b>Smart Enhancements</b><br/><sub>Manage recognition, AI polish, and history</sub></td>
-</tr>
-</table>
-
-## ✨ Features
+## ✨ Core Capabilities
 
 <table>
 <tr>
-<td width="50%">
+<td width="50%" valign="top">
 
-### 🎤 Voice Recognition
+### 🎙️ Multi-Engine Speech Recognition
 
-- **Press & Hold Recording** - Simple and intuitive recording
-- **Smart Auto-Stop** - Automatically stops recording on silence
-- **Fast Recognition** - Release to upload, quick results
-- **Multi-Engine Support** - 18 ASR vendors (12 cloud + 6 local)
-- **Local ASR Models** - SenseVoice / FunASR Nano / Qwen3-ASR / Parakeet / FireRedASR / X-ASR for offline use
-- **Primary + Backup** - Backup engines and local backup residency for unstable networks
-- **AI Text Polish** - LLM polish; history can cache audio and re-run recognition or polish
+- **Flexible Recording Triggers**: Multiple trigger styles with **VAD** smart silence auto-stop and real-time streaming output.
+- **Cloud + Offline Dual Track**: **14+ cloud ASR services** and **7+ local offline models** balance accuracy, latency, and privacy.
+- **Primary + Backup Fallback**: Automatic failover to backup engines or a resident local model when the network is unstable.
+- **Audio History & Re-run**: Cache recorded audio locally in history to re-run transcription or AI polish anytime.
 
 </td>
-<td width="50%">
+<td width="50%" valign="top">
 
-### 🟣 Floating Ball Input ⭐
+### 🤖 AI Post-Processing & Translation
 
-- **Cross-IME Usage** - Voice input with any input method
-- **Hold to Record** - Press and hold to record, release to stop
-- **Seamless Integration** - Maintain your original typing habits
-- **Auto Insertion** - Recognition results automatically inserted
-- **Compatibility Mode** - Support for Telegram, TikTok and other special apps
-- **Visual Feedback** - Recording/processing status at a glance
+- **LLM Text Polish**: Automatically fixes typos, restores punctuation, and refines tone with custom prompts.
+- **AI Voice Editing**: The floating ball and dedicated editing panel let you rewrite, adjust, or organize existing text by voice commands.
+- **Translation of Recognition Results**: Translate the finished transcript into the target language before insertion using **Foxlet offline translation** or online services.
+- **Chat-Friendly Controls**: Optional auto-Enter after recognition and smart trailing punctuation cleanup.
 
 </td>
 </tr>
 <tr>
-<td width="50%">
+<td width="50%" valign="top">
 
-### 📝 Smart Input
+### 🫧 Floating Ball & Ecosystem Integration
 
-- **AI Edit Panel** - Dedicated editing interface with voice command text editing
-- **Custom Keyboard Layout** - Freely rearrange key pools and panels
-- **Clipboard Sync & History** - SyncClipboard upload/pull plus in-app clipboard history
-- **IME Bridge** - Record, commit text, and sync clipboard in third-party IMEs via LSPosed/LSPatch module
-- **Fcitx5/Trime Integration** - Invoke BiBi recognition from modified Fcitx5-Android/Trime
-- **External Speech Input Interface** - Third-party apps via SpeechRecognizer / AIDL [Open-source Test Tool](https://github.com/BryceWG/SpeechRecognizer-Tester)
+- **Cross-IME Floating Ball**: Use voice input over any keyboard and auto-insert results, with compatibility for various special apps.
+- **[IME Bridge Module](https://bibi.brycewg.com/docs/en/advanced/ime-bridge)**: LSPosed / LSPatch extension for direct recording, text commitment, and clipboard sync inside any third-party IME.
+- **External IME Integration**: Supports modified **[Fcitx5-Android (Little Penguin)](https://github.com/BryceWG/fcitx5-android-bibi-keyboard)**, **[Trime](https://github.com/BryceWG/trime-bibi-keyboard)**, and **[CyIME](https://github.com/BryceWG/CyIME-BiBi-Keyboard)**, plus Android standard `SpeechRecognizer` / AIDL interfaces ([SpeechRecognizer test tool](https://github.com/BryceWG/SpeechRecognizer-Tester)).
 
 </td>
-<td width="50%">
+<td width="50%" valign="top">
 
-### 🎨 User Experience
+### 🎨 Modern UI & Deep Customization
 
-- **Material3 / Miuix** - Modern settings UI with Monet and Miuix styles
-- **Multi-language Support** - Simplified Chinese, Traditional Chinese, English, Japanese, and Arabic
-- **Keyboard Height Adjustment** - Three height levels to choose from
-- **Auto Enter After ASR** - Optionally send automatically after recognition in chat apps
-- **Backup & Restore** - One-tap export/import of settings
-- **Vibration Feedback** - Microphone / keyboard button vibration
-- **Auto Update Check** - Daily automatic update check on app launch
+- **Material 3 / Miuix Styles**: Built with Jetpack Compose featuring Monet dynamic colors and Miuix-styled components.
+- **Flexible Layout & Clipboard**: Visual keyboard key-pool editor, in-app clipboard history, and **SyncClipboard** two-way sync.
+- **Multilingual & Easy Migration**: UI in Simplified Chinese, Traditional Chinese, English, Japanese, and Arabic, with one-tap settings export/import.
 
 </td>
 </tr>
 </table>
 
-## 🌟 Pro Version Released
+## 🧩 Engines & Ecosystem
 
-> 💎 **BiBi Keyboard Pro** is now officially available on the Play Store for a one-time purchase of just $5.49!
+BiBi Keyboard unifies cloud APIs, on-device inference models, and post-processing pipelines in a single app:
 
-The Pro version offers more advanced features and a better experience (hotwords, Simplified/Traditional conversion, continuous dictation, WebDAV auto-backup, and more).
-You can learn more in **About → Learn about Pro**, or in the [Pro Features](https://bibi.brycewg.com/docs/en/pro/features.html) documentation. We welcome your feedback to help us polish a better product!
+- **Zero-Config Free Tier**: Built-in **SiliconFlow free ASR & LLM service** works out of the box without requiring your own API key.
+- **Broad Cloud & Offline Matrix**: Covers low-latency streaming engines, multilingual LLM transcription, and fully offline on-device inference.
 
-[Explanation regarding the plan to gradually release subsequent Pro version features](https://github.com/BryceWG/BiBi-Keyboard/issues/132#issuecomment-6263138716)
+<details>
+<summary><strong>View Full ASR Engines, Local Models & Service Integrations (14 Cloud + 7 Local)</strong></summary>
 
-If you are interested in BiBi Keyboard, join our [Telegram Group](https://t.me/+UGFobXqi2bYzMDFl) for more information.
+| Category | Supported Providers / Engines | Streaming | Best For |
+| --- | --- | :---: | --- |
+| **Cloud ASR (China)** | SiliconFlow (built-in free) / Volcengine / Alibaba Qianwen / Tencent Cloud / Zhipu GLM / StepAudio / Xiaomi MiMo / DeepSeek | Partial | Fast Chinese dictation, ultra-low latency, real-time streaming |
+| **Cloud ASR (Global / Compatible)** | OpenAI (and compatible endpoints) / OpenRouter / ElevenLabs / Gemini / Soniox / Cohere | Partial | Mixed-language input, global routing, Realtime streaming |
+| **Local Offline Models** | SenseVoice / FunASR Nano / Qwen3-ASR / Parakeet / GigaAM / FireRedASR V2 / X-ASR | Partial | Zero-network use, privacy-first workflows, local pseudo-streaming |
+| **Voice Activity Detection (VAD)** | VAD | — | Smart silence auto-stop and fewer wasted uploads |
+| **Translation Services** | Foxlet (offline) / Microsoft / Tencent / Volcengine / Bilibili / Google | — | Cross-language input with post-ASR translation |
+| **Clipboard Sync** | SyncClipboard (requires self-hosted or compatible server) | — | Cross-device clipboard upload/pull and in-app history |
+
+> For full setup steps, see the [ASR Provider Setup Guide](https://bibi.brycewg.com/docs/en/getting-started/asr-providers.html).
+
+</details>
 
 ## 🚀 Quick Start
 
-[Provider Configuration Guide](https://bibi.brycewg.com/docs/en/getting-started/asr-providers.html)
+### 1. Download & Install
 
-### 📋 System Requirements
+- **OSS Edition**: Download the APK matching your device ABI from [GitHub Releases](https://github.com/BryceWG/BiBi-Keyboard/releases): `arm64-v8a` for modern devices, `armeabi-v7a` for older 32-bit devices (offline recognition is not supported on 32-bit builds).
+- **Pro Edition**: Search **"BiBi Keyboard Pro"** on the [Google Play Store](https://play.google.com/store/apps/details?id=com.brycewg.asrkb.pro) to purchase and install.
 
-- Android 8.0 (API 26) or higher
-- Microphone permission (for voice recognition)
-- Overlay permission (optional, for floating ball feature)
-- Accessibility permission (optional, for automatic text insertion)
-- LSPosed / LSPatch (optional, for integration with any third-party IMEs)
+### 2. Enable the Input Method
 
-### 📥 Installation Steps
+Open `Settings → System → Languages & input → Virtual keyboard → Manage keyboards`, enable **BiBi Keyboard**, and switch to it.
 
-1. **Download & Install**
-   - Download the latest APK from [Releases](../../releases) page
-   - Install on your Android device
+### 3. Pick a Starting Speech Service
 
-2. **Enable Input Method**
+The first-launch onboarding offers three ready-to-use paths:
 
-   ```
-   Settings → System → Language & Input → Virtual Keyboard → Manage Keyboards → Enable "BiBi Keyboard"
-   ```
+| Path | Recommended Engine | Highlights |
+| --- | --- | --- |
+| ⭐ **Zero-Config Start** | **SiliconFlow (Built-in Free)** | No registration or API key required; works immediately after install |
+| ⚡ **Real-Time Streaming** | **Volcengine / Qianwen / Soniox** | Live word-by-word transcription with minimal latency |
+| 🔒 **Offline & Private** | **SenseVoice / FunASR Nano / X-ASR** | Models run locally without uploading audio |
 
-3. **Configure ASR Service**
-   - Open BiBi Keyboard settings
-   - Select ASR vendor (recommended: Volcengine)
-   - Enter your API key
+### 4. Grant Permissions
 
-4. **Start Using**
-   - Switch to BiBi Keyboard in any input field
-   - Long press the microphone button to start voice input
+Use the in-app **One-Tap Setup** checklist on the home screen to grant permissions as needed:
 
-> 💡 **Tip**: First-time users are recommended to configure Volcengine for 20 hours of free quota!
+<details>
+<summary><strong>View System Requirements & Permission Details</strong></summary>
 
-### 🎨 Tech Stack
+- **Requirements**: Android 8.0 (API 26) or higher; ~20 MB base install plus 100 MB – 1 GB extra storage for local ASR models.
 
-```
-Kotlin 2.3.21
-Android SDK (Compile SDK 37, Target SDK 35, Min SDK 26)
-Jetpack Compose + Material Design 3 / Miuix
-Coroutines (async processing)
-OkHttp 5.3.2 (network requests)
-SharedPreferences (data storage)
-sherpa-onnx (local ASR models)
-```
+| Permission / Module | Purpose | Required |
+| --- | --- | :---: |
+| Microphone (`RECORD_AUDIO`) | Capture audio for speech recognition | Yes |
+| Display over other apps (`SYSTEM_ALERT_WINDOW`) | Show the floating ball over other keyboards | Floating ball only |
+| Accessibility Service | Automatically insert floating-ball results into input fields | Optional for floating ball (IME Bridge can replace it) |
+| Ignore Battery Optimizations | Keep the floating ball and background services reliable | Recommended |
+| LSPosed / LSPatch (optional) | Load IME Bridge for deeper third-party IME integration | Optional |
 
-## 📄 License
+</details>
 
-This project is licensed under the **Apache 2.0 License**, see the [LICENSE](LICENSE) file for details.
+## 💎 OSS vs Pro
 
-```
-Apache 2.0 License - Free to use, modify, distribute, must retain copyright notice
-```
+**BiBi Keyboard OSS** is fully open-source under Apache 2.0 and already includes core capabilities such as speech recognition, local models, AI polish, floating ball, and translation.
+**BiBi Keyboard Pro** (one-time purchase on Google Play at **$5.49 / ¥36**, package `com.brycewg.asrkb.pro`, coexists with OSS) adds efficiency enhancements for heavy voice users, and selected Pro features will gradually be released to OSS over time ([see roadmap note](https://github.com/BryceWG/BiBi-Keyboard/issues/132#issuecomment-6263138716)).
 
-## Star History
+| Capability | OSS | Pro |
+| --- | :---: | :---: |
+| Speech recognition, 20+ cloud/local models, AI polish & translation | ✅ | ✅ |
+| Floating ball, IME Bridge, AIDL / Fcitx5 / Trime integration | ✅ | ✅ |
+| Continuous speaking mode (continuous speech) | — | ✅ |
+| Hotword management, similar-word replacement & auto-learning | — | ✅ |
+| App-specific prompts, AI assistant voice commands & input context awareness | — | ✅ |
+| Simplified/Traditional Chinese conversion & ordered regex post-processing | — | ✅ |
+| Omni-directional cursor swipe, AMOLED/key colors & WebDAV auto-backup | — | ✅ |
+
+📖 Learn more in [Pro Features](https://bibi.brycewg.com/docs/en/pro/features.html) and [OSS vs Pro Comparison](https://bibi.brycewg.com/docs/en/pro/comparison.html).
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Language & Concurrency** | Kotlin 2.4 · Kotlin Coroutines · kotlinx.serialization |
+| **Android Platform** | Compile SDK 37 · Target SDK 36 · Min SDK 26 (Android 8.0+) |
+| **UI & Theming** | Jetpack Compose · Material Design 3 (Monet) · Miuix |
+| **Networking & Sync** | OkHttp 5.5 · SyncClipboard · WebDAV |
+| **On-Device Inference** | sherpa-onnx · TEN-VAD · Foxlet Translate |
+
+## 📈 Star History
 
 <a href="https://www.star-history.com/?type=date&legend=top-left&repos=BryceWG%2FBiBi-Keyboard">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&theme=dark&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
- </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&theme=dark&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=BryceWG/BiBi-Keyboard&type=date&legend=top-left&sealed_token=Qzk3vW5gzhrFU38x3S-wQ2YRnP03Q4pKh5p4GSqlL0Y9Lq2CX8eCvAK8C_-K08ofqKJV5xmmXgEIzM48LKBX8Ptp41I_7sKYlE33OcG_bFxIit_u3jIvtw" />
+  </picture>
 </a>
 
-## ☕ Support & Appreciation
+## ☕ Support & Acknowledgments
 
-If this project helps you, please give it a Star ⭐️ and feel free to buy me a coffee ☕️
+If BiBi Keyboard helps your daily workflow, consider giving it a **Star ⭐️**, joining our [Telegram Group](https://t.me/+UGFobXqi2bYzMDFl), buying me a coffee, or supporting development via the Pro edition:
+
+<details>
+<summary><strong>WeChat Appreciation QR Code</strong></summary>
 
 <div align="center">
-<img src="images/wechat.jpg" alt="WeChat Appreciation Code" width="300"/>
+<br/>
+<img src="images/wechat.jpg" alt="WeChat Appreciation QR Code" width="240"/>
 <br/>
 <sub>Scan with WeChat to appreciate</sub>
 </div>
 
----
+</details>
 
-## 🙏 Acknowledgments
+Special thanks to the following open-source projects and contributors:
 
-Thanks to the following open-source projects for their technical support:
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — Powers local ASR inference for offline speech recognition
+- [TEN-VAD](https://github.com/TEN-framework/ten-vad) — Provides high-accuracy Voice Activity Detection (VAD)
+- [SyncClipboard](https://github.com/Jeric-X/SyncClipboard) — Powers clipboard synchronization backend protocol (requires a server)
+- [Phosphor](https://github.com/phosphor-icons/homepage) — Provides almost all icons used throughout the app
+- [miuix](https://github.com/compose-miuix-ui/miuix) — Provides Miuix-styled Compose UI and preference components
+- [WaveLineView](https://github.com/Jay-Goo/WaveLineView) — Inspires smooth waveform animations for audio visualization
+- [foxlet-translate](https://github.com/yinvoke/foxlet-translate) — Enables on-device offline translation
+- Thanks to **NURKE (南㲺)**, author of the *Completion Project* icon pack, for designing the new application icon
 
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) - Provides technical support for local ASR models, making offline voice recognition possible
-- [TEN-VAD](https://github.com/TEN-framework/ten-vad) - Provides the current VAD model support
-- [SyncClipboard](https://github.com/Jeric-X/SyncClipboard) - Provides clipboard synchronization backend service (not running locally, requires server)
-- [Phosphor](https://github.com/phosphor-icons/homepage) - Provides almost all icons used in the software
-- [miuix](https://github.com/compose-miuix-ui/miuix) - Provides Miuix-style Compose UI components, icons, and preference components
-- [WaveLineView](https://github.com/Jay-Goo/WaveLineView) - Provides beautiful wave animation implementation for audio visualization, making recording experience more fluid and visually appealing
-- [foxlet-translate](https://github.com/yinvoke/foxlet-translate) - Provides technical support for offline translation, making offline translation possible
-- Thanks to the author NURKE(南㲺) of the "Completion Project" icon pack for designing the new application icon for this project
+## 📄 License
+
+This project is open-sourced under the **[Apache 2.0 License](LICENSE)** — free to use, modify, and distribute with copyright and license notices retained.
 
 <div align="center">
 
-**Made with ❤️ by BryceWG**
+<sub>Made with ❤️ by BryceWG · <a href="#top">Back to top ↑</a></sub>
 
 </div>
