@@ -1,5 +1,32 @@
 # Changelog
 
+## v4.7.1 (2026-12-12)
+
+### New Features
+
+- **Speaker Extraction:** Added a speaker extraction audio optimization mode that uses a voiceprint to isolate the target speaker and reduce interference from other voices.
+- **Floating Ball Gesture Customization:** Recording, menu, movement, and AI editing gestures can all be customized.
+- **Floating Ball AI Editing:** AI editing is available on the floating ball; when text cannot be inserted, the result is copied so you can paste it manually.
+- **Floating Ball Menu Customization:** Floating ball menu items can be reordered by dragging and hidden.
+- **App Icon Styles:** Added 12 zodiac icon styles.
+
+### Improvements
+
+- **Keyboard Layout Editing:** Finer half-cell key sizes; grid sizes for the main keyboard, AI edit panel, and recording panel can be set separately; keys outside the grid are kept when the grid shrinks.
+- **Floating Ball Writing Improvements:** Rebuilt accessibility text insertion and added an app-based "compatibility allowlist." Apps on the list skip streaming preview to reduce failed insertions, duplicated text, and layout issues; the floating ball menu can quickly add the current app to the list.
+- **AI Models and Decision Models:** Updated built-in LLM channel model IDs; added Gemini, Liquid, and Baseten channels for decision models.
+- **Guides and Feedback:** Improved ASR provider configuration guide links; added a "Contact the Author" entry on the About page.
+- **Denoise Removal:** Removed the ineffective non-streaming recognition denoise feature.
+- **[Pro] Floating Ball Context and Hotword Learning:** Floating ball recording now supports input field context to assist polishing and self-learning hotwords.
+- **[Pro] App-Specific Prompts:** Apps can be added or managed in batches.
+- **SiliconFlow Model List:** Updated the SiliconFlow ASR model list.
+
+### Bug Fixes
+
+- **Keyboard Pickers:** Prompt and ASR provider pickers in the keyboard now follow the app theme mode.
+
+---
+
 ## v4.7.0 (2026-11-22)
 
 ### New Features
