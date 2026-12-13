@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.view.ContextThemeWrapper
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -106,6 +107,15 @@ class AsrKeyboardService :
     override fun attachBaseContext(newBase: android.content.Context?) {
         val wrapped = newBase?.let { LocaleHelper.wrap(it) }
         super.attachBaseContext(wrapped ?: newBase)
+    }
+
+    private val imeInflater by lazy {
+        LayoutInflater.from(baseContext).cloneInContext(this)
+    }
+
+    override fun getSystemService(name: String): Any? = when (name) {
+        LAYOUT_INFLATER_SERVICE -> imeInflater
+        else -> super.getSystemService(name)
     }
 
     // ========== 组件实例 ==========
