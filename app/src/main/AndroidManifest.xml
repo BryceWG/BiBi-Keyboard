@@ -2146,6 +2146,17 @@
             </intent-filter>
         </service>
 
+        <activity
+            android:name=".api.SpeechRecognitionActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.ASRKeyboard.Transparent">
+            <intent-filter>
+                <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Android 标准语音识别服务 (RecognitionService) -->
         <service
             android:name=".api.AsrRecognitionService"

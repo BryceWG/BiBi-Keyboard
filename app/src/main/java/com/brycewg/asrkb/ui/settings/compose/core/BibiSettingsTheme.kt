@@ -37,6 +37,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 fun BibiSettingsTheme(
     uiMode: BibiUiMode,
     themeMode: String,
+    useMiuixScaffold: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -83,9 +84,9 @@ fun BibiSettingsTheme(
                     CompositionLocalProvider(
                         LocalContentColor provides MiuixTheme.colorScheme.onBackground
                     ) {
-                        MiuixScaffold(
-                            contentWindowInsets = WindowInsets(0.dp)
-                        ) {
+                        if (useMiuixScaffold) {
+                            MiuixScaffold(contentWindowInsets = WindowInsets(0.dp)) { content() }
+                        } else {
                             content()
                         }
                     }

@@ -75,7 +75,8 @@ internal class ExternalSpeechSession(
     private val id: Int,
     private val context: Context,
     private val prefs: Prefs,
-    private val callbacks: ExternalSpeechCallbacks
+    private val callbacks: ExternalSpeechCallbacks,
+    private val callerControlsStop: Boolean = true
 ) : StreamingAsrEngine.Listener,
     BackupAsrStatusListener {
     var engine: StreamingAsrEngine? = null
@@ -413,7 +414,7 @@ internal class ExternalSpeechSession(
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to mark session start", t)
         }
-        ensureAutoStopSuppressed()
+        if (callerControlsStop) ensureAutoStopSuppressed()
         engine?.let { startedEngine ->
             historyAudioCapture?.bind(startedEngine as? SessionAudioSourceOwner)
             (startedEngine as? AudioFrameSinkOwner)?.audioFrameSink =
