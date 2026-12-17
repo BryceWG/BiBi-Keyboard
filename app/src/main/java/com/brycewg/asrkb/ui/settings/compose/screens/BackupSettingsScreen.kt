@@ -30,10 +30,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.clipboard.ClipboardSyncRuntimeService
 import com.brycewg.asrkb.ime.AsrKeyboardService
+import com.brycewg.asrkb.store.BackupCipher
+import com.brycewg.asrkb.store.BackupSection as ExportSection
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.PrefsBackup
 import com.brycewg.asrkb.ui.AsrAccessibilityService
 import com.brycewg.asrkb.ui.icon.applyAppIconStyle
 import com.brycewg.asrkb.ui.settings.backup.WebDavBackupHelper
+import com.brycewg.asrkb.ui.settings.compose.components.BackupDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
@@ -62,6 +66,10 @@ fun BackupSettingsScreen(
     var webdavUrl by remember { mutableStateOf(prefs.webdavUrl) }
     var webdavUsername by remember { mutableStateOf(prefs.webdavUsername) }
     var webdavPassword by remember { mutableStateOf(prefs.webdavPassword) }
+    var encryptionPassword by remember { mutableStateOf(prefs.webdavEncryptionPassword) }
+    var showExport by remember { mutableStateOf(false) }
+    var pendingExport by remember { mutableStateOf<ExportOptions?>(null) }
+    var encryptedFile by remember { mutableStateOf<String?>(null) }
     var busyAction by remember { mutableStateOf<BackupBusyAction?>(null) }
     var messageDialog by remember { mutableStateOf<SettingsMessageDialogState?>(null) }
 
@@ -82,27 +90,79 @@ fun BackupSettingsScreen(
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
-        if (uri != null) {
+        val options = pendingExport
+        pendingExport = null
+        if (uri != null && options != null) {
             scope.launch {
                 busyAction = BackupBusyAction.FileExport
-                showBackupMessage(exportSettings(context, prefs, uri).message)
+                showBackupMessage(exportSettings(context, prefs, uri, options).message)
                 busyAction = null
             }
         }
     }
+
+    fun restore(json: String, password: String, webdav: Boolean) {
+        scope.launch {
+            busyAction = if (webdav) BackupBusyAction.WebdavDownload else BackupBusyAction.FileImport
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val plain = if (BackupCipher.isEncrypted(json)) {
+                        if (password.isEmpty()) return@runCatching null
+                        BackupCipher.decrypt(json, password)
+                    } else {
+                        json
+                    }
+                    prefs.importJsonString(plain)
+                }
+            }
+            when {
+                result.isFailure -> showBackupMessage(context.getString(R.string.backup_failed))
+                result.getOrNull() == null -> encryptedFile = json
+                result.getOrNull() == true -> {
+                    context.refreshImeUi(prefs)
+                    reloadWebdavState()
+                    showBackupMessage(
+                        context.getString(if (webdav) R.string.toast_webdav_download_success else R.string.toast_import_success)
+                    )
+                }
+                else -> showBackupMessage(context.getString(R.string.toast_import_failed))
+            }
+            busyAction = null
+        }
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
                 busyAction = BackupBusyAction.FileImport
-                val result = importSettings(context, prefs, uri)
-                showBackupMessage(result.message)
-                if (result.success) {
-                    reloadWebdavState()
+                val json = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
                 }
-                busyAction = null
+                if (json != null) {
+                    restore(json, "", false)
+                } else {
+                    showBackupMessage(context.getString(R.string.toast_import_failed))
+                    busyAction = null
+                }
             }
+        }
+    }
+
+    if (showExport) {
+        BackupDialog(uiMode, exporting = true, onDismiss = { showExport = false }) { sections, password ->
+            showExport = false
+            pendingExport = ExportOptions(sections, password)
+            exportLauncher.launch(buildBackupFileName())
+        }
+    }
+    encryptedFile?.let { json ->
+        BackupDialog(uiMode, exporting = false, onDismiss = { encryptedFile = null }) { _, password ->
+            encryptedFile = null
+            restore(json, password, false)
         }
     }
 
@@ -129,7 +189,7 @@ fun BackupSettingsScreen(
                         index = 0,
                         count = 2,
                         onClick = {
-                            exportLauncher.launch(buildBackupFileName())
+                            showExport = true
                         }
                     )
                     BackupActionPreference(
@@ -158,7 +218,7 @@ fun BackupSettingsScreen(
                         uiMode = uiMode,
                         keyboardType = KeyboardType.Uri,
                         index = 0,
-                        count = 5
+                        count = 6
                     )
                     BackupTextField(
                         value = webdavUsername,
@@ -170,7 +230,7 @@ fun BackupSettingsScreen(
                         uiMode = uiMode,
                         keyboardType = KeyboardType.Text,
                         index = 1,
-                        count = 5
+                        count = 6
                     )
                     BackupTextField(
                         value = webdavPassword,
@@ -183,15 +243,28 @@ fun BackupSettingsScreen(
                         keyboardType = KeyboardType.Password,
                         password = true,
                         index = 2,
-                        count = 5
+                        count = 6
+                    )
+                    BackupTextField(
+                        value = encryptionPassword,
+                        onValueChange = {
+                            encryptionPassword = it
+                            prefs.webdavEncryptionPassword = it
+                        },
+                        label = stringResource(R.string.backup_password),
+                        uiMode = uiMode,
+                        keyboardType = KeyboardType.Password,
+                        password = true,
+                        index = 3,
+                        count = 6
                     )
                     BackupActionPreference(
                         id = "backup_webdav_upload",
                         titleRes = R.string.btn_webdav_upload,
                         icon = Icons.Rounded.Upload,
                         enabled = busyAction == null,
-                        index = 3,
-                        count = 5,
+                        index = 4,
+                        count = 6,
                         onClick = {
                             scope.launch {
                                 busyAction = BackupBusyAction.WebdavUpload
@@ -205,17 +278,27 @@ fun BackupSettingsScreen(
                         titleRes = R.string.btn_webdav_download,
                         icon = Icons.Rounded.Download,
                         enabled = busyAction == null,
-                        index = 4,
-                        count = 5,
+                        index = 5,
+                        count = 6,
                         onClick = {
                             scope.launch {
-                                busyAction = BackupBusyAction.WebdavDownload
-                                val result = downloadFromWebdav(context, prefs)
-                                showBackupMessage(result.message)
-                                if (result.success) {
-                                    reloadWebdavState()
+                                if (webdavUrl.isBlank()) {
+                                    showBackupMessage(context.getString(R.string.toast_webdav_url_required))
+                                    return@launch
                                 }
-                                busyAction = null
+                                busyAction = BackupBusyAction.WebdavDownload
+                                val result = WebDavBackupHelper.downloadSettingsWithStatus(prefs)
+                                if (result is WebDavBackupHelper.DownloadResult.Success) {
+                                    restore(result.json, encryptionPassword, true)
+                                } else {
+                                    val reason = when (result) {
+                                        is WebDavBackupHelper.DownloadResult.Error ->
+                                            buildWebdavErrorReason(result.statusCode, result.responsePhrase)
+                                        else -> context.getString(R.string.toast_webdav_backup_not_found)
+                                    }
+                                    showBackupMessage(context.getString(R.string.toast_webdav_download_failed, reason))
+                                    busyAction = null
+                                }
                             }
                         }
                     )
@@ -233,9 +316,9 @@ private enum class BackupBusyAction {
     WebdavDownload
 }
 
-private data class BackupImportOutcome(
-    val imported: Boolean,
-    val errorReason: String?
+private class ExportOptions(
+    val sections: Set<ExportSection>,
+    val password: String
 )
 
 private data class BackupOperationResult(
@@ -243,18 +326,19 @@ private data class BackupOperationResult(
     val message: String
 )
 
-private fun buildBackupFileName(): String = "asr_keyboard_settings_" +
+private fun buildBackupFileName(): String = "bibi-keyboard_settings_" +
     SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()) +
     ".json"
 
 private suspend fun exportSettings(
     context: Context,
     prefs: Prefs,
-    uri: Uri
+    uri: Uri,
+    options: ExportOptions
 ): BackupOperationResult {
     val exported = withContext(Dispatchers.IO) {
         runCatching {
-            val jsonString = prefs.exportJsonString()
+            val jsonString = BackupCipher.encode(PrefsBackup.exportJsonString(prefs, options.sections), options.password)
             context.contentResolver.openOutputStream(uri)?.use { os ->
                 os.write(jsonString.toByteArray(Charsets.UTF_8))
                 os.flush()
@@ -263,7 +347,6 @@ private suspend fun exportSettings(
     }
     return if (exported.isSuccess) {
         val name = uri.lastPathSegment ?: "settings.json"
-        Log.d(TAG, "Settings exported successfully to $uri")
         BackupOperationResult(
             success = true,
             message = context.getString(R.string.toast_export_success, name)
@@ -273,36 +356,6 @@ private suspend fun exportSettings(
         BackupOperationResult(
             success = false,
             message = context.getString(R.string.toast_export_failed)
-        )
-    }
-}
-
-private suspend fun importSettings(
-    context: Context,
-    prefs: Prefs,
-    uri: Uri
-): BackupOperationResult {
-    val imported = withContext(Dispatchers.IO) {
-        runCatching {
-            val json = context.contentResolver.openInputStream(uri)
-                ?.bufferedReader(Charsets.UTF_8)
-                ?.use { it.readText() }
-                ?: ""
-            prefs.importJsonString(json)
-        }
-    }
-    return if (imported.getOrDefault(false)) {
-        context.refreshImeUi(prefs)
-        Log.d(TAG, "Settings imported successfully from $uri")
-        BackupOperationResult(
-            success = true,
-            message = context.getString(R.string.toast_import_success)
-        )
-    } else {
-        imported.exceptionOrNull()?.let { Log.e(TAG, "Failed to import settings", it) }
-        BackupOperationResult(
-            success = false,
-            message = context.getString(R.string.toast_import_failed)
         )
     }
 }
@@ -331,55 +384,6 @@ private suspend fun uploadToWebdav(
         BackupOperationResult(
             success = false,
             message = context.getString(R.string.toast_webdav_upload_failed, reason)
-        )
-    }
-}
-
-private suspend fun downloadFromWebdav(
-    context: Context,
-    prefs: Prefs
-): BackupOperationResult {
-    val rawUrl = prefs.webdavUrl.trim()
-    if (rawUrl.isEmpty()) {
-        return BackupOperationResult(
-            success = false,
-            message = context.getString(R.string.toast_webdav_url_required)
-        )
-    }
-
-    val outcome = withContext(Dispatchers.IO) {
-        when (val result = WebDavBackupHelper.downloadSettingsWithStatus(prefs)) {
-            is WebDavBackupHelper.DownloadResult.Success -> {
-                val imported = prefs.importJsonString(result.json)
-                BackupImportOutcome(
-                    imported = imported,
-                    errorReason = if (imported) null else context.getString(R.string.toast_import_failed)
-                )
-            }
-
-            is WebDavBackupHelper.DownloadResult.NotFound -> BackupImportOutcome(
-                imported = false,
-                errorReason = context.getString(R.string.toast_webdav_backup_not_found)
-            )
-
-            is WebDavBackupHelper.DownloadResult.Error -> BackupImportOutcome(
-                imported = false,
-                errorReason = buildWebdavErrorReason(result.statusCode, result.responsePhrase)
-            )
-        }
-    }
-
-    return if (outcome.imported) {
-        context.refreshImeUi(prefs)
-        BackupOperationResult(
-            success = true,
-            message = context.getString(R.string.toast_webdav_download_success)
-        )
-    } else {
-        val reasonText = outcome.errorReason ?: context.getString(R.string.toast_import_failed)
-        BackupOperationResult(
-            success = false,
-            message = context.getString(R.string.toast_webdav_download_failed, reasonText)
         )
     }
 }

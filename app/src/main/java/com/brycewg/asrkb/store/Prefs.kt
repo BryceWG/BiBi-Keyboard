@@ -2424,6 +2424,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_WD_USERNAME, "") ?: ""
         set(value) = sp.edit { putString(KEY_WD_USERNAME, value.trim()) }
 
+    // 仅限本机使用，不随服务账号导出。
+    var webdavEncryptionPassword: String
+        get() = sp.getString(KEY_WD_ENCRYPTION_PASSWORD, "") ?: ""
+        set(value) = sp.edit { putString(KEY_WD_ENCRYPTION_PASSWORD, value) }
+
     var webdavPassword: String
         get() = sp.getString(KEY_WD_PASSWORD, "") ?: ""
         set(value) = sp.edit { putString(KEY_WD_PASSWORD, value.trim()) }

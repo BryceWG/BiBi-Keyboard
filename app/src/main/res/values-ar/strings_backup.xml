@@ -28,4 +28,11 @@
     <string name="toast_import_failed">فشل الاستيراد أو صيغة غير صحيحة</string>
 
     <string name="tip_backup_contains_secrets">تنبيه: النسخة تتضمن مفاتيح وبيانات اعتماد. احفظها بسرية.</string>
+    <string name="backup_application">إعدادات التطبيق</string>
+    <string name="backup_prompts">التعليمات والإعدادات الصوتية المسبقة</string>
+    <string name="backup_services">الخدمات والحسابات (تشمل المفاتيح وكلمات المرور)</string>
+    <string name="backup_personal">البيانات الشخصية (السجل والحافظة المثبتة والإحصاءات)</string>
+    <string name="backup_password">كلمة مرور التشفير (اتركها فارغة دون تشفير)</string>
+    <string name="backup_unlock">كلمة مرور النسخة الاحتياطية</string>
+    <string name="backup_failed">كلمة المرور غير صحيحة أو الملف تالف</string>
 </resources>

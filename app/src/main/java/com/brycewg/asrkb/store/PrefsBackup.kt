@@ -13,6 +13,14 @@ import com.brycewg.asrkb.asr.LlmVendor
 import com.brycewg.asrkb.asr.VolcAsrModelCatalog
 import com.brycewg.asrkb.clipboard.ClipboardHistoryStore
 import com.brycewg.asrkb.clipboard.ClipboardSyncReceiveMode
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+import org.json.JSONObject
 
 /**
  * 设置备份/导入导出逻辑（从 [Prefs] 中拆出）。
@@ -25,11 +33,20 @@ internal object PrefsBackup {
     // 保持与 Prefs 原日志 tag 一致，便于排查
     private const val TAG = "Prefs"
 
-    fun exportJsonString(prefs: Prefs): String = prefs.run {
+    fun exportJsonString(
+        prefs: Prefs,
+        sections: Set<BackupSection> = BackupSection.entries.toSet()
+    ): String {
         val o = org.json.JSONObject()
         o.put("_version", 2)
-        o.put(KEY_APP_KEY, appKey)
-        o.put(KEY_ACCESS_KEY, accessKey)
+        if (BackupSection.Application in sections) prefs.exportApplication(o)
+        if (BackupSection.Prompts in sections) prefs.exportPrompts(o)
+        if (BackupSection.Services in sections) prefs.exportServices(o, BackupSection.Prompts in sections)
+        if (BackupSection.Personal in sections) prefs.exportPersonal(o)
+        return o.toString()
+    }
+
+    private fun Prefs.exportApplication(o: org.json.JSONObject) {
         o.put(KEY_TRIM_FINAL_TRAILING_PUNCT, trimFinalTrailingPunct)
         o.put(KEY_TRIM_FINAL_TRAILING_PUNCT_THRESHOLD, trimFinalTrailingPunctThreshold)
         o.put(KEY_HAPTIC_FEEDBACK_LEVEL, hapticFeedbackLevel)
@@ -105,12 +122,76 @@ internal object PrefsBackup {
         o.put(KEY_POSTPROC_ENABLED, postProcessEnabled)
         o.put(KEY_POSTPROC_TYPEWRITER_ENABLED, postprocTypewriterEnabled)
         o.put(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR, aiEditDefaultToLastAsr)
+        o.put(KEY_HEADSET_MIC_PRIORITY_ENABLED, headsetMicPriorityEnabled)
+        // 自定义标点
+        o.put(KEY_PUNCT_1, punct1)
+        o.put(KEY_PUNCT_2, punct2)
+        o.put(KEY_PUNCT_3, punct3)
+        o.put(KEY_PUNCT_4, punct4)
+        o.put(KEY_NUMPAD_CN_PUNCT, numpadCnPunctEnabled)
+        // 自定义扩展按钮
+        o.put(KEY_EXT_BTN_1, extBtn1.id)
+        o.put(KEY_EXT_BTN_2, extBtn2.id)
+        o.put(KEY_EXT_BTN_3, extBtn3.id)
+        o.put(KEY_EXT_BTN_4, extBtn4.id)
+        o.put(KEY_CUSTOM_KEYBOARD_LAYOUTS_JSON, customKeyboardLayoutsJson)
+        try {
+            o.put(KEY_SHOWN_ONBOARDING_GUIDE_V2_ONCE, hasShownOnboardingGuideV2Once)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to export onboarding guide state", t)
+        }
+        o.put(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES, floatingWriteCompatibilityPackages)
+        o.put(KEY_FLOATING_IME_BRIDGE_ENABLED, floatingImeBridgeEnabled)
+        o.put(KEY_IME_BRIDGE_PCM_RECORDING_ENABLED, imeBridgePcmRecordingEnabled)
+        // 允许外部输入法联动（AIDL）
+        o.put(KEY_EXTERNAL_AIDL_ENABLED, externalAidlEnabled)
+        // 隐私开关
+        try {
+            o.put(KEY_DISABLE_ASR_HISTORY, disableAsrHistory)
+            o.put(KEY_AUDIO_HISTORY_RETENTION_COUNT, audioHistoryRetentionCount)
+        } catch (_: Throwable) {}
+        try {
+            o.put(KEY_DISABLE_USAGE_STATS, disableUsageStats)
+        } catch (_: Throwable) {}
+        try {
+            o.put(KEY_DATA_COLLECTION_ENABLED, dataCollectionEnabled)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to export data collection enabled", t)
+        }
+        // AI 后处理：少于字数跳过
+        try {
+            o.put(KEY_POSTPROC_SKIP_UNDER_CHARS, postprocSkipUnderChars)
+        } catch (_: Throwable) {}
+    }
+
+    private fun Prefs.exportPrompts(o: org.json.JSONObject) {
         o.put(
             KEY_AI_EDIT_CUSTOM_SYSTEM_PROMPT_ENABLED,
             aiEditCustomSystemPromptEnabled
         )
         o.put(KEY_AI_EDIT_SYSTEM_PROMPT, aiEditSystemPrompt)
-        o.put(KEY_HEADSET_MIC_PRIORITY_ENABLED, headsetMicPriorityEnabled)
+        o.put(KEY_SF_OMNI_PROMPT, sfOmniPrompt)
+        o.put(KEY_GEM_PROMPT, gemPrompt)
+        // 兼容旧字段
+        o.put(KEY_LLM_PROMPT, llmPrompt)
+        o.put(KEY_LLM_PROMPT_PRESETS, promptPresetsJson)
+        o.put(KEY_LLM_PROMPT_ACTIVE_ID, activePromptId)
+        // 自动选择提示词（润色模式）
+        o.put(KEY_PROMPT_AUTO_SELECT_ENABLED, promptAutoSelectEnabled)
+        o.put(KEY_PROMPT_SELECT_CANDIDATE_IDS, org.json.JSONArray(getPromptSelectionCandidateIds()))
+        o.put(KEY_PROMPT_SELECTOR_MODEL, getPrefString(KEY_PROMPT_SELECTOR_MODEL, ""))
+        // 语音预设
+        o.put(KEY_SPEECH_PRESETS, speechPresetsJson)
+        o.put(KEY_SPEECH_PRESET_ACTIVE_ID, activeSpeechPresetId)
+        val prompts = getOpenAiAsrProviders().associate { it.id to it.prompt }
+        o.put("_openAiPrompts", org.json.JSONObject(prompts))
+        val fields = PrefsAsrVendorFields.backupFields.filter { it.role == VendorFieldRole.Prompt }
+        PrefsAsrVendorFields.exportToJson(asVendorFieldStore(), o, fields)
+    }
+
+    private fun Prefs.exportServices(o: org.json.JSONObject, includePrompts: Boolean) {
+        o.put(KEY_APP_KEY, appKey)
+        o.put(KEY_ACCESS_KEY, accessKey)
         o.put(KEY_LLM_ENDPOINT, llmEndpoint)
         o.put(KEY_LLM_API_KEY, llmApiKey)
         o.put(KEY_LLM_MODEL, llmModel)
@@ -119,13 +200,18 @@ internal object PrefsBackup {
         o.put(KEY_SF_FREE_LLM_ENABLED, sfFreeLlmEnabled)
         o.put(KEY_SF_FREE_LLM_MODEL, sfFreeLlmModel)
         o.put(KEY_SF_FREE_LLM_USE_PAID_KEY, sfFreeLlmUsePaidKey)
-        o.put(KEY_SF_OMNI_PROMPT, sfOmniPrompt)
         // OpenAI ASR：流式/Prompt 开关（布尔）
         o.put(KEY_OA_ASR_STREAMING_ENABLED, oaAsrStreamingEnabled)
         o.put(KEY_OA_ASR_USE_PROMPT, oaAsrUsePrompt)
         o.put(KEY_OA_ASR_USE_COMPLETIONS, oaAsrUseCompletions)
-        getOpenAiAsrProviders()
-        o.put(KEY_OA_ASR_PROVIDERS, openAiAsrProvidersJson)
+        val providers = getOpenAiAsrProviders()
+        val serialized = if (includePrompts) {
+            openAiAsrProvidersJson
+        } else {
+            o.put("_omitProviderPrompts", true)
+            json.encodeToString(providers.map { it.copy(prompt = "") })
+        }
+        o.put(KEY_OA_ASR_PROVIDERS, serialized)
         o.put(KEY_OA_ASR_ACTIVE_ID, activeOpenAiAsrProviderId)
         // OpenRouter ASR 字符串字段（endpoint/apiKey/model）
         // DashScope legacy streaming toggles, kept for old backup compatibility.
@@ -134,23 +220,11 @@ internal object PrefsBackup {
         o.put(KEY_DASH_ASR_MODEL, dashAsrModel)
         // Soniox 单值语言字段保留显式导出；数组字段走 supplier schema。
         o.put(KEY_SONIOX_LANGUAGE, sonioxLanguage)
-        o.put(KEY_GEM_PROMPT, gemPrompt)
+        o.put(KEY_ZHIPU_TEMPERATURE, zhipuTemperature.toDouble())
         // 多 LLM 配置
         o.put(KEY_LLM_PROVIDERS, llmProvidersJson)
         o.put(KEY_LLM_ACTIVE_ID, activeLlmId)
         o.put(KEY_LLM_REQUEST_MODES, llmRequestModesJson)
-        // 兼容旧字段
-        o.put(KEY_LLM_PROMPT, llmPrompt)
-        o.put(KEY_LLM_PROMPT_PRESETS, promptPresetsJson)
-        o.put(KEY_LLM_PROMPT_ACTIVE_ID, activePromptId)
-        // 自动选择提示词（润色模式）
-        o.put(KEY_PROMPT_AUTO_SELECT_ENABLED, promptAutoSelectEnabled)
-        try {
-            o.put(KEY_PROMPT_SELECT_CANDIDATE_IDS, getPromptSelectionCandidateIds())
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to export prompt selection candidates", t)
-        }
-        o.put(KEY_PROMPT_SELECTOR_MODEL, getPrefString(KEY_PROMPT_SELECTOR_MODEL, ""))
         o.put(KEY_JEV_TYPESAFE_API_KEY, jevTypesafeApiKey)
         o.put(KEY_JEV_PROVIDER, jevClassifierProvider.id)
         o.put(KEY_JEV_GEMINI_API_KEY, jevGeminiApiKey)
@@ -167,55 +241,13 @@ internal object PrefsBackup {
         o.put(KEY_JEV_CUSTOM_ENDPOINT, jevCustomEndpoint)
         o.put(KEY_JEV_CUSTOM_API_KEY, jevCustomApiKey)
         o.put(KEY_JEV_CUSTOM_MODEL, jevCustomModel)
-        // 语音预设
-        o.put(KEY_SPEECH_PRESETS, speechPresetsJson)
-        o.put(KEY_SPEECH_PRESET_ACTIVE_ID, activeSpeechPresetId)
         // 供应商设置（通用导出）
         o.put(KEY_ASR_VENDOR, asrVendor.id)
         o.put(KEY_BACKUP_ASR_ENABLED, backupAsrEnabled)
         o.put(KEY_BACKUP_ASR_VENDOR, backupAsrVendor.id)
         o.put(KEY_BACKUP_ASR_TIMEOUT_SENSITIVITY, backupAsrTimeoutSensitivity)
         o.put(KEY_BACKUP_ASR_LOCAL_RESIDENCY, backupAsrLocalResidency.id)
-        // 遍历所有供应商字段，统一导出，避免逐个硬编码
-        PrefsAsrVendorFields.exportToJson(asVendorFieldStore(), o)
         o.put(KEY_CUSTOM_DOWNLOAD_MIRRORS, org.json.JSONArray(customDownloadMirrors))
-        // 自定义标点
-        o.put(KEY_PUNCT_1, punct1)
-        o.put(KEY_PUNCT_2, punct2)
-        o.put(KEY_PUNCT_3, punct3)
-        o.put(KEY_PUNCT_4, punct4)
-        // 自定义扩展按钮
-        o.put(KEY_EXT_BTN_1, extBtn1.id)
-        o.put(KEY_EXT_BTN_2, extBtn2.id)
-        o.put(KEY_EXT_BTN_3, extBtn3.id)
-        o.put(KEY_EXT_BTN_4, extBtn4.id)
-        o.put(KEY_CUSTOM_KEYBOARD_LAYOUTS_JSON, customKeyboardLayoutsJson)
-        // 统计信息
-        o.put(KEY_TOTAL_ASR_CHARS, totalAsrChars)
-        // 使用统计（聚合）与首次使用日期
-        try {
-            o.put(KEY_USAGE_STATS_JSON, getPrefString(KEY_USAGE_STATS_JSON, ""))
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to export usage stats", t)
-        }
-        // 历史记录纳入备份范围
-        // V2 起统一写入完整历史；导入端仍兼容旧版备份格式。
-        o.put(KEY_ASR_HISTORY_JSON, AsrHistoryStore(appContext).exportJson())
-        try {
-            o.put(KEY_FIRST_USE_DATE, firstUseDate)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to export first use date", t)
-        }
-        try {
-            o.put(KEY_SHOWN_ONBOARDING_GUIDE_V2_ONCE, hasShownOnboardingGuideV2Once)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to export onboarding guide state", t)
-        }
-        o.put(KEY_FLOATING_WRITE_COMPATIBILITY_PACKAGES, floatingWriteCompatibilityPackages)
-        o.put(KEY_FLOATING_IME_BRIDGE_ENABLED, floatingImeBridgeEnabled)
-        o.put(KEY_IME_BRIDGE_PCM_RECORDING_ENABLED, imeBridgePcmRecordingEnabled)
-        // 允许外部输入法联动（AIDL）
-        o.put(KEY_EXTERNAL_AIDL_ENABLED, externalAidlEnabled)
         // FireRedASR（本地 ASR）
         o.put(KEY_FR_MODEL_VARIANT, frModelVariant)
         o.put(KEY_FR_NUM_THREADS, frNumThreads)
@@ -253,28 +285,6 @@ internal object PrefsBackup {
         o.put(KEY_WD_URL, webdavUrl)
         o.put(KEY_WD_USERNAME, webdavUsername)
         o.put(KEY_WD_PASSWORD, webdavPassword)
-        // 仅导出固定的剪贴板记录
-        o.put(
-            KEY_CLIP_PINNED_JSON,
-            ClipboardHistoryStore(appContext, this).exportPinnedJson()
-        )
-        // 隐私开关
-        try {
-            o.put(KEY_DISABLE_ASR_HISTORY, disableAsrHistory)
-            o.put(KEY_AUDIO_HISTORY_RETENTION_COUNT, audioHistoryRetentionCount)
-        } catch (_: Throwable) {}
-        try {
-            o.put(KEY_DISABLE_USAGE_STATS, disableUsageStats)
-        } catch (_: Throwable) {}
-        try {
-            o.put(KEY_DATA_COLLECTION_ENABLED, dataCollectionEnabled)
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to export data collection enabled", t)
-        }
-        // AI 后处理：少于字数跳过
-        try {
-            o.put(KEY_POSTPROC_SKIP_UNDER_CHARS, postprocSkipUnderChars)
-        } catch (_: Throwable) {}
         // LLM 供应商选择（新架构）
         try {
             o.put(KEY_LLM_VENDOR, llmVendor.id)
@@ -319,7 +329,32 @@ internal object PrefsBackup {
                 Log.w(TAG, "Failed to export LLM vendor models", t)
             }
         }
-        return o.toString()
+        val fields = PrefsAsrVendorFields.backupFields.filter { it.role != VendorFieldRole.Prompt }
+        PrefsAsrVendorFields.exportToJson(asVendorFieldStore(), o, fields)
+    }
+
+    private fun Prefs.exportPersonal(o: org.json.JSONObject) {
+        // 统计信息
+        o.put(KEY_TOTAL_ASR_CHARS, totalAsrChars)
+        // 使用统计（聚合）与首次使用日期
+        try {
+            o.put(KEY_USAGE_STATS_JSON, getPrefString(KEY_USAGE_STATS_JSON, ""))
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to export usage stats", t)
+        }
+        // 历史记录纳入备份范围
+        // V2 起统一写入完整历史；导入端仍兼容旧版备份格式。
+        o.put(KEY_ASR_HISTORY_JSON, AsrHistoryStore(appContext).exportJson())
+        try {
+            o.put(KEY_FIRST_USE_DATE, firstUseDate)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to export first use date", t)
+        }
+        // 仅导出固定的剪贴板记录
+        o.put(
+            KEY_CLIP_PINNED_JSON,
+            ClipboardHistoryStore(appContext, this).exportPinnedJson()
+        )
     }
 
     fun importJsonString(prefs: Prefs, jsonString: String): Boolean = prefs.run {
@@ -549,6 +584,7 @@ internal object PrefsBackup {
             } else {
                 optString(KEY_SONIOX_LANGUAGE)?.let { sonioxLanguage = it }
             }
+            optFloat(KEY_ZHIPU_TEMPERATURE)?.let { zhipuTemperature = it }
             optString(KEY_GEM_PROMPT)?.let { gemPrompt = it }
             // 多 LLM 配置（优先于旧字段，仅当存在时覆盖）
             optString(KEY_LLM_PROVIDERS)?.let { llmProvidersJson = it }
@@ -619,10 +655,19 @@ internal object PrefsBackup {
                     volcModelV2Enabled
                 ).id
             }
+            val legacyProvider = o.has(KEY_OA_ASR_ENDPOINT) || o.has(KEY_OA_ASR_API_KEY) || o.has(KEY_OA_ASR_MODEL)
+            val prompts = o.optJSONObject("_openAiPrompts")
             if (hasOpenAiProviders) {
-                openAiAsrProvidersJson = importedOpenAiProviders.orEmpty()
+                // 仅导入服务时，保留本机同一渠道的提示词。
+                if (o.optBoolean("_omitProviderPrompts")) {
+                    val local = getOpenAiAsrProviders().associate { it.id to it.prompt }
+                    val incoming = json.decodeFromString<List<Prefs.OpenAiAsrProvider>>(importedOpenAiProviders.orEmpty())
+                    openAiAsrProvidersJson = json.encodeToString(incoming.map { it.copy(prompt = local[it.id].orEmpty()) })
+                } else {
+                    openAiAsrProvidersJson = importedOpenAiProviders.orEmpty()
+                }
                 activeOpenAiAsrProviderId = importedOpenAiActiveId.orEmpty()
-            } else {
+            } else if (legacyProvider) {
                 openAiAsrProvidersJson = ""
                 activeOpenAiAsrProviderId = ""
             }
@@ -631,7 +676,22 @@ internal object PrefsBackup {
             if (!hasOpenAiProviders) {
                 importedOpenAiUseCompletions?.let { oaAsrUseCompletions = it }
             }
-            syncLegacyOpenAiAsrFields(getActiveOpenAiAsrProvider())
+            if (!hasOpenAiProviders && prompts != null) {
+                val providers = getOpenAiAsrProviders()
+                setOpenAiAsrProviders(
+                    providers.map { provider ->
+                        val prompt = when {
+                            prompts.has(provider.id) -> prompts.getString(provider.id)
+                            provider.id == activeOpenAiAsrProviderId -> optString(KEY_OA_ASR_PROMPT) ?: provider.prompt
+                            else -> provider.prompt
+                        }
+                        provider.copy(prompt = prompt)
+                    }
+                )
+            }
+            if (hasOpenAiProviders || legacyProvider) {
+                syncLegacyOpenAiAsrFields(getActiveOpenAiAsrProvider())
+            }
             o.optJSONArray(KEY_CUSTOM_DOWNLOAD_MIRRORS)?.let { mirrors ->
                 customDownloadMirrors = (0 until mirrors.length())
                     .mapNotNull { normalizeDownloadMirrorPrefix(mirrors.getString(it)) }
@@ -641,6 +701,7 @@ internal object PrefsBackup {
             optString(KEY_PUNCT_2)?.let { punct2 = it }
             optString(KEY_PUNCT_3)?.let { punct3 = it }
             optString(KEY_PUNCT_4)?.let { punct4 = it }
+            optBool(KEY_NUMPAD_CN_PUNCT)?.let { numpadCnPunctEnabled = it }
             // 自定义扩展按钮（可选）
             optString(KEY_EXT_BTN_1)?.let {
                 extBtn1 =
@@ -819,5 +880,58 @@ internal object PrefsBackup {
         override fun putInt(key: String, value: Int) {
             setPrefInt(key, value)
         }
+    }
+}
+
+/** 手动配置备份的数据范围，归属 store。 */
+internal enum class BackupSection {
+    Application,
+    Prompts,
+    Services,
+    Personal
+}
+
+/** 文件和 WebDAV 共用的配置备份加密格式。 */
+internal object BackupCipher {
+    private const val FORMAT = "bibi-keyboard-aes256-gcm-v1"
+
+    private fun key(password: String, salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password.toCharArray(), salt, 600_000, 256)
+        return try {
+            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    fun encode(json: String, password: String): String {
+        if (password.isEmpty()) return json
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key(password, salt))
+        val encoder = Base64.getEncoder()
+        return JSONObject()
+            .put("format", FORMAT)
+            .put("salt", encoder.encodeToString(salt))
+            .put("iv", encoder.encodeToString(cipher.iv))
+            .put("ciphertext", encoder.encodeToString(cipher.doFinal(json.toByteArray())))
+            .toString()
+    }
+
+    fun isEncrypted(json: String): Boolean {
+        val data = JSONObject(json)
+        return data.has("format") || data.has("ciphertext")
+    }
+
+    fun decrypt(json: String, password: String): String {
+        val data = JSONObject(json)
+        require(data.getString("format") == FORMAT)
+        val decoder = Base64.getDecoder()
+        val salt = decoder.decode(data.getString("salt"))
+        val iv = decoder.decode(data.getString("iv"))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(password, salt), GCMParameterSpec(128, iv))
+        return cipher.doFinal(decoder.decode(data.getString("ciphertext"))).decodeToString()
     }
 }

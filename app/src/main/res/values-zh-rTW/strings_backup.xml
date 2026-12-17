@@ -28,4 +28,11 @@
     <string name="toast_import_failed">匯入失敗或格式不正確</string>
 
     <string name="tip_backup_contains_secrets">注意：備份包含金鑰與憑證，僅用於個人備份，請妥善保管。</string>
+    <string name="backup_application">應用程式設定</string>
+    <string name="backup_prompts">提示詞與語音預設</string>
+    <string name="backup_services">服務與帳號（含金鑰和密碼）</string>
+    <string name="backup_personal">個人資料（歷史、置頂剪貼簿和統計）</string>
+    <string name="backup_password">加密密碼（留空則不加密）</string>
+    <string name="backup_unlock">備份密碼</string>
+    <string name="backup_failed">備份密碼錯誤或檔案已損毀</string>
 </resources>

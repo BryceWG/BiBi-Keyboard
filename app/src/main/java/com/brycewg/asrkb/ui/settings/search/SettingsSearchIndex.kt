@@ -448,6 +448,7 @@ object SettingsSearchIndex {
         item(R.string.btn_import_from_file, R.string.section_file_backup)
         item(R.string.hint_webdav_url, R.string.section_webdav_sync, "webdav")
         item(R.string.hint_webdav_username, R.string.section_webdav_sync, "webdav")
+        item(R.string.backup_password, R.string.section_webdav_sync, "webdav")
         item(R.string.hint_webdav_password, R.string.section_webdav_sync, "webdav")
         item(R.string.btn_webdav_upload, R.string.section_webdav_sync, "webdav")
         item(R.string.btn_webdav_download, R.string.section_webdav_sync, "webdav")

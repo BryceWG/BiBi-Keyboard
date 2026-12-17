@@ -131,7 +131,8 @@ internal object PrefsAsrVendorFields {
             VendorField.boolean(KEY_STEPAUDIO_USE_ITN, default = true)
         ),
         AsrVendor.Zhipu to listOf(
-            VendorField.credential(KEY_ZHIPU_API_KEY)
+            VendorField.credential(KEY_ZHIPU_API_KEY),
+            VendorField.prompt(KEY_ZHIPU_PROMPT)
         ),
         AsrVendor.DeepSeek to listOf(
             VendorField.credential(KEY_DEEPSEEK_ASR_API_KEY)

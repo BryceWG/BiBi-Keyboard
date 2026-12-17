@@ -36,6 +36,7 @@ import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.core.settingsSegmentedItemShape
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
@@ -206,41 +207,55 @@ private fun MultiChoiceList(
             } else {
                 item
             }
-            when (uiMode) {
-                BibiUiMode.Material -> Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = SettingsLayoutMetrics.MaterialSectionItemSpacing)
-                        .toggleable(
-                            value = checked,
-                            role = Role.Checkbox,
-                            onValueChange = { onToggle(index, it) }
-                        ),
-                    shape = settingsSegmentedItemShape(index, items.size),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    ListItem(
-                        modifier = Modifier.heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight),
-                        headlineContent = { MaterialText(title) },
-                        trailingContent = {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = null
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                    )
-                }
-
-                BibiUiMode.Miuix -> CheckboxPreference(
-                    title = title,
-                    checked = checked,
-                    onCheckedChange = { isChecked -> onToggle(index, isChecked) },
-                    checkboxLocation = CheckboxLocation.End
-                )
-            }
+            SettingsMultiChoiceRow(uiMode, title, checked, index, items.size) { onToggle(index, it) }
         }
+    }
+}
+
+@Composable
+internal fun SettingsMultiChoiceRow(
+    uiMode: BibiUiMode,
+    title: String,
+    checked: Boolean,
+    index: Int,
+    count: Int,
+    miuixInsideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
+    onToggle: (Boolean) -> Unit
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = SettingsLayoutMetrics.MaterialSectionItemSpacing)
+                .toggleable(
+                    value = checked,
+                    role = Role.Checkbox,
+                    onValueChange = { onToggle(it) }
+                ),
+            shape = settingsSegmentedItemShape(index, count),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ) {
+            ListItem(
+                modifier = Modifier.heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight),
+                headlineContent = { MaterialText(title) },
+                trailingContent = {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = null
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            )
+        }
+
+        BibiUiMode.Miuix -> CheckboxPreference(
+            title = title,
+            insideMargin = miuixInsideMargin,
+            checked = checked,
+            onCheckedChange = onToggle,
+            checkboxLocation = CheckboxLocation.End
+        )
     }
 }
 

@@ -29,4 +29,11 @@
     <string name="toast_import_failed">インポート失敗または形式が正しくありません</string>
 
     <string name="tip_backup_contains_secrets">注意：バックアップにはキーと認証情報が含まれています。プライベートに保ってください。</string>
+    <string name="backup_application">アプリ設定</string>
+    <string name="backup_prompts">プロンプトと音声プリセット</string>
+    <string name="backup_services">サービスとアカウント（キーとパスワードを含む）</string>
+    <string name="backup_personal">個人データ（履歴、固定クリップ、統計）</string>
+    <string name="backup_password">暗号化パスワード（空欄なら暗号化なし）</string>
+    <string name="backup_unlock">バックアップのパスワード</string>
+    <string name="backup_failed">パスワードが違うか、ファイルが破損しています</string>
 </resources>

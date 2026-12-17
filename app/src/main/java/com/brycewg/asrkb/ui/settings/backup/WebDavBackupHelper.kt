@@ -7,6 +7,7 @@ package com.brycewg.asrkb.ui.settings.backup
 
 import android.content.Context
 import android.util.Log
+import com.brycewg.asrkb.store.BackupCipher
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,7 +21,7 @@ object WebDavBackupHelper {
     private const val TAG = "WebDavBackupHelper"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private const val WEBDAV_DIRECTORY = "BiBiKeyboard"
-    private const val WEBDAV_FILENAME = "asr_keyboard_settings.json"
+    private const val WEBDAV_FILENAME = "bibi-keyboard_settings.json"
     private val EMPTY_BODY = ByteArray(0).toRequestBody(null)
     private val webDavClient by lazy { OkHttpClient.Builder().build() }
 
@@ -98,13 +99,19 @@ object WebDavBackupHelper {
         val baseUrl = normalizeBaseUrl(rawUrl)
         val fileUrl = buildFileUrl(baseUrl)
 
-        val download = runCatching { performWebDavDownload(fileUrl, prefs) }
+        val download = runCatching {
+            try {
+                performWebDavDownload(fileUrl, prefs)
+            } catch (e: WebDavHttpException) {
+                if (extractStatusCode(e) != 404) throw e
+                performWebDavDownload(buildDirectoryUrl(baseUrl) + "asr_keyboard_settings.json", prefs)
+            }
+        }
         download.getOrNull()?.let { return@withContext DownloadResult.Success(it) }
 
         val error = download.exceptionOrNull()
         val statusCode = extractStatusCode(error)
         if (statusCode == 404) {
-            Log.w(TAG, "WebDAV backup not found at $fileUrl: ${error?.message}")
             return@withContext DownloadResult.NotFound
         }
 
@@ -118,7 +125,7 @@ object WebDavBackupHelper {
     private fun performWebDavUpload(baseUrl: String, prefs: Prefs) {
         ensureDirectoryExists(prefs, baseUrl)
 
-        val payload = prefs.exportJsonString()
+        val payload = BackupCipher.encode(prefs.exportJsonString(), prefs.webdavEncryptionPassword)
         val fileUrl = buildFileUrl(baseUrl)
         val requestBuilder = Request.Builder()
             .url(fileUrl)

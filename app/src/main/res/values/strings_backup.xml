@@ -28,4 +28,11 @@
     <string name="toast_import_failed">Import failed or incorrect format</string>
 
     <string name="tip_backup_contains_secrets">Note: Backup contains keys and credentials. Keep it private.</string>
+    <string name="backup_application">App settings</string>
+    <string name="backup_prompts">Prompts and speech presets</string>
+    <string name="backup_services">Services and accounts (includes keys and passwords)</string>
+    <string name="backup_personal">Personal data (history, pinned clips and statistics)</string>
+    <string name="backup_password">Encryption password (blank for no encryption)</string>
+    <string name="backup_unlock">Backup password</string>
+    <string name="backup_failed">Incorrect backup password or damaged file</string>
 </resources>

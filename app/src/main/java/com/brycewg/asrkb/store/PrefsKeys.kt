@@ -353,5 +353,6 @@ internal const val KEY_SC_ATTACHMENT_MAX_SIZE_MB = "syncclip_attachment_max_size
 internal const val KEY_SC_WATCH_TREE_URI = "syncclip_watch_tree_uri"
 internal const val KEY_WD_URL = "wd_url"
 internal const val KEY_WD_USERNAME = "wd_username"
+internal const val KEY_WD_ENCRYPTION_PASSWORD = "wd_encryption_password"
 internal const val KEY_WD_PASSWORD = "wd_password"
 internal const val KEY_PENDING_APK_PATH = "pending_apk_path"
