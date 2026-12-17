@@ -116,10 +116,7 @@ internal object PrefsInitTasks {
         val stored = sp.getString(KEY_STEPAUDIO_MODEL, null)?.trim()
         if (stored.isNullOrEmpty()) {
             sp.edit { putString(KEY_STEPAUDIO_MODEL, Prefs.DEFAULT_STEPAUDIO_ASR_MODEL) }
-        } else if (stored == Prefs.DEFAULT_STEPAUDIO_ASR_MODEL ||
-            stored == Prefs.STEPAUDIO_ASR_MODEL_MAX
-        ) {
-            // Keep the canonical ID exactly as stored; both IDs are built-in choices.
+        } else if (stored in Prefs.STEPAUDIO_ASR_MODELS) {
             if (stored != sp.getString(KEY_STEPAUDIO_MODEL, null)) {
                 sp.edit { putString(KEY_STEPAUDIO_MODEL, stored) }
             }

@@ -8,9 +8,11 @@
     <string name="stepaudio_endpoint_coding_plan">Coding Plan</string>
     <string name="stepaudio_endpoint_custom">Custom</string>
     <string name="label_stepaudio_model">Recognition model</string>
-    <string name="stepaudio_model_25_asr">stepaudio-2.5-asr</string>
-    <string name="stepaudio_model_3_asr_max">stepaudio-3-asr-max</string>
-    <string name="stepaudio_model_custom">Custom</string>
+    <string name="stepaudio_model_25_asr">stepaudio-2.5-asr (Non-streaming)</string>
+    <string name="stepaudio_model_3_asr_max">stepaudio-3-asr-max (Non-streaming)</string>
+    <string name="label_stepaudio_stream_endpoint">StepAudio (wss://)</string>
+    <string name="stepaudio_model_stream">stepaudio-2.5-asr-stream (Streaming)</string>
+    <string name="stepaudio_model_custom">Custom (Non-streaming)</string>
     <string name="label_stepaudio_custom_model">Custom recognition model</string>
     <string name="label_stepaudio_language">Recognition language</string>
     <string name="stepaudio_lang_zh">Chinese</string>

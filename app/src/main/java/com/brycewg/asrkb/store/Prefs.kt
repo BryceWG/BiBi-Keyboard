@@ -1610,6 +1610,15 @@ class Prefs(context: Context) {
         STEPAUDIO_ENDPOINT_PRESET_PAYGO
     )
 
+    var stepAudioStreamEndpoint: String by stringPref(KEY_STEPAUDIO_STREAM_ENDPOINT, "")
+
+    var stepAudioCustomModel: Boolean
+        get() = sp.getBoolean(KEY_STEPAUDIO_CUSTOM_MODEL, false)
+        set(value) = sp.edit { putBoolean(KEY_STEPAUDIO_CUSTOM_MODEL, value) }
+
+    val stepAudioStreamingEnabled: Boolean
+        get() = !stepAudioCustomModel && stepAudioModel == STEPAUDIO_ASR_MODEL_STREAM
+
     var stepAudioModel: String by stringPref(
         KEY_STEPAUDIO_MODEL,
         DEFAULT_STEPAUDIO_ASR_MODEL
@@ -1623,6 +1632,13 @@ class Prefs(context: Context) {
 
     fun getEffectiveStepAudioAsrEndpoint(): String {
         val preset = stepAudioEndpointPreset
+        if (stepAudioStreamingEnabled) {
+            return when (preset) {
+                STEPAUDIO_ENDPOINT_PRESET_CUSTOM -> stepAudioStreamEndpoint.trim()
+                STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN -> "wss://api.stepfun.com/step_plan/v1/realtime/asr/stream"
+                else -> "wss://api.stepfun.com/v1/realtime/asr/stream"
+            }
+        }
         return if (preset == STEPAUDIO_ENDPOINT_PRESET_CUSTOM) {
             stepAudioEndpoint.trim()
         } else {
@@ -2531,9 +2547,11 @@ class Prefs(context: Context) {
 
         const val DEFAULT_STEPAUDIO_ASR_MODEL = "stepaudio-2.5-asr"
         const val STEPAUDIO_ASR_MODEL_MAX = "stepaudio-3-asr-max"
+        const val STEPAUDIO_ASR_MODEL_STREAM = "stepaudio-2.5-asr-stream"
         val STEPAUDIO_ASR_MODELS: List<String> = listOf(
             DEFAULT_STEPAUDIO_ASR_MODEL,
-            STEPAUDIO_ASR_MODEL_MAX
+            STEPAUDIO_ASR_MODEL_MAX,
+            STEPAUDIO_ASR_MODEL_STREAM
         )
         const val DEFAULT_COHERE_ASR_MODEL = "cohere-transcribe-03-2026"
         const val COHERE_ARABIC_ASR_MODEL = "cohere-transcribe-arabic-07-2026"

@@ -302,7 +302,13 @@ internal fun CurrentAsrVendorConfig(
                     uiMode = uiMode,
                     value = stepAudioEndpoint,
                     onValueChange = onStepAudioEndpointChange,
-                    label = stringResource(R.string.label_stepaudio_endpoint),
+                    label = stringResource(
+                        if (!stepAudioCustomModelVisible && stepAudioModel == Prefs.STEPAUDIO_ASR_MODEL_STREAM) {
+                            R.string.label_stepaudio_stream_endpoint
+                        } else {
+                            R.string.label_stepaudio_endpoint
+                        }
+                    ),
                     index = itemIndex++,
                     count = itemCount
                 )
@@ -1330,6 +1336,7 @@ internal fun stepAudioModelOptions(context: Context): List<OnlineVendorChoice> =
         when (model) {
             Prefs.DEFAULT_STEPAUDIO_ASR_MODEL -> context.getString(R.string.stepaudio_model_25_asr)
             Prefs.STEPAUDIO_ASR_MODEL_MAX -> context.getString(R.string.stepaudio_model_3_asr_max)
+            Prefs.STEPAUDIO_ASR_MODEL_STREAM -> context.getString(R.string.stepaudio_model_stream)
             else -> model
         }
     )

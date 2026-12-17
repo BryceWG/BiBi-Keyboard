@@ -269,12 +269,14 @@ internal fun stepAudioModelChoiceSheetState(
     context: Context,
     selectedModel: String,
     onSelected: (String) -> Unit
-): SettingsChoiceSheetState? = asrStringChoiceSheetState(
+): SettingsChoiceSheetState? = asrValueChoiceSheetState(
     context = context,
     titleResId = R.string.label_stepaudio_model,
-    items = Prefs.STEPAUDIO_ASR_MODELS,
-    selectedItem = selectedModel,
-    fallbackItem = Prefs.DEFAULT_STEPAUDIO_ASR_MODEL,
+    options = stepAudioModelOptions(context),
+    selectedValue = selectedModel,
+    fallbackValue = Prefs.DEFAULT_STEPAUDIO_ASR_MODEL,
+    valueOf = { it.value },
+    labelOf = { it.label },
     onSelected = onSelected
 )
 

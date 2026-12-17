@@ -47,8 +47,8 @@ internal class AsrOnlineSettingsFields(
     var stepAudioEndpoint by mutableStateOf(prefs.getEffectiveStepAudioAsrEndpoint())
     var stepAudioEndpointPreset by mutableStateOf(prefs.stepAudioEndpointPreset)
     var stepAudioModel by mutableStateOf(displayStepAudioModel(prefs))
-    var stepAudioCustomModelVisible by mutableStateOf(isCustomStepAudioModel(stepAudioModel))
-    var stepAudioCustomModelDraft by mutableStateOf(stepAudioModel.takeIf(::isCustomStepAudioModel).orEmpty())
+    var stepAudioCustomModelVisible by mutableStateOf(prefs.stepAudioCustomModel || isCustomStepAudioModel(stepAudioModel))
+    var stepAudioCustomModelDraft by mutableStateOf(stepAudioModel.takeIf { stepAudioCustomModelVisible }.orEmpty())
     var stepAudioLanguage by mutableStateOf(prefs.stepAudioLanguage.trim())
     var stepAudioUseItn by mutableStateOf(prefs.stepAudioUseItn)
     var zhipuApiKey by mutableStateOf(prefs.zhipuApiKey)
@@ -137,8 +137,8 @@ internal class AsrOnlineSettingsFields(
         stepAudioEndpoint = prefs.getEffectiveStepAudioAsrEndpoint()
         stepAudioEndpointPreset = prefs.stepAudioEndpointPreset
         stepAudioModel = displayStepAudioModel(prefs)
-        stepAudioCustomModelVisible = isCustomStepAudioModel(stepAudioModel)
-        stepAudioCustomModelDraft = stepAudioModel.takeIf(::isCustomStepAudioModel).orEmpty()
+        stepAudioCustomModelVisible = prefs.stepAudioCustomModel || isCustomStepAudioModel(stepAudioModel)
+        stepAudioCustomModelDraft = stepAudioModel.takeIf { stepAudioCustomModelVisible }.orEmpty()
         stepAudioLanguage = prefs.stepAudioLanguage.trim()
         stepAudioUseItn = prefs.stepAudioUseItn
         zhipuApiKey = prefs.zhipuApiKey
@@ -212,6 +212,22 @@ internal class AsrOnlineSettingsFields(
         openAiUsePrompt = prefs.oaAsrUsePrompt
         openAiPrompt = prefs.oaAsrPrompt
         openAiLanguage = prefs.oaAsrLanguage
+    }
+
+    fun selectStepAudioModel(value: String) {
+        stepAudioCustomModelVisible = value == STEPAUDIO_CUSTOM_MODEL_OPTION_ID
+        prefs.stepAudioCustomModel = stepAudioCustomModelVisible
+        if (stepAudioCustomModelVisible) {
+            stepAudioCustomModelDraft = prefs.stepAudioModel.takeIf(::isCustomStepAudioModel).orEmpty()
+            if (prefs.stepAudioModel == Prefs.STEPAUDIO_ASR_MODEL_STREAM) {
+                stepAudioModel = Prefs.DEFAULT_STEPAUDIO_ASR_MODEL
+                prefs.stepAudioModel = stepAudioModel
+            }
+        } else {
+            stepAudioModel = value
+            prefs.stepAudioModel = value
+        }
+        stepAudioEndpoint = prefs.getEffectiveStepAudioAsrEndpoint()
     }
 
     fun showCohereCustomModelInput() {
@@ -338,34 +354,21 @@ internal class AsrOnlineSettingsFields(
         stepAudioEndpoint = stepAudioEndpoint,
         onStepAudioEndpointChange = { value ->
             stepAudioEndpoint = value
-            prefs.stepAudioEndpoint = value
+            if (prefs.stepAudioStreamingEnabled) prefs.stepAudioStreamEndpoint = value else prefs.stepAudioEndpoint = value
         },
         stepAudioEndpointPreset = stepAudioEndpointPreset,
         onStepAudioEndpointPresetChange = { value ->
             stepAudioEndpointPreset = value
             prefs.stepAudioEndpointPreset = value
-            val presetUrl = Prefs.STEPAUDIO_ENDPOINT_PRESETS[value]
-            if (value != Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM && presetUrl != null) {
-                stepAudioEndpoint = presetUrl
-                prefs.stepAudioEndpoint = presetUrl
-            } else {
-                stepAudioEndpoint = ""
+            if (value == Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM && prefs.stepAudioEndpoint in Prefs.STEPAUDIO_ENDPOINT_PRESETS.values) {
                 prefs.stepAudioEndpoint = ""
             }
+            stepAudioEndpoint = prefs.getEffectiveStepAudioAsrEndpoint()
             stepAudioApiKey = prefs.stepAudioApiKey
         },
         stepAudioModel = stepAudioModel,
         stepAudioCustomModelVisible = stepAudioCustomModelVisible,
-        onStepAudioModelSelected = { value ->
-            if (value == STEPAUDIO_CUSTOM_MODEL_OPTION_ID) {
-                stepAudioCustomModelVisible = true
-                stepAudioCustomModelDraft = prefs.stepAudioModel.takeIf(::isCustomStepAudioModel).orEmpty()
-            } else {
-                stepAudioCustomModelVisible = false
-                stepAudioModel = value
-                prefs.stepAudioModel = value
-            }
-        },
+        onStepAudioModelSelected = ::selectStepAudioModel,
         stepAudioCustomModelDraft = stepAudioCustomModelDraft,
         onStepAudioCustomModelDraftChange = { value ->
             stepAudioCustomModelDraft = value

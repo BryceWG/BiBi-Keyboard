@@ -64,7 +64,12 @@ internal object AsrRecordedAudioRouteResolver {
             AsrVendor.Volc -> resolveVolc(context, prefs, snapshot, backupPolicy)
             AsrVendor.DashScope -> resolveDash(context, prefs, snapshot, backupPolicy)
             AsrVendor.OpenAI -> resolveOpenAi(context, prefs, snapshot, backupPolicy)
-            AsrVendor.XAsr -> resolveXAsr(context, snapshot, backupPolicy)
+            AsrVendor.XAsr -> resolveReplayStream(context, vendor, snapshot, backupPolicy)
+            AsrVendor.StepAudio -> if (snapshot.stepAudioStreamingEnabled) {
+                resolveReplayStream(context, vendor, snapshot, backupPolicy)
+            } else {
+                resolveGenericFile(context, vendor, snapshot, backupPolicy)
+            }
             else -> resolveGenericFile(context, vendor, snapshot, backupPolicy)
         }
         if (decision.canContinue && !isAsrVendorConfigured(context, prefs, vendor)) {
@@ -247,24 +252,24 @@ internal object AsrRecordedAudioRouteResolver {
         )
     }
 
-    private fun resolveXAsr(
+    private fun resolveReplayStream(
         context: Context,
+        vendor: AsrVendor,
         snapshot: AsrEngineModePreferences,
         backupPolicy: AsrBackupPolicyDecision
     ): AsrRecordedAudioRouteDecision {
-        val label = context.getString(R.string.vendor_x_asr)
+        val label = vendorLabel(context, vendor)
         return AsrRecordedAudioRouteDecision(
             kind = AsrRecordedAudioRouteKind.ReplayStream,
             reasonCode = REASON_REPLAY_STREAM,
             canContinue = true,
-            noticeKey = NOTICE_SUPPORTED_XASR_STREAM,
-            vendor = AsrVendor.XAsr,
+            noticeKey = if (vendor == AsrVendor.XAsr) NOTICE_SUPPORTED_XASR_STREAM else "history_stepaudio_stream",
+            vendor = vendor,
             currentModelKey = null,
             fallbackModelKey = null,
             currentEngineLabel = label,
             fallbackEngineLabel = label,
-            // X-ASR 本身始终走 ReplayStream；其余开关关掉，避免 backup 仍按实时流式构造。
-            modePreferences = fileModePreferences(snapshot, AsrVendor.XAsr),
+            modePreferences = fileModePreferences(snapshot, vendor),
             modelOverride = AsrRequestModelOverride(),
             backupPolicy = backupPolicy
         )

@@ -317,11 +317,9 @@ fun AsrSettingsScreen(
     fun showStepAudioModelPicker() {
         choiceSheet = stepAudioModelChoiceSheetState(
             context = context,
-            selectedModel = onlineFields.stepAudioModel
-        ) { model ->
-            onlineFields.stepAudioModel = model
-            prefs.stepAudioModel = model
-        }
+            selectedModel = if (onlineFields.stepAudioCustomModelVisible) STEPAUDIO_CUSTOM_MODEL_OPTION_ID else onlineFields.stepAudioModel,
+            onSelected = onlineFields::selectStepAudioModel
+        )
     }
 
     fun applyAutoStopSwitch(target: Boolean) {

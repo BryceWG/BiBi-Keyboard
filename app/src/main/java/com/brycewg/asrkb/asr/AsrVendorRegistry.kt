@@ -204,11 +204,12 @@ internal object AsrVendorRegistry {
             pickerOrder = 11,
             tags = listOf(
                 AsrVendorDisplayTag.Online,
+                AsrVendorDisplayTag.Streaming,
                 AsrVendorDisplayTag.NonStreaming,
                 AsrVendorDisplayTag.ChineseDialect,
                 AsrVendorDisplayTag.Accurate
             ),
-            capabilities = onlineFileCapabilities()
+            capabilities = onlineFileAndStreamCapabilities()
         ),
         descriptor(
             vendor = AsrVendor.Zhipu,
