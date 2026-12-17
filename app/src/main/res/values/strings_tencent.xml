@@ -8,7 +8,7 @@
     <string name="label_tencent_engine_language">Language</string>
     <string name="tencent_lang_zh_en">Chinese &amp; English</string>
     <string name="tencent_lang_multi_lang">Multilingual</string>
-    <string name="tencent_model_hy_preview">Hy-ASR-3.0-preview</string>
+    <string name="tencent_category_hy_stream">Hy ASR (Streaming)</string>
     <string name="tencent_category_large_stream_2_0">Large model streaming ASR 2.0</string>
     <string name="tencent_category_large_stream_1_0">Large model streaming ASR 1.0</string>
     <string name="tencent_category_standard_stream">Standard streaming ASR</string>

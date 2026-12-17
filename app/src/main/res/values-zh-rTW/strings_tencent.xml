@@ -8,7 +8,7 @@
     <string name="label_tencent_engine_language">辨識語言</string>
     <string name="tencent_lang_zh_en">中英語言</string>
     <string name="tencent_lang_multi_lang">多語言</string>
-    <string name="tencent_model_hy_preview">Hy-ASR-3.0-preview</string>
+    <string name="tencent_category_hy_stream">混元 Hy ASR（串流）</string>
     <string name="tencent_category_large_stream_2_0">大模型串流語音辨識 2.0</string>
     <string name="tencent_category_large_stream_1_0">大模型串流語音辨識 1.0</string>
     <string name="tencent_category_standard_stream">一般串流語音辨識</string>

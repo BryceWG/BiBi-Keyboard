@@ -253,9 +253,10 @@ internal class TencentStreamAsrEngine(
 
         val voiceId = UUID.randomUUID().toString().replace("-", "")
         currentVoiceId = voiceId
-        val engineType = prefs.tencentSelection.engineId
+        val selection = prefs.tencentSelection
+        val engineType = selection.engineId
         val voiceFormat = 1
-        val needvad = if (prefs.tencentVadEnabled) 1 else 0
+        val needvad = if (selection.category.supportsServerVad && prefs.tencentVadEnabled) 1 else 0
         val timestamp = System.currentTimeMillis() / 1000
         val expired = timestamp + 86400
         val nonce = (1000000..9999999).random()

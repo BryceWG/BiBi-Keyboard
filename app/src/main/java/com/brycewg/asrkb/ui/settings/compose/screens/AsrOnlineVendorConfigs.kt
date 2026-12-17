@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.GeminiAsrMode
+import com.brycewg.asrkb.asr.TencentAsrCategory
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
 import com.brycewg.asrkb.asr.cohereSupportedLanguageCodes
 import com.brycewg.asrkb.asr.normalizeCohereLanguageForModel
@@ -744,7 +745,7 @@ internal fun CurrentAsrVendorConfig(
                 categoryId = tencentEngineCategory,
                 modelId = tencentEngineType
             )
-            val itemCount = primaryGroupCount ?: tencentPrimaryItemCount(selection.streaming)
+            val itemCount = primaryGroupCount ?: tencentPrimaryItemCount(selection.category)
             AsrTextField(
                 uiMode = uiMode,
                 value = tencentAppId,
@@ -783,17 +784,18 @@ internal fun CurrentAsrVendorConfig(
                 count = itemCount,
                 onClick = onChooseTencentEngineCategory
             )
-            AsrValuePreference(
-                titleRes = R.string.label_tencent_engine_language,
-                value = modelLabel,
-                uiMode = uiMode,
-                highlightId = "tencent_engine_model",
-                index = itemIndex++,
-                count = itemCount,
-                onClick = onChooseTencentModel
-            )
-            // VAD 仅对 WebSocket 流式识别生效，录音文件类不展示该开关。
-            if (selection.streaming) {
+            if (selection.category != TencentAsrCategory.HyStream) {
+                AsrValuePreference(
+                    titleRes = R.string.label_tencent_engine_language,
+                    value = modelLabel,
+                    uiMode = uiMode,
+                    highlightId = "tencent_engine_model",
+                    index = itemIndex++,
+                    count = itemCount,
+                    onClick = onChooseTencentModel
+                )
+            }
+            if (selection.category.supportsServerVad) {
                 AsrSwitchPreference(
                     id = "tencent_vad_enabled",
                     titleRes = R.string.label_tencent_vad_enabled,
@@ -1237,8 +1239,11 @@ private fun SonioxAsrConfig(
     )
 }
 
-internal fun tencentPrimaryItemCount(streaming: Boolean): Int = // 3 个密钥输入 + 引擎大类 + 模型/语言 + 获取密钥入口；流式识别额外多一个 VAD 开关。
-    3 + 2 + (if (streaming) 1 else 0) + 1
+internal fun tencentPrimaryItemCount(category: TencentAsrCategory): Int {
+    val languageRow = if (category == TencentAsrCategory.HyStream) 0 else 1
+    val vadRow = if (category.supportsServerVad) 1 else 0
+    return 5 + languageRow + vadRow
+}
 
 internal fun currentOnlineAsrPrimaryItemCount(
     selectedVendor: AsrVendor,
@@ -1272,7 +1277,7 @@ internal fun currentOnlineAsrPrimaryItemCount(
         openAiUseCompletions
     )
     AsrVendor.Soniox -> 6
-    AsrVendor.Tencent -> tencentPrimaryItemCount(streaming = true)
+    AsrVendor.Tencent -> tencentPrimaryItemCount(TencentAsrModelCatalog.DEFAULT_CATEGORY)
     else -> 0
 }
 

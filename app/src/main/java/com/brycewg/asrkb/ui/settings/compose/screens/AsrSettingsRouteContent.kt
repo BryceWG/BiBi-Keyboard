@@ -381,10 +381,10 @@ private fun currentAsrVendorPrimaryItemCount(
     )
 
     AsrVendor.Tencent -> tencentPrimaryItemCount(
-        streaming = TencentAsrModelCatalog.resolveSelection(
+        category = TencentAsrModelCatalog.resolveSelection(
             categoryId = onlineState.tencentEngineCategory,
             modelId = onlineState.tencentEngineType
-        ).streaming
+        ).category
     )
 
     AsrVendor.SiliconFlow,

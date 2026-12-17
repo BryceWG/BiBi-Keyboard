@@ -110,7 +110,7 @@ internal class AsrOnlineSettingsFields(
     var tencentAppId by mutableStateOf(prefs.tencentAppId)
     var tencentSecretId by mutableStateOf(prefs.tencentSecretId)
     var tencentSecretKey by mutableStateOf(prefs.tencentSecretKey)
-    var tencentEngineCategory by mutableStateOf(prefs.tencentEngineCategory)
+    var tencentEngineCategory by mutableStateOf(prefs.tencentSelection.category.id)
     var tencentEngineType by mutableStateOf(prefs.tencentSelection.engineId)
     var tencentVadEnabled by mutableStateOf(prefs.tencentVadEnabled)
 
@@ -184,7 +184,7 @@ internal class AsrOnlineSettingsFields(
         tencentAppId = prefs.tencentAppId
         tencentSecretId = prefs.tencentSecretId
         tencentSecretKey = prefs.tencentSecretKey
-        tencentEngineCategory = prefs.tencentEngineCategory
+        tencentEngineCategory = prefs.tencentSelection.category.id
         tencentEngineType = prefs.tencentSelection.engineId
         tencentVadEnabled = prefs.tencentVadEnabled
     }

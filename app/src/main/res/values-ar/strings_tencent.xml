@@ -8,7 +8,7 @@
     <string name="label_tencent_engine_language">اللغة</string>
     <string name="tencent_lang_zh_en">الصينية والإنجليزية</string>
     <string name="tencent_lang_multi_lang">متعدد اللغات</string>
-    <string name="tencent_model_hy_preview">Hy-ASR-3.0-preview</string>
+    <string name="tencent_category_hy_stream">Hy ASR (بث مباشر)</string>
     <string name="tencent_category_large_stream_2_0">التعرف الصوتي المتدفق بالنموذج الكبير 2.0</string>
     <string name="tencent_category_large_stream_1_0">التعرف الصوتي المتدفق بالنموذج الكبير 1.0</string>
     <string name="tencent_category_standard_stream">التعرف الصوتي المتدفق القياسي</string>

@@ -8,7 +8,7 @@
     <string name="label_tencent_engine_language">認識言語</string>
     <string name="tencent_lang_zh_en">中国語・英語</string>
     <string name="tencent_lang_multi_lang">多言語</string>
-    <string name="tencent_model_hy_preview">Hy-ASR-3.0-preview</string>
+    <string name="tencent_category_hy_stream">Hy ASR（ストリーミング）</string>
     <string name="tencent_category_large_stream_2_0">大規模モデル ストリーミング音声認識 2.0</string>
     <string name="tencent_category_large_stream_1_0">大規模モデル ストリーミング音声認識 1.0</string>
     <string name="tencent_category_standard_stream">標準ストリーミング音声認識</string>

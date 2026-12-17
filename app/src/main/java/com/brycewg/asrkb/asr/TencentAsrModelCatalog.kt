@@ -1,5 +1,5 @@
 /**
- * 腾讯云 ASR 引擎目录：五个识别大类及每个大类下的引擎 ID。
+ * 腾讯云 ASR 引擎目录：识别大类及每个大类下的引擎 ID。
  *
  * 归属模块：asr
  *
@@ -24,6 +24,11 @@ internal enum class TencentAsrCategory(
     @param:StringRes val displayNameRes: Int,
     val protocol: TencentAsrProtocol
 ) {
+    HyStream(
+        id = "hy_stream",
+        displayNameRes = R.string.tencent_category_hy_stream,
+        protocol = TencentAsrProtocol.Stream
+    ),
     LargeStream20(
         id = "large_stream_2_0",
         displayNameRes = R.string.tencent_category_large_stream_2_0,
@@ -51,6 +56,7 @@ internal enum class TencentAsrCategory(
     );
 
     val streaming: Boolean get() = protocol == TencentAsrProtocol.Stream
+    val supportsServerVad: Boolean get() = streaming && this != HyStream
 }
 
 internal data class TencentAsrModel(
@@ -76,8 +82,7 @@ internal object TencentAsrModelCatalog {
     ): TencentAsrModel = TencentAsrModel(id = id, displayNameRes = displayNameRes)
 
     private val largeStream20Models = listOf(
-        model("16k_zh_en_2.0", R.string.tencent_lang_zh_en),
-        model("Hy-ASR-3.0-preview", R.string.tencent_model_hy_preview)
+        model("16k_zh_en_2.0", R.string.tencent_lang_zh_en)
     )
 
     private val largeStream10Models = listOf(
@@ -139,6 +144,7 @@ internal object TencentAsrModelCatalog {
     )
 
     private val modelsByCategory: Map<TencentAsrCategory, List<TencentAsrModel>> = mapOf(
+        TencentAsrCategory.HyStream to listOf(model("Hy-ASR", R.string.tencent_category_hy_stream)),
         TencentAsrCategory.LargeStream20 to largeStream20Models,
         TencentAsrCategory.LargeStream10 to largeStream10Models,
         TencentAsrCategory.StandardStream to standardStreamModels,
@@ -162,6 +168,10 @@ internal object TencentAsrModelCatalog {
      */
     fun resolveSelection(categoryId: String, modelId: String): TencentAsrSelection {
         val wantedModel = modelId.trim()
+        if (wantedModel == "Hy-ASR-3.0-preview") {
+            val hy = TencentAsrCategory.HyStream
+            return TencentAsrSelection(hy, defaultModel(hy))
+        }
         val category = categoryById(categoryId)
         if (category != null) {
             val model = models(category).firstOrNull { it.id == wantedModel } ?: defaultModel(category)
