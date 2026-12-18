@@ -343,8 +343,8 @@ internal fun AsrSettingsRouteContent(
                     onEnabledChange = backupState.onEnabledChange,
                     onVendorChange = backupState.onVendorChange,
                     showVendorPicker = showVendorPicker,
-                    showSensitivityPicker = showBackupSensitivityPicker,
-                    showLocalResidencyPicker = showBackupLocalResidencyPicker
+                    onSensitivityChange = backupState.onSensitivityChange,
+                    onLocalResidencyChange = backupState.onLocalResidencyChange
                 )
             }
         }

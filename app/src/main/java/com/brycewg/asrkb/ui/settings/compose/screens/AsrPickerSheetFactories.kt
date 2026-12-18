@@ -9,7 +9,6 @@ import android.content.Context
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AsrVendorRecommendations
-import com.brycewg.asrkb.asr.BackupAsrLocalResidency
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
 import com.brycewg.asrkb.asr.VolcAsrModelCatalog
 import com.brycewg.asrkb.asr.partitionAsrVendorsByConfigured
@@ -67,44 +66,6 @@ internal fun <T> asrValueChoiceSheetState(
     selectedIndex = options.indexOfFirst { valueOf(it) == selectedValue }.coerceAtLeast(0)
 ) { selectedIdx ->
     onSelected(options.getOrNull(selectedIdx)?.let(valueOf) ?: fallbackValue)
-}
-
-internal fun backupSensitivityChoiceSheetState(
-    context: Context,
-    selectedIndex: Int,
-    onSelected: (Int) -> Unit
-): SettingsChoiceSheetState? = asrSimpleChoiceSheetState(
-    context = context,
-    titleResId = R.string.label_backup_asr_timeout_sensitivity,
-    items = listOf(
-        context.getString(R.string.option_backup_asr_timeout_sensitivity_relaxed),
-        context.getString(R.string.option_backup_asr_timeout_sensitivity_balanced),
-        context.getString(R.string.option_backup_asr_timeout_sensitivity_sensitive)
-    ),
-    selectedIndex = selectedIndex,
-    onSelected = onSelected
-)
-
-internal fun backupLocalResidencyChoiceSheetState(
-    context: Context,
-    selected: BackupAsrLocalResidency,
-    onSelected: (BackupAsrLocalResidency) -> Unit
-): SettingsChoiceSheetState? {
-    val options = listOf(
-        BackupAsrLocalResidency.OnDemand,
-        BackupAsrLocalResidency.Resident
-    )
-    return asrSimpleChoiceSheetState(
-        context = context,
-        titleResId = R.string.label_backup_asr_local_residency,
-        items = listOf(
-            context.getString(R.string.option_backup_asr_local_residency_on_demand),
-            context.getString(R.string.option_backup_asr_local_residency_resident)
-        ),
-        selectedIndex = options.indexOf(selected).coerceAtLeast(0)
-    ) { selectedIdx ->
-        onSelected(options.getOrElse(selectedIdx) { BackupAsrLocalResidency.OnDemand })
-    }
 }
 
 internal fun sfFreeAsrModelChoiceSheetState(

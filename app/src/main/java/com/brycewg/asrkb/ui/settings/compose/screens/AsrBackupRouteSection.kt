@@ -26,8 +26,8 @@ internal fun AsrBackupRouteSection(
     onEnabledChange: (Boolean) -> Unit,
     onVendorChange: (AsrVendor) -> Unit,
     showVendorPicker: (Int, AsrVendor, (AsrVendor) -> Unit) -> Unit,
-    showSensitivityPicker: () -> Unit,
-    showLocalResidencyPicker: () -> Unit
+    onSensitivityChange: (Int) -> Unit,
+    onLocalResidencyChange: (BackupAsrLocalResidency) -> Unit
 ) {
     AsrBackupSection(
         uiMode = uiMode,
@@ -45,11 +45,13 @@ internal fun AsrBackupRouteSection(
                 prefs.backupAsrVendor = selected
             }
         },
-        onSensitivityClick = {
-            showSensitivityPicker()
+        onSensitivityChange = { value ->
+            onSensitivityChange(value)
+            prefs.backupAsrTimeoutSensitivity = value
         },
-        onLocalResidencyClick = {
-            showLocalResidencyPicker()
+        onLocalResidencyChange = { value ->
+            onLocalResidencyChange(value)
+            prefs.backupAsrLocalResidency = value
         }
     )
 }

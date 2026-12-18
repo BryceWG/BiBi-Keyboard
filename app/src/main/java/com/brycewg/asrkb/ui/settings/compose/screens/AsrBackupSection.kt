@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.BackupAsrLocalResidency
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 
 @Composable
 internal fun AsrBackupSection(
@@ -22,8 +23,8 @@ internal fun AsrBackupSection(
     localResidency: BackupAsrLocalResidency,
     onEnabledChange: (Boolean) -> Unit,
     onVendorClick: () -> Unit,
-    onSensitivityClick: () -> Unit,
-    onLocalResidencyClick: () -> Unit
+    onSensitivityChange: (Int) -> Unit,
+    onLocalResidencyChange: (BackupAsrLocalResidency) -> Unit
 ) {
     AsrSection(uiMode = uiMode, titleRes = R.string.label_backup_asr_engine) {
         val itemCount = if (enabled) 7 else 1
@@ -44,21 +45,36 @@ internal fun AsrBackupSection(
                 count = itemCount,
                 onClick = onVendorClick
             )
-            AsrValuePreference(
+            AsrDropdownPreference(
+                id = "backup_asr_timeout_sensitivity",
                 titleRes = R.string.label_backup_asr_timeout_sensitivity,
-                value = backupTimeoutSensitivityLabel(sensitivity),
-                uiMode = uiMode,
+                options = listOf(
+                    DropdownOption("0", stringResource(R.string.option_backup_asr_timeout_sensitivity_relaxed)),
+                    DropdownOption("1", stringResource(R.string.option_backup_asr_timeout_sensitivity_balanced)),
+                    DropdownOption("2", stringResource(R.string.option_backup_asr_timeout_sensitivity_sensitive))
+                ),
+                selectedOptionId = sensitivity.toString(),
                 index = 2,
                 count = itemCount,
-                onClick = onSensitivityClick
+                onSelectedOptionChange = { onSensitivityChange(it.toInt()) }
             )
-            AsrValuePreference(
+            AsrDropdownPreference(
+                id = "backup_asr_local_residency",
                 titleRes = R.string.label_backup_asr_local_residency,
-                value = backupLocalResidencyLabel(localResidency),
-                uiMode = uiMode,
+                options = listOf(
+                    DropdownOption(
+                        BackupAsrLocalResidency.OnDemand.id,
+                        stringResource(R.string.option_backup_asr_local_residency_on_demand)
+                    ),
+                    DropdownOption(
+                        BackupAsrLocalResidency.Resident.id,
+                        stringResource(R.string.option_backup_asr_local_residency_resident)
+                    )
+                ),
+                selectedOptionId = localResidency.id,
                 index = 3,
                 count = itemCount,
-                onClick = onLocalResidencyClick
+                onSelectedOptionChange = { onLocalResidencyChange(BackupAsrLocalResidency.fromId(it)) }
             )
             AsrBodyText(
                 uiMode = uiMode,
@@ -80,17 +96,4 @@ internal fun AsrBackupSection(
             )
         }
     }
-}
-
-@Composable
-private fun backupTimeoutSensitivityLabel(value: Int): String = when (value.coerceIn(0, 2)) {
-    0 -> stringResource(R.string.option_backup_asr_timeout_sensitivity_relaxed)
-    2 -> stringResource(R.string.option_backup_asr_timeout_sensitivity_sensitive)
-    else -> stringResource(R.string.option_backup_asr_timeout_sensitivity_balanced)
-}
-
-@Composable
-private fun backupLocalResidencyLabel(value: BackupAsrLocalResidency): String = when (value) {
-    BackupAsrLocalResidency.OnDemand -> stringResource(R.string.option_backup_asr_local_residency_on_demand)
-    BackupAsrLocalResidency.Resident -> stringResource(R.string.option_backup_asr_local_residency_resident)
 }

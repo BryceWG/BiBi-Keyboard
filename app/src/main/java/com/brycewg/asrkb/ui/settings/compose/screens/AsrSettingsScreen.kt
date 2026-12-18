@@ -254,26 +254,6 @@ fun AsrSettingsScreen(
         )
     }
 
-    fun showBackupSensitivityPicker() {
-        choiceSheet = backupSensitivityChoiceSheetState(
-            context = context,
-            selectedIndex = backupSensitivity
-        ) { selectedIdx ->
-            backupSensitivity = selectedIdx.coerceIn(0, 2)
-            prefs.backupAsrTimeoutSensitivity = backupSensitivity
-        }
-    }
-
-    fun showBackupLocalResidencyPicker() {
-        choiceSheet = backupLocalResidencyChoiceSheetState(
-            context = context,
-            selected = backupLocalResidency
-        ) { selected ->
-            backupLocalResidency = selected
-            prefs.backupAsrLocalResidency = selected
-        }
-    }
-
     fun showSfFreeModelPicker() {
         choiceSheet = sfFreeAsrModelChoiceSheetState(
             context = context,
@@ -800,12 +780,12 @@ fun AsrSettingsScreen(
                 vendor = backupAsrVendor,
                 onVendorChange = { backupAsrVendor = it },
                 sensitivity = backupSensitivity,
-                localResidency = backupLocalResidency
+                localResidency = backupLocalResidency,
+                onSensitivityChange = { backupSensitivity = it },
+                onLocalResidencyChange = { backupLocalResidency = it }
             ),
             routeActions = AsrSettingsRouteActions(
                 showVendorPicker = ::showVendorPicker,
-                showBackupSensitivityPicker = ::showBackupSensitivityPicker,
-                showBackupLocalResidencyPicker = ::showBackupLocalResidencyPicker,
                 showSfFreeModelPicker = ::showSfFreeModelPicker,
                 showSfPaidModelPicker = ::showSfPaidModelPicker,
                 showDashModelPicker = ::showDashModelPicker,
