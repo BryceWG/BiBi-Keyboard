@@ -1,6 +1,7 @@
 /** Translation module: user-started foreground model downloads, independent of settings lifetime. */
 package com.brycewg.asrkb.translation
 
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -101,9 +102,10 @@ internal class TranslationDownloadService : Service() {
         private val mutableState = MutableStateFlow(State())
         val state = mutableState.asStateFlow()
 
-        fun start(context: Context) {
-            val intent = Intent(context, TranslationDownloadService::class.java).setAction(ACTION_START)
-            ContextCompat.startForegroundService(context, intent)
+        // Android 15 禁止开机广播启动 dataSync，下载只允许由前台页面发起。
+        fun start(activity: Activity) {
+            val intent = Intent(activity, TranslationDownloadService::class.java).setAction(ACTION_START)
+            ContextCompat.startForegroundService(activity, intent)
             mutableState.value = State(running = true)
         }
 

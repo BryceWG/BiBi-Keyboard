@@ -3,6 +3,7 @@
 
 package com.brycewg.asrkb.ui.settings.compose.screens
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.translation.TranslationDownloadService
@@ -40,6 +42,8 @@ import com.brycewg.asrkb.ui.settings.translation.TranslationSettingsViewModel
 @Composable
 internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
     val context = LocalContext.current
+    val activity = requireNotNull(LocalActivity.current)
+    val startDownload = dropUnlessResumed { TranslationDownloadService.start(activity) }
     val model: TranslationSettingsViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     val download by TranslationDownloadService.state.collectAsStateWithLifecycle()
@@ -248,7 +252,7 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                                     onClick = {
                                         when {
                                             download.running -> TranslationDownloadService.cancel(context)
-                                            else -> TranslationDownloadService.start(context)
+                                            else -> startDownload()
                                         }
                                     }
                                 )
