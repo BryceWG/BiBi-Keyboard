@@ -13,7 +13,7 @@ internal object ImeInsetsResolver {
         val density = resources.displayMetrics.density
         val thresholdPx = (GESTURE_INSET_THRESHOLD_DP * density + 0.5f).toInt()
         return resolveBottomInset(
-            navBarsBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+            navBarsBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()).bottom,
             mandatoryBottom = insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
             tappableBottom = insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom,
             systemGesturesBottom = insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom,

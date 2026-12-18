@@ -10,10 +10,7 @@ package com.brycewg.asrkb.ui.settings.compose.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
@@ -57,10 +54,7 @@ internal fun SettingsDetailScaffold(
         hapticTap()
         onBack()
     }
-    val insets = WindowInsets.safeDrawing
-        .only(WindowInsetsSides.Horizontal)
-        .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-        .union(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom))
+    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
     when (uiMode) {
         BibiUiMode.Material -> {

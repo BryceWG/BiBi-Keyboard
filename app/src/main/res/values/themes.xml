@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ASRKeyboard" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Android 14 及以下由主题提供透明系统栏，页面在系统栏后方绘制背景。 -->
+    <style name="Base.Theme.ASRKeyboard" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.ASRKeyboard" parent="Base.Theme.ASRKeyboard">
         <!-- 确保键盘弹出时界面按键盘高度调整（避免输入框被遮挡） -->
         <item name="android:windowSoftInputMode">adjustResize</item>
         <!-- Android 12+ splash: 浅色白底黑图标、深色黑底白图标 -->
@@ -9,10 +15,14 @@
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
     </style>
 
+    <style name="Theme.ASRKeyboard.ImeWindow" parent="@android:style/Theme.Material.InputMethod">
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <style name="Theme.ASRKeyboard.Ime" parent="Theme.Material3.DayNight.NoActionBar">
     </style>
 
-    <style name="Theme.ASRKeyboard.Transparent" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.ASRKeyboard.Transparent" parent="Base.Theme.ASRKeyboard">
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>

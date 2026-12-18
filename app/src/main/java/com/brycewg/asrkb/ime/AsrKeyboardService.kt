@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -102,6 +103,13 @@ class AsrKeyboardService :
 
         /** 收起后切换输入法时，异步重试拉起软键盘的延迟序列 */
         private val RESHOW_SOFT_INPUT_DELAYS_MS = longArrayOf(32L, 120L, 280L)
+    }
+
+    init {
+        // SoftInputWindow 在 onCreate 时使用独立主题，键盘 View 的主题只影响内容。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            setTheme(R.style.Theme_ASRKeyboard_ImeWindow)
+        }
     }
 
     override fun attachBaseContext(newBase: android.content.Context?) {

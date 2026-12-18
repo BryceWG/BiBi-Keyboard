@@ -12,7 +12,9 @@ import android.view.Window
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updatePadding
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.BibiViewThemes
 
@@ -31,8 +33,6 @@ internal class ImeThemeStyler(private val prefs: Prefs) {
     ) {
         val color = resolveKeyboardBackgroundColor(ctx)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = color
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
@@ -45,7 +45,9 @@ internal class ImeThemeStyler(private val prefs: Prefs) {
         rootView: View,
         onSystemBarsBottomInsetChanged: (bottom: Int) -> Unit
     ) {
-        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, windowInsets ->
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, windowInsets ->
+            val safe = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.updatePadding(left = safe.left, right = safe.right)
             val bottom = ImeInsetsResolver.resolveBottomInset(windowInsets, rootView.resources)
             onSystemBarsBottomInsetChanged(bottom)
             windowInsets

@@ -20,7 +20,8 @@ object LocaleHelper {
     fun wrap(newBase: Context): Context {
         val locales = resolveLocales(newBase)
         if (locales.isEmpty) return newBase
-        val config = Configuration(newBase.resources.configuration)
+        // 只覆盖语言，避免输入法旋转后仍使用创建服务时的方向和屏幕尺寸。
+        val config = Configuration()
         applyLocales(config, locales)
         return newBase.createConfigurationContext(config)
     }
