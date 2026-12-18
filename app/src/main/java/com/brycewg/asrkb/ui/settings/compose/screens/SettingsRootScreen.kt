@@ -16,6 +16,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -25,7 +26,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,38 +71,64 @@ fun SettingsRootScreen(
         }
     }
 
-    val currentRoute = uiState.backStack.last()
-    val transitionState = remember(currentRoute, uiState.backStack.size) {
+    val backStack = uiState.backStack
+    val currentRoute = backStack.last()
+    val transitionState = remember(currentRoute, backStack.size) {
         SettingsRouteTransitionState(
             route = currentRoute,
-            depth = uiState.backStack.lastIndex
+            depth = backStack.lastIndex
         )
     }
+    // 进入子页后原页面会离开组合，按 route+depth 缓存可保存状态以恢复滚动位置；
+    // 页面离开返回栈后再移除，重新进入时从头开始。
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val trackedStateKeys = remember { mutableSetOf<String>() }
+    val routeTransition = updateTransition(targetState = transitionState, label = "SettingsRoute")
+    LaunchedEffect(backStack, routeTransition.currentState, routeTransition.isRunning) {
+        if (routeTransition.isRunning || routeTransition.currentState != transitionState) {
+            return@LaunchedEffect
+        }
+        val activeStateKeys = backStack.mapIndexed { index, route ->
+            settingsRouteStateKey(route, index)
+        }.toSet()
+        trackedStateKeys
+            .filterNot { it in activeStateKeys }
+            .forEach { key ->
+                saveableStateHolder.removeState(key)
+                trackedStateKeys.remove(key)
+            }
+    }
 
-    AnimatedContent(
-        targetState = transitionState,
+    routeTransition.AnimatedContent(
         transitionSpec = { settingsRouteTransitionSpec() },
-        contentKey = { it.route },
-        label = "SettingsRouteContent"
+        contentKey = { it.route }
     ) { target ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(blockRouteInputDuringTransition())
-        ) {
-            CompositionLocalProvider(LocalSettingsHighlightTarget provides uiState.highlightTargetId) {
-                SettingsRouteContent(
-                    route = target.route,
-                    uiState = uiState,
-                    hasUpdateAvailable = hasUpdateAvailable,
-                    onSelectTab = onSelectTab,
-                    onPushRoute = onPushRoute,
-                    onOpenRoute = onOpenRoute,
-                    onPopRoute = onPopRoute,
-                    onSetUiMode = onSetUiMode,
-                    onSetThemeMode = onSetThemeMode,
-                    actions = actions
-                )
+        val stateKey = settingsRouteStateKey(target.route, target.depth)
+        trackedStateKeys += stateKey
+        key(stateKey) {
+            saveableStateHolder.SaveableStateProvider(stateKey) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(blockRouteInputDuringTransition())
+                ) {
+                    CompositionLocalProvider(
+                        LocalSettingsHighlightTarget provides uiState.highlightTargetId
+                    ) {
+                        SettingsRouteContent(
+                            route = target.route,
+                            uiState = uiState,
+                            hasUpdateAvailable = hasUpdateAvailable,
+                            onSelectTab = onSelectTab,
+                            onPushRoute = onPushRoute,
+                            onOpenRoute = onOpenRoute,
+                            onPopRoute = onPopRoute,
+                            onSetUiMode = onSetUiMode,
+                            onSetThemeMode = onSetThemeMode,
+                            actions = actions
+                        )
+                    }
+                }
             }
         }
     }
@@ -267,6 +297,8 @@ private data class SettingsRouteTransitionState(
     val route: BibiSettingsRoute,
     val depth: Int
 )
+
+private fun settingsRouteStateKey(route: BibiSettingsRoute, depth: Int): String = "${route.id}#$depth"
 
 private fun AnimatedContentTransitionScope<SettingsRouteTransitionState>.settingsRouteTransitionSpec(): ContentTransform {
     if (targetState.depth == initialState.depth) {
