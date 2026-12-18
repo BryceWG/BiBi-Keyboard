@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -47,7 +46,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
@@ -55,9 +53,7 @@ import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalBibiSettingsDark
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import com.brycewg.asrkb.ui.settings.compose.core.settingsSegmentedItemShape
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.RadioButton as MiuixRadioButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -209,18 +205,10 @@ private fun MiuixChoiceSheet(
         insideMargin = DpSize(0.dp, 0.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            MiuixText(
+            MiuixDialogTitle(
                 text = state.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        top = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
-                        bottom = SettingsLayoutMetrics.SheetTitleBottomPadding
-                    ),
-                color = MiuixTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium,
-                style = MiuixTheme.textStyles.title4
+                topPadding = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
+                horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
             )
             ChoiceSheetList(
                 state = state,
@@ -246,7 +234,7 @@ private fun ChoiceSheetList(
     if (visibleGroups.isEmpty()) return
     SettingsSheetLazyColumn(
         uiMode = uiMode,
-        contentPadding = PaddingValues(0.dp)
+        contentPadding = PaddingValues(bottom = SettingsLayoutMetrics.SheetBottomPadding)
     ) {
         state.header?.let { header ->
             item("choice-header") { header(uiMode) }
@@ -311,44 +299,43 @@ internal fun SettingsChoiceItemRow(
     uiMode: BibiUiMode,
     index: Int,
     count: Int,
-    miuixInsideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
+    miuixInsideMargin: PaddingValues = SettingsLayoutMetrics.PreferenceRowInsideMargin,
     onClick: () -> Unit
 ) {
     when (uiMode) {
-        BibiUiMode.Material -> Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = SettingsLayoutMetrics.MaterialSectionItemSpacing)
-                .selectable(
+        BibiUiMode.Material -> {
+            MaterialChoiceSurface(
+                index = index,
+                count = count,
+                color = MaterialTheme.colorScheme.surfaceColorAtElevation(SettingsLayoutMetrics.MaterialSectionElevation),
+                selection = Modifier.selectable(
                     selected = selected,
                     role = Role.RadioButton,
                     onClick = onClick
-                ),
-            shape = settingsSegmentedItemShape(index, count),
-            color = MaterialTheme.colorScheme.surfaceColorAtElevation(SettingsLayoutMetrics.MaterialSectionElevation),
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            ListItem(
-                modifier = Modifier.heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight),
-                headlineContent = { ChoiceTitle(item = item, uiMode = uiMode, selected = selected) },
-                supportingContent = item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
-                    { ChoiceTags(tags = tags) }
-                },
-                trailingContent = {
-                    RadioButton(
-                        selected = selected,
-                        onClick = null
-                    )
-                },
-                overlineContent = null,
-                leadingContent = null,
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    supportingColor = MaterialTheme.colorScheme.outline
-                ),
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp
-            )
+                )
+            ) { itemModifier ->
+                ListItem(
+                    modifier = itemModifier,
+                    headlineContent = { ChoiceTitle(item = item, uiMode = uiMode, selected = selected) },
+                    supportingContent = item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
+                        { ChoiceTags(tags = tags) }
+                    },
+                    trailingContent = {
+                        RadioButton(
+                            selected = selected,
+                            onClick = null
+                        )
+                    },
+                    overlineContent = null,
+                    leadingContent = null,
+                    colors = ListItemDefaults.colors(
+                        containerColor = Color.Transparent,
+                        supportingColor = MaterialTheme.colorScheme.outline
+                    ),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
+                )
+            }
         }
 
         BibiUiMode.Miuix -> if (item.recommended) {

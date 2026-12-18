@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +24,7 @@ import com.brycewg.asrkb.ime.layout.RecordingLayoutButtons
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceItem
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceItemRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
@@ -33,8 +33,6 @@ import com.brycewg.asrkb.ui.settings.compose.components.animateSettingsDialogExi
 import com.brycewg.asrkb.ui.settings.compose.components.rememberSettingsDialogExitController
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 @Composable
@@ -75,7 +73,6 @@ internal fun RecordingPromptButtonDialog(
                 .heightIn(max = SettingsLayoutMetrics.DialogContentMaxHeight)
                 .verticalScroll(rememberScrollState())
                 .selectableGroup()
-                .padding(vertical = 8.dp)
         ) {
             presets.forEachIndexed { index, preset ->
                 SettingsChoiceItemRow(
@@ -84,12 +81,7 @@ internal fun RecordingPromptButtonDialog(
                     uiMode = uiMode,
                     index = index,
                     count = presets.size,
-                    miuixInsideMargin = PaddingValues(
-                        start = DialogDefaults.insideMargin.width,
-                        end = DialogDefaults.insideMargin.width,
-                        top = BasicComponentDefaults.InsideMargin.calculateTopPadding(),
-                        bottom = BasicComponentDefaults.InsideMargin.calculateBottomPadding()
-                    ),
+                    miuixInsideMargin = SettingsLayoutMetrics.PreferenceRowInsideMargin,
                     onClick = { selectedId = preset.id }
                 )
             }
@@ -104,22 +96,26 @@ internal fun RecordingPromptButtonDialog(
                 onDismissRequest = { exit.dismiss(onDismiss) },
                 modifier = Modifier.graphicsLayer(alpha = alpha),
                 text = fields,
+                contentHorizontalPadding = 0.dp,
                 buttons = { SettingsDialogActionRow(uiMode = uiMode, actions = actions) }
             )
         }
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = dialogTitle,
-            // 列表的点击反馈铺满弹窗；内容留白由行和底部按钮各自提供。
-            insideMargin = DpSize(0.dp, DialogDefaults.insideMargin.height),
+            // 列表的点击反馈铺满弹窗；内容留白由标题、行和底部按钮各自提供。
+            insideMargin = DpSize(0.dp, SettingsLayoutMetrics.ComponentSpacing),
             onDismissRequest = { exit.dismiss(onDismiss) },
             onDismissFinished = exit::finish
         ) {
+            MiuixDialogTitle(
+                text = dialogTitle,
+                horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
+            )
             fields()
             SettingsDialogActionRow(
                 uiMode = uiMode,
                 actions = actions,
-                modifier = Modifier.padding(horizontal = DialogDefaults.insideMargin.width)
+                contentPadding = PaddingValues(horizontal = SettingsLayoutMetrics.ComponentSpacing)
             )
         }
     }

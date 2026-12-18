@@ -21,7 +21,6 @@ import com.brycewg.asrkb.store.BackupSection
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 @Composable
@@ -33,7 +32,8 @@ internal fun BackupDialog(
 ) {
     var selected by remember { mutableStateOf(setOf(BackupSection.Application)) }
     var password by remember { mutableStateOf("") }
-    val horizontalInset = if (uiMode == BibiUiMode.Miuix) DialogDefaults.insideMargin.width else 0.dp
+    val spacing = SettingsLayoutMetrics.ComponentSpacing
+    val horizontalInset = spacing
     val exit = rememberSettingsDialogExitController()
     val title = stringResource(if (exporting) R.string.btn_export_to_file else R.string.backup_unlock)
     val cancel = SettingsDialogAction(stringResource(R.string.btn_cancel), { exit.dismiss(onDismiss) })
@@ -82,8 +82,8 @@ internal fun BackupDialog(
                 contentPadding = PaddingValues(
                     start = horizontalInset,
                     end = horizontalInset,
-                    top = 8.dp,
-                    bottom = if (uiMode == BibiUiMode.Miuix) SettingsLayoutMetrics.DialogActionButtonSpacing else 8.dp
+                    top = if (exporting) spacing else 0.dp,
+                    bottom = if (uiMode == BibiUiMode.Miuix) spacing else 0.dp
                 ),
                 keyboardType = KeyboardType.Password,
                 password = true,
@@ -101,23 +101,28 @@ internal fun BackupDialog(
                 onDismissRequest = cancel.onClick,
                 modifier = Modifier.graphicsLayer(alpha = alpha),
                 text = { Content() },
-                buttons = { SettingsDialogActionRow(uiMode, listOf(cancel, confirm)) }
+                contentHorizontalPadding = 0.dp,
+                buttons = { SettingsDialogActionRow(uiMode, listOf(cancel, confirm), spacing = spacing) }
             )
         }
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = cancel.onClick,
-            insideMargin = DpSize(0.dp, DialogDefaults.insideMargin.height),
+            insideMargin = DpSize(0.dp, spacing),
             onDismissFinished = exit::finish
         ) {
             Column {
+                MiuixDialogTitle(
+                    text = title,
+                    horizontalPadding = horizontalInset
+                )
                 Content(Modifier.weight(1f, fill = false))
                 SettingsDialogActionRow(
                     uiMode,
                     listOf(cancel, confirm),
-                    contentPadding = PaddingValues(horizontal = horizontalInset)
+                    contentPadding = PaddingValues(horizontal = horizontalInset),
+                    spacing = spacing
                 )
             }
         }

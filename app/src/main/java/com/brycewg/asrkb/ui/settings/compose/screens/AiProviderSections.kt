@@ -27,6 +27,7 @@ import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.apiKey
 import com.brycewg.asrkb.ui.settings.ai.AiPostSettingsViewModel
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 
 @Composable
@@ -123,10 +124,15 @@ internal fun TypeSafeLlmSection(
             )
         }
     }
-    AiBodyText(uiMode = uiMode, textRes = R.string.helper_prompt_selection_jev_only)
+    AiBodyText(
+        uiMode = uiMode,
+        textRes = R.string.helper_prompt_selection_jev_only,
+        index = index,
+        count = primaryGroupCount
+    )
 }
 
-/** TypeSafe 渠道主配置组行数：渠道 + API Key + [账号 ID / endpoint] + 模型 [+ 自定义模型]。 */
+/** TypeSafe 渠道主配置组行数：渠道 + API Key + [账号 ID / endpoint] + 模型 [+ 自定义模型] + 说明。 */
 internal fun typeSafeLlmPrimaryItemCount(
     channel: JevClassifierProvider,
     customModelInputVisible: Boolean
@@ -139,7 +145,7 @@ internal fun typeSafeLlmPrimaryItemCount(
         JevClassifierProvider.OPENROUTER -> 3
         JevClassifierProvider.CLOUDFLARE, JevClassifierProvider.CUSTOM -> 4
     }
-    return base + if (channel != JevClassifierProvider.CUSTOM && customModelInputVisible) 1 else 0
+    return base + (if (channel != JevClassifierProvider.CUSTOM && customModelInputVisible) 1 else 0) + 1
 }
 
 private fun setJevApiKey(prefs: Prefs, provider: JevClassifierProvider, value: String) {
@@ -215,12 +221,17 @@ internal fun SfFreeLlmSection(
     AiActionPreference(
         id = "more_params",
         titleRes = R.string.label_llm_more_params,
-        index = itemIndex,
+        index = itemIndex++,
         count = itemCount,
         onClick = onShowAdvancedParams
     )
-    AiBodyText(uiMode = uiMode, textRes = R.string.sf_free_register_hint)
-    AiButtonRow(uiMode = uiMode) {
+    AiBodyText(
+        uiMode = uiMode,
+        textRes = R.string.sf_free_register_hint,
+        index = itemIndex++,
+        count = itemCount
+    )
+    AiButtonRow(uiMode = uiMode, index = itemIndex++, count = itemCount) {
         AiButton(uiMode = uiMode, textRes = R.string.btn_get_api_key, onClick = actions.onOpenRegister)
         AiButton(
             uiMode = uiMode,
@@ -230,8 +241,13 @@ internal fun SfFreeLlmSection(
         )
     }
     if (sfUseFreeService) {
-        AiBodyText(uiMode = uiMode, textRes = R.string.sf_free_service_desc)
-        SiliconFlowPoweredByImage()
+        AiBodyText(
+            uiMode = uiMode,
+            textRes = R.string.sf_free_service_desc,
+            index = itemIndex++,
+            count = itemCount
+        )
+        SiliconFlowPoweredByImage(index = itemIndex, count = itemCount)
     }
 }
 
@@ -288,11 +304,11 @@ internal fun BuiltinLlmSection(
     AiActionPreference(
         id = "more_params",
         titleRes = R.string.label_llm_more_params,
-        index = itemIndex,
+        index = itemIndex++,
         count = itemCount,
         onClick = onShowAdvancedParams
     )
-    AiButtonRow(uiMode = uiMode) {
+    AiButtonRow(uiMode = uiMode, index = itemIndex, count = itemCount) {
         if (vendor.registerUrl.isNotBlank()) {
             AiButton(uiMode = uiMode, textRes = R.string.btn_llm_register, onClick = onOpenRegister)
         }
@@ -402,11 +418,11 @@ internal fun CustomLlmSection(
     AiActionPreference(
         id = "more_params",
         titleRes = R.string.label_llm_more_params,
-        index = itemIndex,
+        index = itemIndex++,
         count = itemCount,
         onClick = onShowAdvancedParams
     )
-    AiButtonRow(uiMode = uiMode) {
+    AiButtonRow(uiMode = uiMode, index = itemIndex, count = itemCount) {
         AiButton(uiMode = uiMode, textRes = R.string.btn_llm_add_profile, onClick = onAddProfile)
         AiButton(uiMode = uiMode, textRes = R.string.btn_llm_delete_profile, onClick = onDeleteProfile)
         AiButton(
@@ -431,7 +447,9 @@ internal fun ReasoningSection(
     onOnJsonChange: (String) -> Unit,
     onOffJsonChange: (String) -> Unit,
     index: Int,
-    count: Int
+    count: Int,
+    sliderTopPadding: androidx.compose.ui.unit.Dp? = null,
+    sliderBottomPadding: androidx.compose.ui.unit.Dp? = null
 ) {
     val alwaysLabel = stringResource(
         if (alwaysUsesReasoning) R.string.value_ai_reasoning_higher_effort else R.string.value_ai_reasoning_always
@@ -457,6 +475,8 @@ internal fun ReasoningSection(
         uiMode = uiMode,
         index = index,
         count = count,
+        topPadding = sliderTopPadding,
+        bottomPadding = sliderBottomPadding,
         onValueChange = { pos -> onThresholdChange(LlmReasoningThreshold.fromSlider(pos)) }
     )
     AiBodyText(
@@ -465,7 +485,8 @@ internal fun ReasoningSection(
             R.string.helper_ai_reasoning_effort_threshold
         } else {
             R.string.helper_ai_reasoning_threshold
-        }
+        },
+        bottomPadding = SettingsLayoutMetrics.ComponentSpacing
     )
     var itemIndex = 0
     val itemCount = 1 + (if (customParamsEnabled) 2 else 0)
@@ -518,8 +539,14 @@ internal data class AiVendorActions(
 
 internal fun sfFreeLlmPrimaryItemCount(sfUseFreeService: Boolean, customModelInputVisible: Boolean): Int = 3 +
     (if (!sfUseFreeService) 1 else 0) +
-    (if (customModelInputVisible) 1 else 0)
+    (if (customModelInputVisible) 1 else 0) +
+    2 +
+    (if (sfUseFreeService) 2 else 0)
 
-internal fun builtinLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 3 + (if (customModelInputVisible) 1 else 0)
+internal fun builtinLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 3 +
+    (if (customModelInputVisible) 1 else 0) +
+    1
 
-internal fun customLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 6 + (if (customModelInputVisible) 1 else 0)
+internal fun customLlmPrimaryItemCount(customModelInputVisible: Boolean): Int = 6 +
+    (if (customModelInputVisible) 1 else 0) +
+    1

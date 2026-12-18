@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -121,8 +122,7 @@ internal fun SettingsNoticeDialog(
                         state = visibleState,
                         uiMode = uiMode,
                         dontShowAgain = dontShowAgain,
-                        onDontShowAgainChange = { dontShowAgain = it },
-                        modifier = Modifier.padding(bottom = SettingsLayoutMetrics.SheetBottomPadding)
+                        onDontShowAgainChange = { dontShowAgain = it }
                     )
                 },
                 buttons = {
@@ -142,10 +142,11 @@ internal fun SettingsNoticeDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = visibleState.title,
             onDismissRequest = ::dismissByScrim,
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = visibleState.title)
             NoticeDialogContent(
                 state = visibleState,
                 uiMode = uiMode,

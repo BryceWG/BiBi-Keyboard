@@ -8,24 +8,22 @@
 package com.brycewg.asrkb.ui.settings.compose.screens
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionBodyText
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun BackupScaffold(
@@ -53,22 +51,15 @@ internal fun BackupSection(
 }
 
 @Composable
-internal fun BackupBodyText(text: String, uiMode: BibiUiMode) {
-    when (uiMode) {
-        BibiUiMode.Material -> Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        BibiUiMode.Miuix -> MiuixText(
-            text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.footnote1
-        )
-    }
+internal fun BackupBodyText(
+    text: String,
+    uiMode: BibiUiMode,
+    index: Int = 0,
+    count: Int = 1,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = SettingsLayoutMetrics.ComponentSpacing
+) {
+    SettingsSectionBodyText(uiMode, text, index, count, topPadding, bottomPadding)
 }
 
 @Composable
@@ -81,7 +72,9 @@ internal fun BackupTextField(
     password: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     index: Int = 0,
-    count: Int = 1
+    count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null
 ) {
     SettingsTextField(
         uiMode = uiMode,
@@ -93,7 +86,9 @@ internal fun BackupTextField(
         keyboardType = keyboardType,
         visualTransformation = if (password) null else visualTransformation,
         index = index,
-        count = count
+        count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding
     )
 }
 

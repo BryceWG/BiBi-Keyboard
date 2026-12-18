@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
@@ -60,7 +61,8 @@ private fun MiuixTestInputSheet(onDismiss: () -> Unit) {
         show = show,
         title = stringResource(R.string.label_test_input),
         onDismissRequest = { show = false },
-        onDismissFinished = onDismiss
+        onDismissFinished = onDismiss,
+        insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, 0.dp)
     ) {
         TestInputTextField(
             uiMode = BibiUiMode.Miuix,
@@ -100,6 +102,14 @@ private fun TestInputTextField(
         minLines = 3,
         maxLines = 8,
         keyboardOptions = keyboardOptions,
-        contentPadding = PaddingValues(0.dp)
+        materialContainer = false,
+        applyEdgePadding = false,
+        contentPadding = PaddingValues(
+            horizontal = if (uiMode == BibiUiMode.Material) {
+                SettingsLayoutMetrics.ComponentSpacing
+            } else {
+                0.dp
+            }
+        )
     )
 }

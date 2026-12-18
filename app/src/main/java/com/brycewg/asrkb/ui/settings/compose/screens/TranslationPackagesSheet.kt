@@ -34,7 +34,6 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsSheetLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -52,9 +51,24 @@ internal fun TranslationPackagesSheet(
 ) {
     val title = stringResource(R.string.translation_manage_packages)
     val content: @Composable () -> Unit = {
-        SettingsSheetLazyColumn(uiMode = uiMode, contentPadding = PaddingValues(0.dp)) {
+        SettingsSheetLazyColumn(
+            uiMode = uiMode,
+            contentPadding = PaddingValues(
+                bottom = if (uiMode == BibiUiMode.Miuix) {
+                    SettingsLayoutMetrics.SheetBottomPadding
+                } else {
+                    0.dp
+                }
+            )
+        ) {
             if (packs.isEmpty()) {
-                item { AsrBodyText(uiMode = uiMode, text = stringResource(R.string.translation_no_packages)) }
+                item {
+                    AsrBodyText(
+                        uiMode = uiMode,
+                        text = stringResource(R.string.translation_no_packages),
+                        bottomPadding = 0.dp
+                    )
+                }
             }
             items(packs.sortedBy { languageName(it.source) + languageName(it.target) }, key = { "${it.id}-${it.version}" }) { pack ->
                 val name = "${languageName(pack.source)} → ${languageName(pack.target)}"
@@ -66,9 +80,15 @@ internal fun TranslationPackagesSheet(
                     onDelete(pack)
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(
-                        if (uiMode == BibiUiMode.Miuix) BasicComponentDefaults.InsideMargin else PaddingValues(vertical = 12.dp)
-                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            if (uiMode == BibiUiMode.Miuix) {
+                                SettingsLayoutMetrics.PreferenceRowInsideMargin
+                            } else {
+                                PaddingValues(horizontal = SettingsLayoutMetrics.SheetHorizontalPadding, vertical = 12.dp)
+                            }
+                        ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -96,7 +116,7 @@ internal fun TranslationPackagesSheet(
         }
     }
     when (uiMode) {
-        BibiUiMode.Material -> MaterialSettingsSheetScaffold(title = title, onDismiss = onDismiss, bottomPadding = 0.dp) { content() }
+        BibiUiMode.Material -> MaterialSettingsSheetScaffold(title = title, onDismiss = onDismiss) { content() }
         BibiUiMode.Miuix -> {
             var show by remember { mutableStateOf(true) }
             OverlayDialog(
@@ -108,7 +128,9 @@ internal fun TranslationPackagesSheet(
                 MiuixText(
                     title,
                     modifier = Modifier.fillMaxWidth().padding(
+                        start = SettingsLayoutMetrics.ComponentSpacing,
                         top = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
+                        end = SettingsLayoutMetrics.ComponentSpacing,
                         bottom = SettingsLayoutMetrics.SheetTitleBottomPadding
                     ),
                     style = MiuixTheme.textStyles.title4,

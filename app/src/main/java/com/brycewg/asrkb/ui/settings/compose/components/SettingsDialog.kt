@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -246,11 +247,12 @@ private fun MiuixMessageDialog(
 ) {
     OverlayDialog(
         show = show,
-        title = state.title,
-        summary = state.message,
         onDismissRequest = onDismiss,
-        onDismissFinished = onDismissFinished
+        onDismissFinished = onDismissFinished,
+        insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
     ) {
+        MiuixDialogTitle(text = state.title)
+        MiuixDialogSummary(text = state.message)
         SettingsDialogActionRow(
             uiMode = BibiUiMode.Miuix,
             actions = listOfNotNull(
@@ -283,10 +285,11 @@ private fun MiuixLongTextDialog(
 ) {
     OverlayDialog(
         show = show,
-        title = state.title,
         onDismissRequest = onDismiss,
-        onDismissFinished = onDismissFinished
+        onDismissFinished = onDismissFinished,
+        insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
     ) {
+        MiuixDialogTitle(text = state.title)
         LicenseTextContent(
             text = state.text,
             uiMode = BibiUiMode.Miuix,
@@ -329,6 +332,7 @@ private fun MaterialProgressDialog(
                 )
             }
         },
+        hasButtons = state.cancelText != null,
         buttons = {
             progressCancelAction(state, onDismiss)?.let { action ->
                 MaterialSettingsDialogButtonRow(actions = listOf(action))
@@ -344,7 +348,8 @@ private fun MiuixProgressDialog(
 ) {
     OverlayDialog(
         show = true,
-        onDismissRequest = null
+        onDismissRequest = null,
+        insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
     ) {
         Row(
             modifier = Modifier

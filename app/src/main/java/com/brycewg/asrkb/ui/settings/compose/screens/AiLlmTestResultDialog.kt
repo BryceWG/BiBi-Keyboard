@@ -27,12 +27,14 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
 import com.brycewg.asrkb.ui.settings.compose.components.TimingBarInterval
@@ -104,8 +106,7 @@ internal fun AiLlmTestResultDialog(
                 text = {
                     AiLlmTestResultContent(
                         state = visibleState,
-                        uiMode = uiMode,
-                        modifier = Modifier.padding(bottom = SettingsLayoutMetrics.SheetBottomPadding)
+                        uiMode = uiMode
                     )
                 },
                 buttons = {
@@ -124,10 +125,11 @@ internal fun AiLlmTestResultDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = ::dismiss,
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
             AiLlmTestResultContent(
                 state = visibleState,
                 uiMode = uiMode,

@@ -140,6 +140,8 @@ internal fun FloatingMenuEditorScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                 modifier = Modifier
                     .background(background)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(top = SettingsLayoutMetrics.ComponentSpacing),
+                bottomPadding = SettingsLayoutMetrics.ComponentSpacing
             ) {
                 SettingsActionButton(
                     uiMode = uiMode,
@@ -159,7 +161,7 @@ internal fun FloatingMenuEditorScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
             miuixScrollModifier = scrollModifier,
             contentPadding = SettingsLayoutMetrics.PageContentPadding,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing),
             state = listState
         ) {
             itemsIndexed(layout.order, key = { _, action -> action.id }) { index, action ->
@@ -245,7 +247,12 @@ private fun FloatingMenuEditorRow(
                         role = Role.Checkbox,
                         onValueChange = onToggle
                     )
-                    .padding(start = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(
+                        start = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
+                        end = 8.dp,
+                        top = SettingsLayoutMetrics.SettingsPreferenceVerticalPadding,
+                        bottom = SettingsLayoutMetrics.SettingsPreferenceVerticalPadding
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.SettingsPreferenceIconSpacing),
                 verticalAlignment = Alignment.CenterVertically
             ) {

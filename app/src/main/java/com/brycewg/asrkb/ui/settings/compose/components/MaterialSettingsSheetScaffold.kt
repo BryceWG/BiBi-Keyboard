@@ -61,12 +61,12 @@ internal fun MaterialSettingsSheetScaffold(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = SettingsLayoutMetrics.SheetHorizontalPadding)
                 .padding(bottom = bottomPadding)
         ) {
             title?.let {
                 Text(
                     text = it,
+                    modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.SheetHorizontalPadding),
                     style = MaterialTheme.typography.titleLarge
                 )
                 Spacer(modifier = Modifier.height(SettingsLayoutMetrics.SheetTitleBottomPadding))

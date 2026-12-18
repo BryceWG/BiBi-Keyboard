@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.normalizeDownloadMirrorPrefix
 import com.brycewg.asrkb.ui.DownloadSourceConfig
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsSheetScaffold
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
@@ -55,9 +57,16 @@ internal fun OtherDownloadMirrorDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(
+                    horizontal = if (uiMode == BibiUiMode.Material) {
+                        SettingsLayoutMetrics.ComponentSpacing
+                    } else {
+                        0.dp
+                    }
+                )
                 .heightIn(max = SettingsLayoutMetrics.SheetContentMaxHeight)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             SettingsTextField(
                 uiMode = uiMode,
@@ -118,14 +127,11 @@ internal fun OtherDownloadMirrorDialog(
             val exit = rememberSettingsDialogExitController()
             OverlayDialog(
                 show = exit.show,
-                title = title,
-                insideMargin = DpSize(
-                    SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
-                    SettingsLayoutMetrics.DialogContentBottomPadding
-                ),
+                insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing),
                 onDismissRequest = { exit.dismiss(onDismiss) },
                 onDismissFinished = exit::finish
             ) {
+                MiuixDialogTitle(text = title)
                 Content { action ->
                     exit.dismiss {
                         action()

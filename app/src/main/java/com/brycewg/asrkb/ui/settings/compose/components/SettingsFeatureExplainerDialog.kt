@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
@@ -177,8 +178,7 @@ internal fun SettingsFeatureExplainerDialog(
                         state = visibleState,
                         uiMode = uiMode,
                         dontShowAgain = dontShowAgain,
-                        onDontShowAgainChange = { dontShowAgain = it },
-                        modifier = Modifier.padding(bottom = SettingsLayoutMetrics.SheetBottomPadding)
+                        onDontShowAgainChange = { dontShowAgain = it }
                     )
                 },
                 buttons = {
@@ -200,10 +200,11 @@ internal fun SettingsFeatureExplainerDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = visibleState.title,
             onDismissRequest = ::dismissByScrim,
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = visibleState.title)
             FeatureExplainerContent(
                 state = visibleState,
                 uiMode = uiMode,

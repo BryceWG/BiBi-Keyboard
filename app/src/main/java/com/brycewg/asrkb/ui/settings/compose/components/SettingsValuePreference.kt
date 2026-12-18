@@ -10,6 +10,7 @@ package com.brycewg.asrkb.ui.settings.compose.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.IconButton as MaterialIconButton
@@ -78,7 +79,9 @@ internal fun SettingsValuePreference(
                     null
                 }
             MaterialListItem(
-                modifier = Modifier.heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight),
+                modifier = Modifier
+                    .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
+                    .padding(horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment),
                 headlineContent = { MaterialText(stringResource(titleRes)) },
                 supportingContent = { MaterialText(value) },
                 trailingContent = materialTrailingContent,
@@ -89,6 +92,7 @@ internal fun SettingsValuePreference(
         BibiUiMode.Miuix -> MiuixArrowPreference(
             title = stringResource(titleRes),
             summary = value,
+            insideMargin = SettingsLayoutMetrics.PreferenceRowInsideMargin,
             endActions = {
                 if (trailingActionIcon != null && trailingClickWithHaptic != null) {
                     MiuixIconButton(

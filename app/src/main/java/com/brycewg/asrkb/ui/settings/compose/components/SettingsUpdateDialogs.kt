@@ -30,6 +30,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.brycewg.asrkb.LocaleHelper
@@ -185,15 +186,16 @@ private fun UpdateResultDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = { exit.dismiss(onDismiss) },
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
             UpdateMessageContent(
                 result = result,
                 hasUpdate = hasUpdate,
                 uiMode = uiMode,
-                modifier = Modifier.padding(bottom = 16.dp)
+                modifier = Modifier.padding(bottom = SettingsLayoutMetrics.DialogContentBottomPadding)
             )
             UpdateResultActions(
                 uiMode = uiMode,
@@ -279,10 +281,11 @@ private fun UpdateFailedDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = { exit.dismiss(onDismiss) },
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
             SettingsDialogActionRow(
                 uiMode = BibiUiMode.Miuix,
                 actions = listOf(
@@ -315,7 +318,7 @@ private fun UpdateMessageContent(
             .fillMaxWidth()
             .heightIn(max = SettingsLayoutMetrics.DialogContentMaxHeight)
             .verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val versionMessage = if (hasUpdate) {

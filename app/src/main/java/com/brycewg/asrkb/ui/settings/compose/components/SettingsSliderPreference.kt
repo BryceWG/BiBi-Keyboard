@@ -10,6 +10,7 @@
 package com.brycewg.asrkb.ui.settings.compose.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -56,6 +59,8 @@ internal fun SettingsSliderPreference(
     highlightId: String? = null,
     index: Int = 0,
     count: Int = 1,
+    topPadding: Dp? = null,
+    bottomPadding: Dp? = null,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -82,22 +87,33 @@ internal fun SettingsSliderPreference(
         latestOnValueChangeFinished(committed)
         hapticTap()
     }
-    val sliderBottomPadding = if (index == count - 1) {
-        SettingsLayoutMetrics.SliderLastItemBottomPadding
-    } else {
-        SettingsLayoutMetrics.SliderBottomPadding
-    }
     val displayLabel = valueLabel(sliderValue)
     val sliderA11yModifier = Modifier.semantics { stateDescription = displayLabel }
-    val content: @Composable () -> Unit = {
-        when (uiMode) {
-            BibiUiMode.Material -> SettingsMaterialItemSurface(index = index, count = count) {
-                SettingsControlLabel(
-                    uiMode = uiMode,
-                    title = title,
-                    value = displayLabel
-                )
-                Slider(
+    val itemBody: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    top = topPadding ?: if (index <= 0) {
+                        SettingsLayoutMetrics.ComponentSpacing
+                    } else {
+                        SettingsLayoutMetrics.SliderBottomPadding
+                    },
+                    bottom = bottomPadding ?: if (index >= count - 1) {
+                        SettingsLayoutMetrics.SliderLastItemBottomPadding
+                    } else {
+                        SettingsLayoutMetrics.SliderBottomPadding
+                    }
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SettingsControlLabel(
+                uiMode = uiMode,
+                title = title,
+                value = displayLabel
+            )
+            when (uiMode) {
+                BibiUiMode.Material -> Slider(
                     value = sliderValue,
                     onValueChange = { next ->
                         isEditing = true
@@ -117,19 +133,10 @@ internal fun SettingsSliderPreference(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SettingsLayoutMetrics.SliderHorizontalPadding)
-                        .padding(bottom = sliderBottomPadding)
                         .then(sliderA11yModifier)
                 )
-                SettingsSliderScaleLabels(uiMode, startLabel, endLabel)
-            }
 
-            BibiUiMode.Miuix -> {
-                SettingsControlLabel(
-                    uiMode = uiMode,
-                    title = title,
-                    value = displayLabel
-                )
-                MiuixSlider(
+                BibiUiMode.Miuix -> MiuixSlider(
                     value = sliderValue,
                     onValueChange = { next ->
                         // Miuix 0.9.1 无障碍 setProgress 只回调 onValueChange，不回调
@@ -150,7 +157,6 @@ internal fun SettingsSliderPreference(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SettingsLayoutMetrics.SliderHorizontalPadding)
-                        .padding(bottom = sliderBottomPadding)
                         .pointerInput(Unit) {
                             try {
                                 awaitPointerEventScope {
@@ -165,8 +171,17 @@ internal fun SettingsSliderPreference(
                         }
                         .then(sliderA11yModifier)
                 )
-                SettingsSliderScaleLabels(uiMode, startLabel, endLabel)
             }
+            SettingsSliderScaleLabels(uiMode, startLabel, endLabel)
+        }
+    }
+    val content: @Composable () -> Unit = {
+        when (uiMode) {
+            BibiUiMode.Material -> SettingsMaterialItemSurface(index = index, count = count) {
+                itemBody()
+            }
+
+            BibiUiMode.Miuix -> itemBody()
         }
     }
     if (highlightId == null) {
@@ -186,10 +201,7 @@ private fun SettingsSliderScaleLabels(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = SettingsLayoutMetrics.SliderHorizontalPadding,
-                vertical = SettingsLayoutMetrics.ControlLabelVerticalPadding
-            ),
+            .padding(horizontal = SettingsLayoutMetrics.SliderHorizontalPadding),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         when (uiMode) {
@@ -231,10 +243,7 @@ internal fun SettingsControlLabel(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = SettingsLayoutMetrics.ControlLabelHorizontalPadding,
-                vertical = SettingsLayoutMetrics.ControlLabelVerticalPadding
-            ),
+            .padding(horizontal = SettingsLayoutMetrics.ControlLabelHorizontalPadding),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         when (uiMode) {

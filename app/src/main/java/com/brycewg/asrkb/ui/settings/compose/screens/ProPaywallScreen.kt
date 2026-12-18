@@ -46,6 +46,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContentSurface
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -107,29 +108,31 @@ private fun message(res: Int, context: android.content.Context) = SettingsMessag
 @Composable
 private fun PaywallHero(uiMode: BibiUiMode) {
     SettingsSectionContainer(uiMode = uiMode) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.pro_paywall_eyebrow),
-                style = when (uiMode) {
-                    BibiUiMode.Material -> MaterialTheme.typography.labelLarge
-                    BibiUiMode.Miuix -> MiuixTheme.textStyles.footnote1
-                },
-                color = when (uiMode) {
-                    BibiUiMode.Material -> MaterialTheme.colorScheme.primary
-                    BibiUiMode.Miuix -> MiuixTheme.colorScheme.primary
-                },
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            PaywallText(stringResource(R.string.pro_paywall_heading), uiMode, title = true)
-            Spacer(Modifier.height(8.dp))
-            PaywallText(stringResource(R.string.pro_paywall_subtitle), uiMode, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(16.dp))
-            PaywallText(stringResource(R.string.pro_paywall_price), uiMode, title = true)
-            PaywallText(stringResource(R.string.pro_paywall_price_note), uiMode, textAlign = TextAlign.Center)
+        SettingsSectionContentSurface(uiMode = uiMode) {
+            Column(
+                modifier = Modifier.padding(SettingsLayoutMetrics.ComponentSpacing),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = stringResource(R.string.pro_paywall_eyebrow),
+                    style = when (uiMode) {
+                        BibiUiMode.Material -> MaterialTheme.typography.labelLarge
+                        BibiUiMode.Miuix -> MiuixTheme.textStyles.footnote1
+                    },
+                    color = when (uiMode) {
+                        BibiUiMode.Material -> MaterialTheme.colorScheme.primary
+                        BibiUiMode.Miuix -> MiuixTheme.colorScheme.primary
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                PaywallText(stringResource(R.string.pro_paywall_heading), uiMode, title = true)
+                Spacer(Modifier.height(8.dp))
+                PaywallText(stringResource(R.string.pro_paywall_subtitle), uiMode, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                PaywallText(stringResource(R.string.pro_paywall_price), uiMode, title = true)
+                PaywallText(stringResource(R.string.pro_paywall_price_note), uiMode, textAlign = TextAlign.Center)
+            }
         }
     }
 }
@@ -137,8 +140,10 @@ private fun PaywallHero(uiMode: BibiUiMode) {
 @Composable
 private fun PaywallComparison(uiMode: BibiUiMode) {
     SettingsSectionContainer(uiMode = uiMode, titleRes = R.string.pro_paywall_compare_title) {
-        ComparisonHeader(uiMode)
-        comparisonRows.forEach { row -> ComparisonRow(row, uiMode) }
+        SettingsSectionContentSurface(uiMode = uiMode) {
+            ComparisonHeader(uiMode)
+            comparisonRows.forEach { row -> ComparisonRow(row, uiMode) }
+        }
     }
 }
 
@@ -162,7 +167,10 @@ private fun ComparisonRow(row: ComparisonRowData, uiMode: BibiUiMode, header: Bo
         null
     }
     Row(
-        modifier = Modifier.fillMaxWidth().background(background ?: androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(background ?: androidx.compose.ui.graphics.Color.Transparent)
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         PaywallText(stringResource(row.feature), uiMode, modifier = Modifier.weight(1f), strong = header)
@@ -198,28 +206,30 @@ private fun ComparisonValue(enabled: Boolean, uiMode: BibiUiMode, header: Boolea
 @Composable
 private fun PaywallPurchase(uiMode: BibiUiMode, onPlayStore: () -> Unit, onPaymentQr: () -> Unit, onTelegram: () -> Unit) {
     SettingsSectionContainer(uiMode = uiMode, titleRes = R.string.pro_paywall_purchase_title) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ActionButtonSpacing)
-        ) {
-            SettingsActionButton(
-                uiMode = uiMode,
-                text = stringResource(R.string.pro_paywall_play_store),
-                leadingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
-                onClick = onPlayStore,
-                modifier = Modifier.fillMaxWidth()
-            )
-            DialogTonalAction(
-                text = stringResource(R.string.pro_paywall_qr),
-                uiMode = uiMode,
-                onClick = onPaymentQr
-            )
-            DialogTextAction(
-                text = stringResource(R.string.pro_paywall_telegram),
-                uiMode = uiMode,
-                onClick = onTelegram
-            )
-            PaywallText(stringResource(R.string.pro_paywall_purchase_note), uiMode, textAlign = TextAlign.Center)
+        SettingsSectionContentSurface(uiMode = uiMode) {
+            Column(
+                modifier = Modifier.padding(SettingsLayoutMetrics.ComponentSpacing),
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ActionButtonSpacing)
+            ) {
+                SettingsActionButton(
+                    uiMode = uiMode,
+                    text = stringResource(R.string.pro_paywall_play_store),
+                    leadingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    onClick = onPlayStore,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                DialogTonalAction(
+                    text = stringResource(R.string.pro_paywall_qr),
+                    uiMode = uiMode,
+                    onClick = onPaymentQr
+                )
+                DialogTextAction(
+                    text = stringResource(R.string.pro_paywall_telegram),
+                    uiMode = uiMode,
+                    onClick = onTelegram
+                )
+                PaywallText(stringResource(R.string.pro_paywall_purchase_note), uiMode, textAlign = TextAlign.Center)
+            }
         }
     }
 }

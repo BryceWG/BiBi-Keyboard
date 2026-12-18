@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.runtime.Composable
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
@@ -86,6 +86,8 @@ internal fun FloatingSliderPreference(
     showKeyPoints: Boolean = (((valueRange.endInclusive - valueRange.start) / step).toInt() - 1) in 1..10,
     index: Int = 0,
     count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -100,6 +102,8 @@ internal fun FloatingSliderPreference(
         showKeyPoints = showKeyPoints,
         index = index,
         count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
         onValueChange = { onValueChange(it.roundFloatingToStep(step)) },
         onValueChangeFinished = onValueChangeFinished
     )
@@ -127,29 +131,27 @@ internal fun FloatingValuePreference(
 @Composable
 internal fun FloatingResetButton(
     uiMode: BibiUiMode,
+    index: Int = 0,
+    count: Int = 1,
     onClick: () -> Unit
 ) {
-    SettingsActionButton(
-        uiMode = uiMode,
-        text = stringResource(R.string.label_reset_floating_position),
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SettingsLayoutMetrics.ActionButtonRowHorizontalPadding)
-            .padding(
-                top = SettingsLayoutMetrics.ActionButtonRowTopPadding,
-                bottom = SettingsLayoutMetrics.ActionButtonRowBottomPadding
-            ),
-        leadingIcon = Icons.Rounded.RestartAlt
-    )
+    SettingsActionButtonRow(uiMode = uiMode, index = index, count = count) {
+        SettingsActionButton(
+            uiMode = uiMode,
+            text = stringResource(R.string.label_reset_floating_position),
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            leadingIcon = Icons.Rounded.RestartAlt
+        )
+    }
 }
 
 @Composable
 internal fun FloatingSubsectionGap(compact: Boolean = false) {
     val height = if (compact) {
-        SettingsLayoutMetrics.SectionSpacing / 2
+        SettingsLayoutMetrics.ComponentSpacing / 2
     } else {
-        SettingsLayoutMetrics.SectionSpacing - SettingsLayoutMetrics.MaterialSectionItemSpacing
+        SettingsLayoutMetrics.ComponentSpacing - SettingsLayoutMetrics.MaterialSectionItemSpacing
     }
     Spacer(Modifier.height(height))
 }

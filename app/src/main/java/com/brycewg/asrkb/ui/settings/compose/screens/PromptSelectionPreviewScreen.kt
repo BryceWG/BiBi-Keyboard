@@ -87,7 +87,11 @@ fun PromptSelectionPreviewScreen(
         titleRes = R.string.title_prompt_selection_preview,
         onBack = onBack,
         bottomBar = {
-            SettingsActionButtonRow(uiMode = uiMode) {
+            SettingsActionButtonRow(
+                uiMode = uiMode,
+                modifier = Modifier.padding(top = SettingsLayoutMetrics.ComponentSpacing),
+                bottomPadding = SettingsLayoutMetrics.ComponentSpacing
+            ) {
                 when (state.phase) {
                     PromptSelectionPreviewViewModel.Phase.SELECTING -> SettingsActionButton(
                         uiMode = uiMode,
@@ -132,7 +136,11 @@ fun PromptSelectionPreviewScreen(
         ) {
             item("preview_history") {
                 if (state.history.isEmpty()) {
-                    AiBodyText(uiMode = uiMode, textRes = R.string.prompt_selection_preview_empty_history)
+                    AiBodyText(
+                        uiMode = uiMode,
+                        textRes = R.string.prompt_selection_preview_empty_history,
+                        bottomPadding = 0.dp
+                    )
                 }
             }
             val visibleHistory = if (state.phase == PromptSelectionPreviewViewModel.Phase.SELECTING) {
@@ -225,7 +233,7 @@ private fun PreviewHistoryCardContent(
     onToggle: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(SettingsLayoutMetrics.ComponentSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {

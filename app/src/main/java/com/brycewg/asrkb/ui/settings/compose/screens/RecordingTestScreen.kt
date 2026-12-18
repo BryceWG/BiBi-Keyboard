@@ -72,6 +72,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContentSurface
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
@@ -162,17 +163,21 @@ private fun RecordingOverviewSection(
     uiMode: BibiUiMode,
     state: RecordingTestUiState
 ) {
-    RecordingSection(uiMode = uiMode, titleRes = R.string.recording_test_latency_chain) {
+    RecordingSection(
+        uiMode = uiMode,
+        titleRes = R.string.recording_test_latency_chain,
+        contentInMaterialCard = true
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(SettingsLayoutMetrics.ComponentSpacing),
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing / 2)
             ) {
                 RecordingStatusPill(uiMode = uiMode, state = state)
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -323,12 +328,16 @@ private fun RecordingAudioSection(
     onPlay: () -> Unit,
     onReset: () -> Unit
 ) {
-    RecordingSection(uiMode = uiMode, titleRes = R.string.recording_test_audio_title) {
+    RecordingSection(
+        uiMode = uiMode,
+        titleRes = R.string.recording_test_audio_title,
+        contentInMaterialCard = true
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(SettingsLayoutMetrics.ComponentSpacing),
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             AudioLevelMeter(uiMode = uiMode, state = state)
             RecordingMetricList {
@@ -458,7 +467,7 @@ private fun RecognitionPipelineSection(
                 onClick = onOpenAsrSettings
             ),
             index = 0,
-            count = 2
+            count = 3
         )
         SettingsPreference(
             entry = SettingsEntry.Dropdown(
@@ -474,9 +483,9 @@ private fun RecognitionPipelineSection(
                 onSelectedOptionChange = onPromptSelected
             ),
             index = 1,
-            count = 2
+            count = 3
         )
-        SettingsActionButtonRow(uiMode = uiMode) {
+        SettingsActionButtonRow(uiMode = uiMode, index = 2, count = 3) {
             SettingsActionButton(
                 uiMode = uiMode,
                 text = stringResource(R.string.recording_test_auto_transcribe),
@@ -536,12 +545,16 @@ private fun RecordingResultsSection(
     uiMode: BibiUiMode,
     state: RecordingTestUiState
 ) {
-    RecordingSection(uiMode = uiMode, titleRes = R.string.recording_test_result_compare) {
+    RecordingSection(
+        uiMode = uiMode,
+        titleRes = R.string.recording_test_result_compare,
+        contentInMaterialCard = true
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(SettingsLayoutMetrics.ComponentSpacing),
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             ResultBlock(
                 uiMode = uiMode,
@@ -580,7 +593,7 @@ private fun ResultBlock(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(recordingNeutralContainerColor(uiMode))
-            .padding(14.dp),
+            .padding(SettingsLayoutMetrics.ComponentSpacing),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
@@ -619,7 +632,7 @@ private fun RecordingStatusMessage(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(recordingErrorContainerColor(uiMode))
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 10.dp)
     ) {
         RecordingText(
             uiMode = uiMode,
@@ -651,7 +664,7 @@ private fun RecordingMetricRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         RecordingText(
             uiMode = uiMode,
@@ -673,13 +686,18 @@ private fun RecordingMetricRow(
 private fun RecordingSection(
     uiMode: BibiUiMode,
     titleRes: Int,
-    content: @Composable ColumnScope.() -> Unit
+    contentInMaterialCard: Boolean = false,
+    content: @Composable () -> Unit
 ) {
     SettingsSectionContainer(
         uiMode = uiMode,
         titleRes = titleRes
     ) {
-        content()
+        if (contentInMaterialCard) {
+            SettingsSectionContentSurface(uiMode = uiMode, content = content)
+        } else {
+            content()
+        }
     }
 }
 
@@ -768,7 +786,7 @@ private fun RecordingTestBottomBarContent(
             .fillMaxWidth()
             .windowInsetsPadding(contentInsets)
             .heightIn(min = SettingsLayoutMetrics.BottomBarMinHeight)
-            .padding(horizontal = 24.dp, vertical = 10.dp),
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         RecordingTestRecordButton(

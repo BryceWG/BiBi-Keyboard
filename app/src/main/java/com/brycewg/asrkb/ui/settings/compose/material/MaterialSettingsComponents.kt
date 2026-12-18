@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -179,7 +180,9 @@ private fun MaterialEntryListItem(
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     ListItem(
-        modifier = Modifier.heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight),
+        modifier = Modifier
+            .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
+            .padding(horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment),
         headlineContent = { MaterialEntryHeadline(entry) },
         supportingContent = settingsEntrySummary(entry)?.let { summary ->
             { MaterialEntrySupporting(entry, summary) }

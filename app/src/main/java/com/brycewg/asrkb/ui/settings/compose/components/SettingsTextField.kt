@@ -38,14 +38,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
@@ -81,6 +84,8 @@ internal fun SettingsTextField(
     count: Int = 1,
     materialContainer: Boolean = true,
     applyEdgePadding: Boolean = true,
+    topPadding: Dp? = null,
+    bottomPadding: Dp? = null,
     contentPadding: PaddingValues = PaddingValues(
         horizontal = SettingsLayoutMetrics.TextFieldHorizontalPadding,
         vertical = SettingsLayoutMetrics.TextFieldVerticalPadding
@@ -127,16 +132,22 @@ internal fun SettingsTextField(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
     val layoutDirection = LocalLayoutDirection.current
-    val effectiveContentPadding = if (applyEdgePadding) {
-        contentPadding.withTextFieldEdgePadding(
-            layoutDirection = layoutDirection,
-            index = index,
-            count = count,
-            horizontalEdges = materialContainer
-        )
+    val materialLabelCutoutInset = if (uiMode == BibiUiMode.Material) {
+        materialTextFieldLabelCutoutTopInset()
     } else {
-        contentPadding
+        0.dp
     }
+    val effectiveContentPadding = contentPadding.adjustedTextFieldPadding(
+        layoutDirection = layoutDirection,
+        index = index,
+        count = count,
+        applyEdgePadding = applyEdgePadding,
+        horizontalEdges = materialContainer,
+        verticalEdges = uiMode != BibiUiMode.Material,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
+        materialTopInset = materialLabelCutoutInset
+    )
     val containerModifier = modifier
         .fillMaxWidth()
         .bringIntoViewRequester(bringIntoViewRequester)
@@ -250,22 +261,48 @@ internal fun SettingsTextField(
     }
 }
 
-private fun PaddingValues.withTextFieldEdgePadding(
+/**
+ * Material 3 的 OutlinedTextField 会在 Cutout 标签上方保留半个标签高度，
+ * 该留白位于组件内部；先从外部顶部间距中扣除，避免输入框视觉上下不居中。
+ */
+@Composable
+private fun materialTextFieldLabelCutoutTopInset(): Dp {
+    val lineHeight = MaterialTheme.typography.bodySmall.lineHeight
+    val resolvedLineHeight = if (lineHeight.isSp) lineHeight else 16.sp
+    return with(LocalDensity.current) { resolvedLineHeight.toDp() / 2 }
+}
+
+private fun PaddingValues.adjustedTextFieldPadding(
     layoutDirection: LayoutDirection,
     index: Int,
     count: Int,
-    horizontalEdges: Boolean
+    applyEdgePadding: Boolean,
+    horizontalEdges: Boolean,
+    verticalEdges: Boolean,
+    topPadding: Dp?,
+    bottomPadding: Dp?,
+    materialTopInset: Dp
 ): PaddingValues {
     val safeCount = count.coerceAtLeast(1)
     val edgePadding = SettingsLayoutMetrics.TextFieldEdgePadding
-    val start = calculateStartPadding(layoutDirection)
-    val end = calculateEndPadding(layoutDirection)
-    val top = calculateTopPadding()
-    val bottom = calculateBottomPadding()
+    val baseStart = calculateStartPadding(layoutDirection)
+    val baseEnd = calculateEndPadding(layoutDirection)
+    val baseTop = calculateTopPadding()
+    val baseBottom = calculateBottomPadding()
+    val resolvedTop = topPadding ?: if (applyEdgePadding && verticalEdges && index <= 0) {
+        maxOf(baseTop, edgePadding)
+    } else {
+        baseTop
+    }
+    val resolvedBottom = bottomPadding ?: if (applyEdgePadding && verticalEdges && index >= safeCount - 1) {
+        maxOf(baseBottom, edgePadding)
+    } else {
+        baseBottom
+    }
     return PaddingValues(
-        start = if (horizontalEdges) maxOf(start, edgePadding) else start,
-        top = if (index <= 0) maxOf(top, edgePadding) else top,
-        end = if (horizontalEdges) maxOf(end, edgePadding) else end,
-        bottom = if (index >= safeCount - 1) maxOf(bottom, edgePadding) else bottom
+        start = if (applyEdgePadding && horizontalEdges) maxOf(baseStart, edgePadding) else baseStart,
+        top = maxOf(0.dp, resolvedTop - materialTopInset),
+        end = if (applyEdgePadding && horizontalEdges) maxOf(baseEnd, edgePadding) else baseEnd,
+        bottom = resolvedBottom
     )
 }

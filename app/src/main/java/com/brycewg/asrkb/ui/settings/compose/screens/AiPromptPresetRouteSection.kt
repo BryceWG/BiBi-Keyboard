@@ -14,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.PromptPreset
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 
 @Composable
 internal fun AiPromptPresetRouteSection(
@@ -71,7 +73,8 @@ internal fun PromptPresetSection(
         }
     }
     var itemIndex = 0
-    val itemCount = 4
+    val showFullscreenEdit = preset?.content.orEmpty().lineCount() >= 15
+    val itemCount = 4 + (if (showFullscreenEdit) 1 else 0) + 1
     AiValuePreference(
         titleRes = R.string.label_llm_prompt_presets,
         value = preset?.title.orEmpty().ifBlank { stringResource(R.string.untitled_preset) },
@@ -106,11 +109,16 @@ internal fun PromptPresetSection(
         singleLine = false,
         minLines = 5,
         maxLines = 15,
-        index = itemIndex,
+        index = itemIndex++,
         count = itemCount
     )
-    if (preset?.content.orEmpty().lineCount() >= 15) {
-        AiButtonRow(uiMode = uiMode) {
+    if (showFullscreenEdit) {
+        AiButtonRow(
+            uiMode = uiMode,
+            topPadding = SettingsLayoutMetrics.TextFieldVerticalPadding,
+            index = itemIndex++,
+            count = itemCount
+        ) {
             AiButton(
                 uiMode = uiMode,
                 textRes = R.string.btn_llm_edit_prompt_fullscreen,
@@ -118,7 +126,16 @@ internal fun PromptPresetSection(
             )
         }
     }
-    AiButtonRow(uiMode = uiMode) {
+    AiButtonRow(
+        uiMode = uiMode,
+        topPadding = if (showFullscreenEdit) {
+            0.dp
+        } else {
+            SettingsLayoutMetrics.TextFieldVerticalPadding
+        },
+        index = itemIndex,
+        count = itemCount
+    ) {
         AiButton(
             uiMode = uiMode,
             textRes = R.string.btn_add_preset,

@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.DownloadSourceLatencyResult
 import com.brycewg.asrkb.ui.DownloadSourceLatencyStatus
@@ -70,19 +72,28 @@ internal fun SettingsDownloadSourceDialog(
                 onDismissRequest = cancel.onClick,
                 modifier = Modifier.graphicsLayer(alpha = alpha),
                 text = { Content() },
+                contentHorizontalPadding = 0.dp,
                 buttons = { SettingsDialogActionRow(uiMode, listOf(cancel)) }
             )
         }
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = cancel.onClick,
-            onDismissFinished = exit::finish
+            onDismissFinished = exit::finish,
+            insideMargin = DpSize(0.dp, SettingsLayoutMetrics.ComponentSpacing)
         ) {
             Column {
+                MiuixDialogTitle(
+                    text = title,
+                    horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
+                )
                 Content(Modifier.weight(1f, fill = false))
-                SettingsDialogActionRow(uiMode, listOf(cancel))
+                SettingsDialogActionRow(
+                    uiMode,
+                    listOf(cancel),
+                    contentPadding = PaddingValues(horizontal = SettingsLayoutMetrics.ComponentSpacing)
+                )
             }
         }
     }
@@ -124,8 +135,9 @@ private fun DownloadSourceList(
                 BibiUiMode.Material -> MaterialText(
                     text = text,
                     modifier = Modifier.padding(
-                        horizontal = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
-                        vertical = SettingsLayoutMetrics.SheetSupportingTextVerticalPadding
+                        start = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
+                        end = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
+                        top = SettingsLayoutMetrics.SheetSupportingTextVerticalPadding
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
@@ -133,7 +145,12 @@ private fun DownloadSourceList(
 
                 BibiUiMode.Miuix -> MiuixText(
                     text = text,
-                    modifier = Modifier.padding(bottom = SettingsLayoutMetrics.DialogContentBottomPadding),
+                    modifier = Modifier.padding(
+                        start = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
+                        end = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
+                        top = SettingsLayoutMetrics.SheetSupportingTextVerticalPadding,
+                        bottom = SettingsLayoutMetrics.DialogContentBottomPadding
+                    ),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote1
                 )
@@ -146,7 +163,9 @@ private fun DownloadSourceList(
 private fun DownloadSourceRow(title: String, summary: String, uiMode: BibiUiMode, onClick: () -> Unit) {
     when (uiMode) {
         BibiUiMode.Material -> ListItem(
-            modifier = Modifier.clickable(onClick = onClick),
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment),
             headlineContent = { MaterialText(title) },
             supportingContent = { MaterialText(summary) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -155,7 +174,7 @@ private fun DownloadSourceRow(title: String, summary: String, uiMode: BibiUiMode
         BibiUiMode.Miuix -> BasicComponent(
             title = title,
             summary = summary,
-            insideMargin = PaddingValues(vertical = SettingsLayoutMetrics.DownloadSourceInsideVerticalPadding),
+            insideMargin = SettingsLayoutMetrics.PreferenceRowInsideMargin,
             onClick = onClick
         )
     }

@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +30,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -43,14 +40,13 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMaterialItemSurface
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionBodyText
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
 import com.brycewg.asrkb.ui.settings.other.OtherSettingsViewModel
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun OtherScaffold(
@@ -119,9 +115,11 @@ internal fun OtherTextField(
     count: Int = 1,
     materialContainer: Boolean = true,
     applyEdgePadding: Boolean = true,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
     contentPadding: PaddingValues = PaddingValues(
         horizontal = SettingsLayoutMetrics.TextFieldHorizontalPadding,
-        vertical = SettingsLayoutMetrics.TextFieldLooseVerticalPadding
+        vertical = SettingsLayoutMetrics.TextFieldVerticalPadding
     )
 ) {
     SettingsTextField(
@@ -142,6 +140,8 @@ internal fun OtherTextField(
         count = count,
         materialContainer = materialContainer,
         applyEdgePadding = applyEdgePadding,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
         contentPadding = contentPadding
     )
 }
@@ -186,9 +186,22 @@ internal fun OtherValuePreference(
 @Composable
 internal fun OtherButtonRow(
     uiMode: BibiUiMode,
+    modifier: Modifier = Modifier,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
+    index: Int = 0,
+    count: Int = 1,
     content: @Composable RowScope.() -> Unit
 ) {
-    SettingsActionButtonRow(uiMode = uiMode, content = content)
+    SettingsActionButtonRow(
+        uiMode = uiMode,
+        modifier = modifier,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
+        index = index,
+        count = count,
+        content = content
+    )
 }
 
 @Composable
@@ -199,50 +212,37 @@ internal fun OtherButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
     leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    padded: Boolean = true
+    padded: Boolean = true,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
+    index: Int = 0,
+    count: Int = 1
 ) {
-    val buttonModifier = if (padded) {
-        modifier
-            .padding(horizontal = SettingsLayoutMetrics.ActionButtonRowHorizontalPadding)
-            .padding(
-                top = SettingsLayoutMetrics.ActionButtonRowTopPadding,
-                bottom = SettingsLayoutMetrics.ActionButtonRowBottomPadding
-            )
-    } else {
-        modifier
+    if (!padded) {
+        SettingsActionButton(uiMode, text, onClick, modifier, enabled, leadingIcon)
+        return
     }
-    SettingsActionButton(
+    SettingsActionButtonRow(
         uiMode = uiMode,
-        text = text,
-        onClick = onClick,
-        modifier = buttonModifier,
-        enabled = enabled,
-        leadingIcon = leadingIcon
-    )
+        modifier = modifier,
+        bottomPadding = bottomPadding,
+        index = index,
+        count = count
+    ) {
+        SettingsActionButton(uiMode, text, onClick, Modifier.fillMaxWidth(), enabled, leadingIcon)
+    }
 }
 
 @Composable
 internal fun OtherBodyText(
     text: String,
     uiMode: BibiUiMode,
-    strong: Boolean = false
+    strong: Boolean = false,
+    index: Int = 0,
+    count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    bottomPadding: androidx.compose.ui.unit.Dp = SettingsLayoutMetrics.ComponentSpacing
 ) {
-    when (uiMode) {
-        BibiUiMode.Material -> Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (strong) FontWeight.SemiBold else null
-        )
-
-        BibiUiMode.Miuix -> MiuixText(
-            text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.footnote1
-        )
-    }
+    SettingsSectionBodyText(uiMode, text, index, count, topPadding, bottomPadding, strong = strong)
 }
 
 @Composable
@@ -267,7 +267,7 @@ internal fun SpeechPresetSection(
     }
     OtherSection(uiMode = uiMode, titleRes = R.string.label_speech_preset_section) {
         var itemIndex = 0
-        val itemCount = 3
+        val itemCount = 5
         OtherValuePreference(
             titleRes = R.string.label_speech_preset_select,
             value = selectedSpeechPresetLabel(context, state),
@@ -302,7 +302,12 @@ internal fun SpeechPresetSection(
             index = itemIndex,
             count = itemCount
         )
-        OtherButtonRow(uiMode = uiMode) {
+        OtherButtonRow(
+            uiMode = uiMode,
+            topPadding = SettingsLayoutMetrics.TextFieldVerticalPadding,
+            index = 3,
+            count = itemCount
+        ) {
             OtherButton(
                 text = stringResource(R.string.btn_speech_preset_add),
                 uiMode = uiMode,
@@ -321,7 +326,12 @@ internal fun SpeechPresetSection(
                 padded = false
             )
         }
-        OtherBodyText(stringResource(R.string.speech_preset_intro), uiMode)
+        OtherBodyText(
+            text = stringResource(R.string.speech_preset_intro),
+            uiMode = uiMode,
+            index = 4,
+            count = itemCount
+        )
     }
 }
 
@@ -379,7 +389,7 @@ internal fun SyncClipboardSection(
         if (state.enabled) {
             val fieldPadding = PaddingValues(
                 horizontal = SettingsLayoutMetrics.TextFieldHorizontalPadding,
-                vertical = SettingsLayoutMetrics.TextFieldLooseVerticalPadding
+                vertical = SettingsLayoutMetrics.TextFieldVerticalPadding
             )
             OtherTextField(
                 value = state.serverBase,
@@ -491,7 +501,7 @@ internal fun SyncClipboardSection(
                         contentPadding = fieldPadding
                     )
                     OtherBodyText(
-                        if (state.watchTreeUri.isBlank()) {
+                        text = if (state.watchTreeUri.isBlank()) {
                             stringResource(R.string.summary_sc_watch_tree_not_selected)
                         } else {
                             stringResource(
@@ -499,7 +509,8 @@ internal fun SyncClipboardSection(
                                 syncClipboardWatchTreeLabel(state.watchTreeUri)
                             )
                         },
-                        uiMode
+                        uiMode = uiMode,
+                        topPadding = SettingsLayoutMetrics.ComponentSpacing / 2
                     )
                     OtherButtonRow(uiMode = uiMode) {
                         if (state.watchTreeUri.isBlank()) {
@@ -529,30 +540,21 @@ internal fun SyncClipboardSection(
                     BibiUiMode.Miuix -> Column { attachmentFields() }
                 }
             }
-            val actionButtons: @Composable () -> Unit = {
-                OtherButtonRow(uiMode = uiMode) {
-                    OtherButton(
-                        text = stringResource(R.string.btn_sc_test_pull),
-                        uiMode = uiMode,
-                        modifier = Modifier.weight(1f),
-                        onClick = onTestPull,
-                        padded = false
-                    )
-                    OtherButton(
-                        text = stringResource(R.string.btn_sc_project_home),
-                        uiMode = uiMode,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenProject,
-                        padded = false
-                    )
-                }
-            }
-            when (uiMode) {
-                BibiUiMode.Material -> SettingsMaterialItemSurface(
-                    index = itemIndex,
-                    count = itemCount
-                ) { actionButtons() }
-                BibiUiMode.Miuix -> actionButtons()
+            OtherButtonRow(uiMode = uiMode, index = itemIndex, count = itemCount) {
+                OtherButton(
+                    text = stringResource(R.string.btn_sc_test_pull),
+                    uiMode = uiMode,
+                    modifier = Modifier.weight(1f),
+                    onClick = onTestPull,
+                    padded = false
+                )
+                OtherButton(
+                    text = stringResource(R.string.btn_sc_project_home),
+                    uiMode = uiMode,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenProject,
+                    padded = false
+                )
             }
         }
     }

@@ -19,6 +19,7 @@ import com.brycewg.asrkb.ui.AsrRecommendationLanguages
 import com.brycewg.asrkb.ui.settings.compose.components.AsrRecommendationLanguageControl
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheet
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.state.AsrRecommendationLanguageState
 
 internal data class AsrVendorChoiceSheetRequest(
@@ -52,7 +53,10 @@ internal fun AsrVendorChoiceSheet(
                 AsrRecommendationLanguageControl(
                     state = languageState,
                     uiMode = mode,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                    modifier = Modifier.padding(
+                        horizontal = SettingsLayoutMetrics.ComponentSpacing,
+                        vertical = 12.dp
+                    )
                 )
             }
         )

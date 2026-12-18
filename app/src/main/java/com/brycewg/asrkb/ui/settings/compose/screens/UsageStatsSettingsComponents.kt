@@ -85,7 +85,12 @@ internal fun UsageStatsHeroText(
             text = text,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp),
+                .padding(
+                    start = SettingsLayoutMetrics.ComponentSpacing,
+                    end = SettingsLayoutMetrics.ComponentSpacing,
+                    top = 0.dp,
+                    bottom = SettingsLayoutMetrics.ComponentSpacing
+                ),
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.titleMedium
@@ -95,7 +100,12 @@ internal fun UsageStatsHeroText(
             text = text,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp),
+                .padding(
+                    start = SettingsLayoutMetrics.ComponentSpacing,
+                    end = SettingsLayoutMetrics.ComponentSpacing,
+                    top = 0.dp,
+                    bottom = SettingsLayoutMetrics.ComponentSpacing
+                ),
             color = MiuixTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
             style = MiuixTheme.textStyles.title4
@@ -113,8 +123,11 @@ internal fun UsageStatsMetricRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 32.dp)
-            .padding(horizontal = 20.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(
+                horizontal = SettingsLayoutMetrics.ComponentSpacing,
+                vertical = 4.dp
+            ),
+        horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing / 2),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when (uiMode) {
@@ -166,7 +179,7 @@ internal fun UsageStatsProgressList(
     }
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         items.forEach { item ->
             UsageStatsProgressItem(item = item, uiMode = uiMode)
@@ -179,14 +192,14 @@ internal fun UsageStatsEmptyText(uiMode: BibiUiMode) {
     when (uiMode) {
         BibiUiMode.Material -> Text(
             text = stringResource(R.string.about_empty_stats_placeholder),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 2.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
 
         BibiUiMode.Miuix -> MiuixText(
             text = stringResource(R.string.about_empty_stats_placeholder),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 2.dp),
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             style = MiuixTheme.textStyles.body2
         )
@@ -201,7 +214,7 @@ private fun UsageStatsProgressItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (item.valueBelowTitle) {

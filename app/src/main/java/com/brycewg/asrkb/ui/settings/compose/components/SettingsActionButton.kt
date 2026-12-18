@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -23,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -37,24 +38,32 @@ internal fun SettingsActionButtonRow(
     uiMode: BibiUiMode,
     modifier: Modifier = Modifier,
     padded: Boolean = true,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp? = null,
+    index: Int = 0,
+    count: Int = 1,
     content: @Composable RowScope.() -> Unit
 ) {
-    val rowModifier = if (padded) {
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = SettingsLayoutMetrics.ActionButtonRowHorizontalPadding)
-            .padding(
-                top = SettingsLayoutMetrics.ActionButtonRowTopPadding,
-                bottom = SettingsLayoutMetrics.ActionButtonRowBottomPadding
-            )
-    } else {
-        modifier.fillMaxWidth()
+    val row: @Composable (Modifier) -> Unit = { rowModifier ->
+        Row(
+            modifier = rowModifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ActionButtonSpacing),
+            content = content
+        )
     }
-    Row(
-        modifier = rowModifier,
-        horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ActionButtonSpacing),
-        content = content
-    )
+    if (padded) {
+        SettingsSectionItem(
+            uiMode = uiMode,
+            index = index,
+            count = count,
+            topPadding = topPadding,
+            bottomPadding = bottomPadding ?: SettingsLayoutMetrics.ActionButtonRowBottomPadding,
+            modifier = modifier,
+            content = row
+        )
+    } else {
+        row(modifier)
+    }
 }
 
 @Composable

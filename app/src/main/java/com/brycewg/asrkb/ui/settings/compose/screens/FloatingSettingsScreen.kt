@@ -444,7 +444,7 @@ fun FloatingSettingsScreen(
 
             item("basic") {
                 FloatingSection(uiMode = uiMode, titleRes = R.string.section_floating_basic) {
-                    val basicItemCount = if (uiState.asrEnabled) 9 else 1
+                    val basicItemCount = if (uiState.asrEnabled) 10 else 1
                     FloatingExplainedSwitch(
                         id = "floating_asr",
                         titleRes = R.string.label_floating_asr,
@@ -546,6 +546,8 @@ fun FloatingSettingsScreen(
                         )
                         FloatingResetButton(
                             uiMode = uiMode,
+                            index = 9,
+                            count = basicItemCount,
                             onClick = {
                                 val messageRes = if (resetFloatingPosition(context, prefs, serviceManager)) {
                                     R.string.toast_floating_position_reset

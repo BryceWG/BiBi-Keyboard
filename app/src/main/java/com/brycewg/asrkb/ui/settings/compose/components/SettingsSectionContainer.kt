@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -33,11 +37,15 @@ internal fun SettingsSectionContainer(
     Column {
         titleRes?.let { SettingsSectionTitle(stringResource(it), uiMode) }
         when (uiMode) {
-            BibiUiMode.Material -> Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.MaterialSectionItemSpacing),
-                content = content
-            )
+            BibiUiMode.Material -> CompositionLocalProvider(
+                LocalSettingsMaterialSectionActive provides true
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.MaterialSectionItemSpacing),
+                    content = content
+                )
+            }
 
             BibiUiMode.Miuix -> MiuixCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -71,5 +79,61 @@ internal fun SettingsSectionTitle(text: String, uiMode: BibiUiMode) {
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             style = MiuixTheme.textStyles.footnote1
         )
+    }
+}
+
+/** 分区中的独立行由卡片提供内边距。已在卡片内的内容只需保留自身间距。 */
+@Composable
+internal fun SettingsSectionItem(
+    uiMode: BibiUiMode,
+    index: Int,
+    count: Int,
+    topPadding: Dp,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit
+) {
+    if (uiMode == BibiUiMode.Material && LocalSettingsMaterialSectionActive.current) {
+        SettingsMaterialItemSurface(modifier = modifier, index = index, count = count) {
+            content(Modifier.padding(SettingsLayoutMetrics.PreferenceRowInsideMargin))
+        }
+    } else {
+        content(
+            modifier
+                .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
+                .padding(top = topPadding, bottom = bottomPadding)
+        )
+    }
+}
+
+@Composable
+internal fun SettingsSectionBodyText(
+    uiMode: BibiUiMode,
+    text: String,
+    index: Int,
+    count: Int,
+    topPadding: Dp,
+    bottomPadding: Dp,
+    compact: Boolean = false,
+    color: Color? = null,
+    strong: Boolean = false
+) {
+    SettingsSectionItem(uiMode, index, count, topPadding, bottomPadding) { modifier ->
+        when (uiMode) {
+            BibiUiMode.Material -> Text(
+                text = text,
+                modifier = modifier,
+                color = color ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                fontWeight = if (strong) FontWeight.SemiBold else null
+            )
+
+            BibiUiMode.Miuix -> MiuixText(
+                text = text,
+                modifier = modifier,
+                color = color ?: MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = if (compact) MiuixTheme.textStyles.body2 else MiuixTheme.textStyles.footnote1
+            )
+        }
     }
 }

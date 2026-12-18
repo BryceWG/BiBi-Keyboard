@@ -10,15 +10,12 @@ package com.brycewg.asrkb.ui.settings.compose.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,20 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import com.brycewg.asrkb.ui.settings.compose.core.settingsSegmentedItemShape
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal data class SettingsMultiChoiceSheetState(
     val title: String,
@@ -117,8 +108,7 @@ private fun MaterialMultiChoiceSheet(
                 if (state.onConfirm(selectedOrder)) {
                     dismissSheet {}
                 }
-            },
-            contentPadding = PaddingValues(vertical = SettingsLayoutMetrics.SheetBottomPadding)
+            }
         )
     }
 }
@@ -138,18 +128,10 @@ private fun MiuixMultiChoiceSheet(
         insideMargin = DpSize(0.dp, 0.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            MiuixText(
+            MiuixDialogTitle(
                 text = state.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        top = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
-                        bottom = SettingsLayoutMetrics.SheetTitleBottomPadding
-                    ),
-                color = MiuixTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium,
-                style = MiuixTheme.textStyles.title4
+                topPadding = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
+                horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
             )
             MultiChoiceList(
                 items = state.items,
@@ -194,7 +176,7 @@ private fun MultiChoiceList(
 ) {
     SettingsSheetLazyColumn(
         uiMode = uiMode,
-        contentPadding = PaddingValues(bottom = 8.dp)
+        contentPadding = PaddingValues(0.dp)
     ) {
         itemsIndexed(
             items = items,
@@ -219,34 +201,33 @@ internal fun SettingsMultiChoiceRow(
     checked: Boolean,
     index: Int,
     count: Int,
-    miuixInsideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
+    miuixInsideMargin: PaddingValues = SettingsLayoutMetrics.PreferenceRowInsideMargin,
     onToggle: (Boolean) -> Unit
 ) {
     when (uiMode) {
-        BibiUiMode.Material -> Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = SettingsLayoutMetrics.MaterialSectionItemSpacing)
-                .toggleable(
+        BibiUiMode.Material -> {
+            MaterialChoiceSurface(
+                index = index,
+                count = count,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                selection = Modifier.toggleable(
                     value = checked,
                     role = Role.Checkbox,
-                    onValueChange = { onToggle(it) }
-                ),
-            shape = settingsSegmentedItemShape(index, count),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            ListItem(
-                modifier = Modifier.heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight),
-                headlineContent = { MaterialText(title) },
-                trailingContent = {
-                    Checkbox(
-                        checked = checked,
-                        onCheckedChange = null
-                    )
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            )
+                    onValueChange = onToggle
+                )
+            ) { itemModifier ->
+                ListItem(
+                    modifier = itemModifier,
+                    headlineContent = { MaterialText(title) },
+                    trailingContent = {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = null
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+            }
         }
 
         BibiUiMode.Miuix -> CheckboxPreference(

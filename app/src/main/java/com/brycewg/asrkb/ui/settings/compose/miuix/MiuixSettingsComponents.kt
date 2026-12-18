@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -30,11 +31,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun MiuixSettingsEntry(entry: SettingsEntry) {
     val hapticTap = LocalSettingsHapticTap.current
+    val insideMargin = SettingsLayoutMetrics.PreferenceRowInsideMargin
     when (entry) {
         is SettingsEntry.Action -> ArrowPreference(
             title = entry.title ?: stringResource(entry.titleRes),
             summary = settingsEntrySummary(entry),
             enabled = entry.enabled,
+            insideMargin = insideMargin,
             startAction = entry.icon?.let { icon -> { SettingsEntryIcon(icon) } },
             onClick = {
                 hapticTap()
@@ -46,6 +49,7 @@ fun MiuixSettingsEntry(entry: SettingsEntry) {
             title = entry.title ?: stringResource(entry.titleRes),
             summary = settingsEntrySummary(entry),
             enabled = entry.enabled,
+            insideMargin = insideMargin,
             checked = entry.checked,
             startAction = entry.icon?.let { icon -> { SettingsEntryIcon(icon) } },
             onCheckedChange = { checked ->
@@ -75,6 +79,7 @@ fun MiuixSettingsEntry(entry: SettingsEntry) {
                     title = entry.title ?: stringResource(entry.titleRes),
                     summary = settingsEntrySummary(entry),
                     enabled = entry.enabled,
+                    insideMargin = insideMargin,
                     entry = DropdownEntry(
                         items = entry.options.mapIndexed { index, option ->
                             DropdownItem(

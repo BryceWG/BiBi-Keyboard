@@ -36,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
@@ -197,14 +196,17 @@ private fun OnboardingBottomBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(
+                horizontal = SettingsLayoutMetrics.ComponentSpacing,
+                vertical = SettingsLayoutMetrics.ComponentSpacing / 2
+            )
     ) {
         OnboardingProgressIndicator(
             uiMode = uiMode,
             progress = (currentPage + 1) / PAGE_COUNT.toFloat(),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 10.dp)
+                .padding(bottom = SettingsLayoutMetrics.ComponentSpacing / 2)
         )
         PageIndicator(
             text = stringResource(R.string.onboarding_page_indicator, currentPage + 1, PAGE_COUNT),
@@ -213,7 +215,7 @@ private fun OnboardingBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp)
+                .padding(top = SettingsLayoutMetrics.ComponentSpacing / 2)
         ) {
             OnboardingTextAction(
                 text = stringResource(R.string.onboarding_btn_skip),

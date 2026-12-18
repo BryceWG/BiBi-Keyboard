@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -49,6 +48,7 @@ import com.brycewg.asrkb.ui.DownloadSourceConfig
 import com.brycewg.asrkb.ui.settings.asr.ModelDownloadService
 import com.brycewg.asrkb.ui.settings.compose.components.DialogBody
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsSheetScaffold
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDownloadSourceDialog
@@ -66,12 +66,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -185,12 +183,12 @@ internal fun VoxLockSettingsDialog(uiMode: BibiUiMode, prefs: Prefs, onDismiss: 
 
     @Composable
     fun Content() {
-        val contentInset = BasicComponentDefaults.InsideMargin.calculateLeftPadding(LocalLayoutDirection.current)
+        val contentInset = SettingsLayoutMetrics.ComponentSpacing
         Column(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(max = SettingsLayoutMetrics.SheetContentMaxHeight)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             SettingsPreferenceGroup(
                 SettingsEntry.Dropdown(
@@ -222,7 +220,7 @@ internal fun VoxLockSettingsDialog(uiMode: BibiUiMode, prefs: Prefs, onDismiss: 
             )
             Column(
                 modifier = Modifier.padding(horizontal = contentInset),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
             ) {
                 if (downloadPercent != null) {
                     VoxLockSupportingText(download.text, uiMode)
@@ -287,14 +285,17 @@ internal fun VoxLockSettingsDialog(uiMode: BibiUiMode, prefs: Prefs, onDismiss: 
             )
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = contentInset),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
             ) {
                 val sampleBackground = when (uiMode) {
                     BibiUiMode.Material -> MaterialTheme.colorScheme.surfaceContainerHighest
                     BibiUiMode.Miuix -> MiuixTheme.colorScheme.surfaceVariant
                 }
                 Row(
-                    Modifier.fillMaxWidth().background(sampleBackground, RoundedCornerShape(12.dp)).padding(12.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .background(sampleBackground, RoundedCornerShape(12.dp))
+                        .padding(SettingsLayoutMetrics.ComponentSpacing)
                 ) {
                     DialogBody(stringResource(R.string.voxlock_voice_script), uiMode, primary = true)
                 }
@@ -307,16 +308,19 @@ internal fun VoxLockSettingsDialog(uiMode: BibiUiMode, prefs: Prefs, onDismiss: 
 
     val title = stringResource(R.string.voxlock_settings)
     when (uiMode) {
-        BibiUiMode.Material -> MaterialSettingsSheetScaffold(title, onDismiss, bottomPadding = 0.dp) { Content() }
+        BibiUiMode.Material -> MaterialSettingsSheetScaffold(title, onDismiss) { Content() }
         BibiUiMode.Miuix -> {
             var show by remember { mutableStateOf(true) }
             OverlayDialog(
                 show = show,
-                title = title,
-                insideMargin = DpSize(0.dp, DialogDefaults.insideMargin.height),
+                insideMargin = DpSize(0.dp, SettingsLayoutMetrics.ComponentSpacing),
                 onDismissRequest = { show = false },
                 onDismissFinished = onDismiss
             ) {
+                MiuixDialogTitle(
+                    text = title,
+                    horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
+                )
                 Content()
             }
         }
@@ -361,6 +365,9 @@ private fun VoxLockVoiceRow(uiMode: BibiUiMode, summary: String, action: Setting
     }
     when (uiMode) {
         BibiUiMode.Material -> ListItem(
+            modifier = Modifier.padding(
+                horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment
+            ),
             headlineContent = { Text(title) },
             supportingContent = { Text(summary) },
             trailingContent = {
@@ -376,6 +383,7 @@ private fun VoxLockVoiceRow(uiMode: BibiUiMode, summary: String, action: Setting
         BibiUiMode.Miuix -> BasicComponent(
             title = title,
             summary = summary,
+            insideMargin = SettingsLayoutMetrics.PreferenceRowInsideMargin,
             endActions = {
                 MiuixTextButton(
                     text = action.text,

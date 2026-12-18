@@ -53,21 +53,30 @@ fun SettingsPreference(
 }
 
 @Composable
-fun SettingsPreferenceGroup(vararg entries: SettingsEntry?) {
+fun SettingsPreferenceGroup(
+    vararg entries: SettingsEntry?,
+    indexOffset: Int = 0,
+    totalCount: Int? = null
+) {
     val uiMode = LocalBibiUiMode.current
     val visibleCount = entries.count { it != null }
+    val resolvedCount = totalCount ?: visibleCount
     var visibleIndex = 0
     entries.forEach { entry ->
         if (entry != null) {
-            val index = visibleIndex
+            val index = indexOffset + visibleIndex
             key(entry.id) {
                 SettingsPreference(
                     entry = entry,
                     index = index,
-                    count = visibleCount
+                    count = resolvedCount
                 )
             }
-            if (uiMode == BibiUiMode.Material && index < visibleCount - 1) {
+            if (
+                uiMode == BibiUiMode.Material &&
+                !LocalSettingsMaterialSectionActive.current &&
+                index < resolvedCount - 1
+            ) {
                 Spacer(Modifier.height(SettingsLayoutMetrics.MaterialSectionItemSpacing))
             }
             visibleIndex++

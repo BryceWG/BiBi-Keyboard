@@ -158,14 +158,14 @@ internal fun OnboardingPrivacyPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onCheckedChange(!checked) }
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(SettingsLayoutMetrics.ComponentSpacing),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconByMode(Icons.Rounded.Security, uiMode)
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
                 ) {
                     BodyText(
                         text = stringResource(R.string.label_data_collection),
@@ -249,14 +249,14 @@ private fun OnboardingPage(
             .fillMaxSize()
             .then(modifier),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 1.dp),
-                verticalArrangement = Arrangement.spacedBy(if (uiMode == BibiUiMode.Miuix) 12.dp else 10.dp)
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
             ) {
                 content()
             }
@@ -272,8 +272,8 @@ private fun OnboardingHeader(
     beforeDescription: (@Composable () -> Unit)? = null
 ) {
     Column(
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.FeatureExplainerLabelSpacing)
     ) {
         when (uiMode) {
             BibiUiMode.Material -> {
@@ -301,8 +301,8 @@ private fun OnboardingHeader(
 
 @Composable
 private fun PermissionGroup(group: OnboardingPermissionGroup, uiMode: BibiUiMode) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.FeatureExplainerLabelSpacing)) {
+        Column(modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)) {
             BodyText(text = stringResource(group.titleRes), uiMode = uiMode, strong = true)
             SupportingText(text = stringResource(group.descriptionRes), uiMode = uiMode)
         }
@@ -321,7 +321,7 @@ private fun PermissionRow(item: OnboardingPermissionItem, uiMode: BibiUiMode) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = SettingsLayoutMetrics.ComponentSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconByMode(
@@ -337,7 +337,7 @@ private fun PermissionRow(item: OnboardingPermissionItem, uiMode: BibiUiMode) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
         ) {
             BodyText(text = stringResource(item.titleRes), uiMode = uiMode, strong = true)
             SupportingText(text = stringResource(item.descriptionRes), uiMode = uiMode)
@@ -408,15 +408,15 @@ private fun AsrChoiceCard(
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(SettingsLayoutMetrics.ComponentSpacing),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconByMode(icon, uiMode)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing),
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.FeatureExplainerLabelSpacing)
             ) {
                 BodyText(title, uiMode, strong = true)
                 SupportingText(description, uiMode)

@@ -54,8 +54,16 @@ internal fun TranslationLanguageRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SettingsLayoutMetrics.TextFieldHorizontalPadding)
-                .padding(vertical = SettingsLayoutMetrics.TextFieldLooseVerticalPadding),
+                .padding(
+                    start = SettingsLayoutMetrics.ComponentSpacing,
+                    top = SettingsLayoutMetrics.ComponentSpacing / 2,
+                    end = SettingsLayoutMetrics.ComponentSpacing,
+                    bottom = if (groupCount <= 2) {
+                        SettingsLayoutMetrics.ComponentSpacing
+                    } else {
+                        SettingsLayoutMetrics.ComponentSpacing / 2
+                    }
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TranslationLanguageField(

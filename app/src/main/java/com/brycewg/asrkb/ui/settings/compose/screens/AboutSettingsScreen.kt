@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
@@ -40,6 +39,8 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreferenceGroup
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContent
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsActionController
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -83,10 +84,7 @@ fun AboutSettingsScreen(
             }
 
             item("links") {
-                AboutSection(
-                    uiMode = uiMode,
-                    contentPadding = PaddingValues(0.dp)
-                ) {
+                SettingsSectionContainer(uiMode = uiMode) {
                     SettingsPreferenceGroup(
                         SettingsEntry.Switch(
                             id = "about_auto_update_check",
@@ -145,14 +143,22 @@ fun AboutSettingsScreen(
             }
 
             item("acknowledgements") {
-                AboutSection(uiMode = uiMode, titleRes = R.string.about_acknowledgements_title) {
-                    AboutText(stringResource(R.string.about_acknowledgements_desc), uiMode)
-                    AboutAcknowledgement(R.string.about_sherpa_onnx_title, R.string.about_sherpa_onnx_desc, uiMode)
-                    AboutAcknowledgement(R.string.about_syncclipboard_title, R.string.about_syncclipboard_desc, uiMode)
-                    AboutAcknowledgement(R.string.about_phosphor_title, R.string.about_phosphor_desc, uiMode)
-                    AboutAcknowledgement(R.string.about_miuix_title, R.string.about_miuix_desc, uiMode)
-                    AboutAcknowledgement(R.string.about_wavelineview_title, R.string.about_wavelineview_desc, uiMode)
-                    AboutAcknowledgement(R.string.about_silero_vad_title, R.string.about_silero_vad_desc, uiMode)
+                val itemCount = 2
+                SettingsSectionContainer(uiMode = uiMode, titleRes = R.string.about_acknowledgements_title) {
+                    SettingsSectionContent(
+                        uiMode = uiMode,
+                        index = 0,
+                        count = itemCount,
+                        contentPadding = aboutContentPadding()
+                    ) {
+                        AboutText(stringResource(R.string.about_acknowledgements_desc), uiMode)
+                        AboutAcknowledgement(R.string.about_sherpa_onnx_title, R.string.about_sherpa_onnx_desc, uiMode)
+                        AboutAcknowledgement(R.string.about_syncclipboard_title, R.string.about_syncclipboard_desc, uiMode)
+                        AboutAcknowledgement(R.string.about_phosphor_title, R.string.about_phosphor_desc, uiMode)
+                        AboutAcknowledgement(R.string.about_miuix_title, R.string.about_miuix_desc, uiMode)
+                        AboutAcknowledgement(R.string.about_wavelineview_title, R.string.about_wavelineview_desc, uiMode)
+                        AboutAcknowledgement(R.string.about_silero_vad_title, R.string.about_silero_vad_desc, uiMode)
+                    }
                     SettingsPreference(
                         SettingsEntry.Action(
                             id = "about_licenses",
@@ -166,16 +172,26 @@ fun AboutSettingsScreen(
                                     )
                                 }
                             }
-                        )
+                        ),
+                        index = 1,
+                        count = itemCount
                     )
                 }
             }
 
             item("debug") {
-                AboutSection(uiMode = uiMode, titleRes = R.string.about_debug_title) {
-                    AboutText(stringResource(R.string.about_debug_desc), uiMode)
-                    latestExitInfo?.let { latest ->
-                        AboutText(latest, uiMode)
+                val itemCount = 3
+                SettingsSectionContainer(uiMode = uiMode, titleRes = R.string.about_debug_title) {
+                    SettingsSectionContent(
+                        uiMode = uiMode,
+                        index = 0,
+                        count = itemCount,
+                        contentPadding = aboutContentPadding()
+                    ) {
+                        AboutText(stringResource(R.string.about_debug_desc), uiMode)
+                        latestExitInfo?.let { latest ->
+                            AboutText(latest, uiMode)
+                        }
                     }
                     SettingsPreferenceGroup(
                         SettingsEntry.Action(
@@ -195,7 +211,9 @@ fun AboutSettingsScreen(
                             titleRes = R.string.btn_debug_export,
                             icon = Icons.Rounded.Share,
                             onClick = actions::exportDebugLog
-                        )
+                        ),
+                        indexOffset = 1,
+                        totalCount = itemCount
                     )
                 }
             }
@@ -212,3 +230,8 @@ fun AboutSettingsScreen(
         onDismiss = { licensesDialog = null }
     )
 }
+
+private fun aboutContentPadding() = PaddingValues(
+    top = SettingsLayoutMetrics.AboutSectionContentTopPadding,
+    bottom = SettingsLayoutMetrics.AboutSectionContentBottomPadding
+)

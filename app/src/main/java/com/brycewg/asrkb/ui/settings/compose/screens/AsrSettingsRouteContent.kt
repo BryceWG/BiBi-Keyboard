@@ -18,6 +18,7 @@ import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
 import com.brycewg.asrkb.store.DashScopePrefsCompat
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.isOpenAiCustomTranscriptionsEndpoint
 import com.brycewg.asrkb.ui.AsrVendorUi
 import com.brycewg.asrkb.ui.settings.asr.AsrSettingsUiState
 import com.brycewg.asrkb.ui.settings.asr.AsrSettingsViewModel
@@ -387,7 +388,8 @@ private fun currentAsrVendorPrimaryItemCount(
         ).category
     )
 
-    AsrVendor.SiliconFlow,
+    AsrVendor.SiliconFlow -> if (onlineState.sfFreeAsrEnabled) 4 else 5
+
     AsrVendor.ElevenLabs,
     AsrVendor.StepAudio,
     AsrVendor.Zhipu,
@@ -395,7 +397,6 @@ private fun currentAsrVendorPrimaryItemCount(
     AsrVendor.DeepSeek,
     AsrVendor.OpenRouter,
     AsrVendor.MiMo,
-    AsrVendor.OpenAI,
     AsrVendor.Soniox -> currentOnlineAsrPrimaryItemCount(
         selectedVendor = selectedVendor,
         openAiProviders = onlineState.openAiProviders,
@@ -408,6 +409,20 @@ private fun currentAsrVendorPrimaryItemCount(
         cohereCustomModelVisible = onlineState.cohereCustomModelVisible,
         stepAudioCustomModelVisible = onlineState.stepAudioCustomModelVisible
     )
+
+    AsrVendor.OpenAI -> currentOnlineAsrPrimaryItemCount(
+        selectedVendor = selectedVendor,
+        openAiProviders = onlineState.openAiProviders,
+        openAiUsePrompt = onlineState.openAiUsePrompt,
+        openAiUseCompletions = onlineState.openAiUseCompletions
+    ) + 1 + if (
+        !onlineState.openAiUseCompletions &&
+        isOpenAiCustomTranscriptionsEndpoint(onlineState.openAiEndpoint)
+    ) {
+        1
+    } else {
+        0
+    }
 
     AsrVendor.Gemini -> if (onlineState.geminiAsrMode == com.brycewg.asrkb.asr.GeminiAsrMode.Gemini) {
         7

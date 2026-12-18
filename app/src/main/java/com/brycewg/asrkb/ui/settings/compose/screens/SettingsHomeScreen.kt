@@ -325,7 +325,12 @@ private fun ProPromoHomeCardContent(
 ) {
     val dismissLabel = stringResource(R.string.pro_paywall_home_dismiss)
     Row(
-        modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        modifier = Modifier.padding(
+            start = SettingsLayoutMetrics.ComponentSpacing,
+            end = 4.dp,
+            top = SettingsLayoutMetrics.ComponentSpacing,
+            bottom = SettingsLayoutMetrics.ComponentSpacing
+        ),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Row(
@@ -338,7 +343,7 @@ private fun ProPromoHomeCardContent(
                 BibiUiMode.Material -> Icon(Icons.Rounded.WorkspacePremium, contentDescription = null)
                 BibiUiMode.Miuix -> MiuixIcon(Icons.Rounded.WorkspacePremium, contentDescription = null)
             }
-            Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing / 2)) {
                 when (uiMode) {
                     BibiUiMode.Material -> {
                         Text(

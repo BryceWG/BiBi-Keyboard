@@ -11,8 +11,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,21 +20,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsHighlightContainer
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionBodyText
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionItem
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSliderPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsValuePreference
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalBibiSettingsDark
+import com.brycewg.asrkb.ui.settings.compose.core.LocalBibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun AsrScaffold(
@@ -79,7 +80,9 @@ internal fun AsrTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     highlightId: String? = null,
     index: Int = 0,
-    count: Int = 1
+    count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null
 ) {
     val content: @Composable () -> Unit = {
         SettingsTextField(
@@ -94,7 +97,9 @@ internal fun AsrTextField(
             enabled = enabled,
             keyboardType = keyboardType,
             index = index,
-            count = count
+            count = count,
+            topPadding = topPadding,
+            bottomPadding = bottomPadding
         )
     }
     if (highlightId == null) {
@@ -195,45 +200,59 @@ internal fun AsrActionPreference(
 }
 
 @Composable
-internal fun AsrBodyText(uiMode: BibiUiMode, textRes: Int, color: Color? = null) {
-    AsrBodyText(uiMode = uiMode, text = stringResource(textRes), color = color)
+internal fun AsrBodyText(
+    uiMode: BibiUiMode,
+    textRes: Int,
+    color: Color? = null,
+    index: Int = 0,
+    count: Int = 1,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = SettingsLayoutMetrics.ComponentSpacing
+) {
+    AsrBodyText(
+        uiMode = uiMode,
+        text = stringResource(textRes),
+        color = color,
+        index = index,
+        count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding
+    )
 }
 
 @Composable
-internal fun AsrBodyText(uiMode: BibiUiMode, text: String, color: Color? = null) {
-    when (uiMode) {
-        BibiUiMode.Material -> Text(
-            text = text,
-            color = color ?: MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-        )
-
-        BibiUiMode.Miuix -> MiuixText(
-            text = text,
-            color = color ?: MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.body2,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-        )
-    }
+internal fun AsrBodyText(
+    uiMode: BibiUiMode,
+    text: String,
+    color: Color? = null,
+    index: Int = 0,
+    count: Int = 1,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = SettingsLayoutMetrics.ComponentSpacing
+) {
+    SettingsSectionBodyText(uiMode, text, index, count, topPadding, bottomPadding, compact = true, color = color)
 }
 
 @Composable
-internal fun SiliconFlowPoweredByImage() {
+internal fun SiliconFlowPoweredByImage(
+    index: Int = 0,
+    count: Int = 1,
+    bottomPadding: Dp = SettingsLayoutMetrics.ComponentSpacing
+) {
     val drawableRes = if (LocalBibiSettingsDark.current) {
         R.drawable.powered_by_siliconflow_dark
     } else {
         R.drawable.powered_by_siliconflow_light
     }
-    Image(
-        painter = painterResource(drawableRes),
-        contentDescription = stringResource(R.string.sf_powered_by_desc),
-        contentScale = ContentScale.FillWidth,
-        alignment = Alignment.CenterStart,
-        modifier = Modifier
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .fillMaxWidth()
-    )
+    SettingsSectionItem(LocalBibiUiMode.current, index, count, 0.dp, bottomPadding) { modifier ->
+        Image(
+            painter = painterResource(drawableRes),
+            contentDescription = stringResource(R.string.sf_powered_by_desc),
+            contentScale = ContentScale.FillWidth,
+            alignment = Alignment.CenterStart,
+            modifier = modifier.fillMaxWidth()
+        )
+    }
 }
 
 @Composable
@@ -250,6 +269,8 @@ internal fun AsrSliderPreference(
     highlightId: String? = null,
     index: Int = 0,
     count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -266,6 +287,8 @@ internal fun AsrSliderPreference(
         highlightId = highlightId,
         index = index,
         count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished
     )

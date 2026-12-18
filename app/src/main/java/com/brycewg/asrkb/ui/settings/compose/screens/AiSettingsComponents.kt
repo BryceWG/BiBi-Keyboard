@@ -10,28 +10,27 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionBodyText
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSliderPreference
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsValuePreference
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun AiScaffold(
@@ -74,7 +73,9 @@ internal fun AiTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     keyboardType: KeyboardType = KeyboardType.Text,
     index: Int = 0,
-    count: Int = 1
+    count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null
 ) {
     SettingsTextField(
         uiMode = uiMode,
@@ -89,32 +90,41 @@ internal fun AiTextField(
         maxLines = maxLines,
         keyboardType = keyboardType,
         index = index,
-        count = count
+        count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding
     )
 }
 
 @Composable
-internal fun AiBodyText(uiMode: BibiUiMode, textRes: Int) {
-    AiBodyText(uiMode = uiMode, text = stringResource(textRes))
+internal fun AiBodyText(
+    uiMode: BibiUiMode,
+    textRes: Int,
+    index: Int = 0,
+    count: Int = 1,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = SettingsLayoutMetrics.ComponentSpacing
+) {
+    AiBodyText(
+        uiMode = uiMode,
+        text = stringResource(textRes),
+        index = index,
+        count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding
+    )
 }
 
 @Composable
-internal fun AiBodyText(uiMode: BibiUiMode, text: String) {
-    when (uiMode) {
-        BibiUiMode.Material -> Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-        )
-
-        BibiUiMode.Miuix -> MiuixText(
-            text = text,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.body2,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-        )
-    }
+internal fun AiBodyText(
+    uiMode: BibiUiMode,
+    text: String,
+    index: Int = 0,
+    count: Int = 1,
+    topPadding: Dp = 0.dp,
+    bottomPadding: Dp = SettingsLayoutMetrics.ComponentSpacing
+) {
+    SettingsSectionBodyText(uiMode, text, index, count, topPadding, bottomPadding, compact = true)
 }
 
 @Composable
@@ -153,6 +163,8 @@ internal fun AiSliderPreference(
     showKeyPoints: Boolean = steps in 1..10,
     index: Int = 0,
     count: Int = 1,
+    topPadding: androidx.compose.ui.unit.Dp? = null,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -166,6 +178,8 @@ internal fun AiSliderPreference(
         showKeyPoints = showKeyPoints,
         index = index,
         count = count,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished
     )
@@ -216,9 +230,22 @@ internal fun AiActionPreference(
 @Composable
 internal fun AiButtonRow(
     uiMode: BibiUiMode,
+    modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
+    bottomPadding: androidx.compose.ui.unit.Dp? = null,
+    index: Int = 0,
+    count: Int = 1,
     content: @Composable RowScope.() -> Unit
 ) {
-    SettingsActionButtonRow(uiMode = uiMode, content = content)
+    SettingsActionButtonRow(
+        uiMode = uiMode,
+        modifier = modifier,
+        topPadding = topPadding,
+        bottomPadding = bottomPadding,
+        index = index,
+        count = count,
+        content = content
+    )
 }
 
 @Composable

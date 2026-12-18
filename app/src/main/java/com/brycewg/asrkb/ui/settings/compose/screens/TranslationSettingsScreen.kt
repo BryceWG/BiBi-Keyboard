@@ -45,7 +45,6 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
     val download by TranslationDownloadService.state.collectAsStateWithLifecycle()
     val locale = context.resources.configuration.locales[0]
     val offline = state.vendor.offline
-    val groupCount = if (offline) 4 else 2
     val route = if (offline) model.catalog.route(state.source, state.target) else emptyList()
     val missing = route.filter { it.id !in state.installed }
     val ready = route.isNotEmpty() && missing.isEmpty()
@@ -125,12 +124,18 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
             }
             item("translation_provider") {
                 AsrSection(uiMode = uiMode, titleRes = R.string.translation_service_config) {
+                    var itemIndex = 0
+                    val itemCount = if (offline) {
+                        7 + if (!ready || download.running) 1 else 0
+                    } else {
+                        4
+                    }
                     AsrValuePreference(
                         titleRes = R.string.translation_vendor,
                         value = stringResource(state.vendor.titleRes),
                         uiMode = uiMode,
-                        index = 0,
-                        count = groupCount,
+                        index = itemIndex++,
+                        count = itemCount,
                         onClick = {
                             choice = settingsChoiceSheetState(
                                 context.getString(R.string.translation_vendor),
@@ -148,7 +153,7 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                         target = name(state.target),
                         enabled = !busy,
                         canSwap = state.source != "auto" && state.source in model.targets(state.target),
-                        groupCount = groupCount,
+                        groupCount = itemCount,
                         onSwap = { model.setLanguages(state.target, state.source) },
                         onSourceClick = {
                             if (!busy) {
@@ -171,6 +176,7 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                             }
                         }
                     )
+                    itemIndex = 2
                     if (offline) {
                         SettingsPreference(
                             entry = SettingsEntry.Switch(
@@ -190,8 +196,8 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                                     )
                                 }
                             ),
-                            index = 2,
-                            count = 4
+                            index = itemIndex++,
+                            count = itemCount
                         )
                         AsrDropdownPreference(
                             id = "translation_keep_alive",
@@ -204,8 +210,8 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                                 com.brycewg.asrkb.ui.settings.compose.model.DropdownOption("-1", stringResource(R.string.translation_keep_alive_always))
                             ),
                             selectedOptionId = state.keepAliveMinutes.toString(),
-                            index = 3,
-                            count = 4,
+                            index = itemIndex++,
+                            count = itemCount,
                             onSelectedOptionChange = { model.setKeepAlive(it.toInt()) }
                         )
                         val status = when {
@@ -217,9 +223,18 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                             ready -> stringResource(R.string.translation_ready)
                             else -> stringResource(R.string.translation_required_download, missing.size, missing.sumOf { it.bytes } / 1_000_000)
                         }
-                        AsrBodyText(uiMode = uiMode, text = status)
+                        AsrBodyText(
+                            uiMode = uiMode,
+                            text = status,
+                            index = itemIndex++,
+                            count = itemCount
+                        )
                         if (!ready || download.running) {
-                            SettingsActionButtonRow(uiMode = uiMode) {
+                            SettingsActionButtonRow(
+                                uiMode = uiMode,
+                                index = itemIndex++,
+                                count = itemCount
+                            ) {
                                 SettingsActionButton(
                                     uiMode = uiMode,
                                     text = stringResource(
@@ -246,13 +261,22 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                                 enabled = !state.loading,
                                 onClick = { showPackages = true }
                             ),
-                            index = 0,
-                            count = 1
+                            index = itemIndex++,
+                            count = itemCount
                         )
                     } else {
-                        AsrBodyText(uiMode = uiMode, text = stringResource(R.string.translation_online_notice))
+                        AsrBodyText(
+                            uiMode = uiMode,
+                            text = stringResource(R.string.translation_online_notice),
+                            index = itemIndex++,
+                            count = itemCount
+                        )
                     }
-                    SettingsActionButtonRow(uiMode = uiMode) {
+                    SettingsActionButtonRow(
+                        uiMode = uiMode,
+                        index = itemIndex,
+                        count = itemCount
+                    ) {
                         SettingsActionButton(
                             uiMode = uiMode,
                             text = stringResource(if (state.testing) R.string.translation_test_running else R.string.translation_test),

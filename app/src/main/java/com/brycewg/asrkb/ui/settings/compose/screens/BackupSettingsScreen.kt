@@ -218,7 +218,7 @@ fun BackupSettingsScreen(
                         uiMode = uiMode,
                         keyboardType = KeyboardType.Uri,
                         index = 0,
-                        count = 6
+                        count = 7
                     )
                     BackupTextField(
                         value = webdavUsername,
@@ -230,7 +230,7 @@ fun BackupSettingsScreen(
                         uiMode = uiMode,
                         keyboardType = KeyboardType.Text,
                         index = 1,
-                        count = 6
+                        count = 7
                     )
                     BackupTextField(
                         value = webdavPassword,
@@ -243,7 +243,7 @@ fun BackupSettingsScreen(
                         keyboardType = KeyboardType.Password,
                         password = true,
                         index = 2,
-                        count = 6
+                        count = 7
                     )
                     BackupTextField(
                         value = encryptionPassword,
@@ -256,7 +256,7 @@ fun BackupSettingsScreen(
                         keyboardType = KeyboardType.Password,
                         password = true,
                         index = 3,
-                        count = 6
+                        count = 7
                     )
                     BackupActionPreference(
                         id = "backup_webdav_upload",
@@ -264,7 +264,7 @@ fun BackupSettingsScreen(
                         icon = Icons.Rounded.Upload,
                         enabled = busyAction == null,
                         index = 4,
-                        count = 6,
+                        count = 7,
                         onClick = {
                             scope.launch {
                                 busyAction = BackupBusyAction.WebdavUpload
@@ -279,7 +279,7 @@ fun BackupSettingsScreen(
                         icon = Icons.Rounded.Download,
                         enabled = busyAction == null,
                         index = 5,
-                        count = 6,
+                        count = 7,
                         onClick = {
                             scope.launch {
                                 if (webdavUrl.isBlank()) {
@@ -302,7 +302,12 @@ fun BackupSettingsScreen(
                             }
                         }
                     )
-                    BackupBodyText(stringResource(R.string.tip_backup_contains_secrets), uiMode)
+                    BackupBodyText(
+                        text = stringResource(R.string.tip_backup_contains_secrets),
+                        uiMode = uiMode,
+                        index = 6,
+                        count = 7
+                    )
                 }
             }
         }

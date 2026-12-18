@@ -35,6 +35,7 @@ import com.brycewg.asrkb.store.isOpenAiCustomTranscriptionsEndpoint
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButtonRow
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -187,17 +188,12 @@ internal fun CurrentAsrVendorConfig(
     when (selectedVendor) {
         AsrVendor.SiliconFlow -> {
             var itemIndex = primaryIndexOffset
-            val itemCount = primaryGroupCount ?: currentOnlineAsrPrimaryItemCount(
-                selectedVendor = selectedVendor,
-                openAiProviders = openAiProviders,
-                openAiUsePrompt = openAiUsePrompt,
-                openAiUseCompletions = openAiUseCompletions
-            )
+            val itemCount = primaryGroupCount ?: if (sfFreeAsrEnabled) 4 else 5
             AsrSwitchPreference(
                 id = "sf_free_asr_enabled",
                 titleRes = R.string.label_sf_free_enabled,
                 checked = sfFreeAsrEnabled,
-                index = itemIndex,
+                index = itemIndex++,
                 count = itemCount,
                 onCheckedChange = onSfFreeAsrEnabledChange
             )
@@ -206,6 +202,8 @@ internal fun CurrentAsrVendorConfig(
                     titleRes = R.string.label_sf_model_select,
                     value = sfFreeAsrModel.ifBlank { Prefs.DEFAULT_SF_FREE_ASR_MODEL },
                     uiMode = uiMode,
+                    index = itemIndex++,
+                    count = itemCount,
                     onClick = onChooseSfFreeAsrModel
                 )
             } else {
@@ -215,20 +213,28 @@ internal fun CurrentAsrVendorConfig(
                     onValueChange = onSfApiKeyChange,
                     label = stringResource(R.string.label_sf_api_key),
                     password = true,
-                    index = 0,
-                    count = 2
+                    index = itemIndex++,
+                    count = itemCount
                 )
                 AsrValuePreference(
                     titleRes = R.string.label_sf_model_select,
                     value = sfModel.ifBlank { Prefs.DEFAULT_SF_MODEL },
                     uiMode = uiMode,
-                    index = 1,
-                    count = 2,
+                    index = itemIndex++,
+                    count = itemCount,
                     onClick = onChooseSfModel
                 )
             }
-            AsrBodyText(uiMode = uiMode, textRes = R.string.sf_free_description)
-            SiliconFlowPoweredByImage()
+            AsrBodyText(
+                uiMode = uiMode,
+                textRes = R.string.sf_free_description,
+                index = itemIndex++,
+                count = itemCount
+            )
+            SiliconFlowPoweredByImage(
+                index = itemIndex,
+                count = itemCount
+            )
         }
 
         AsrVendor.ElevenLabs -> {
@@ -370,7 +376,7 @@ internal fun CurrentAsrVendorConfig(
 
         AsrVendor.Zhipu -> {
             var itemIndex = primaryIndexOffset
-            val itemCount = primaryGroupCount ?: 2
+            val itemCount = primaryGroupCount ?: 3
             AsrTextField(
                 uiMode = uiMode,
                 value = zhipuApiKey,
@@ -387,12 +393,17 @@ internal fun CurrentAsrVendorConfig(
                 valueRange = 0f..1f,
                 steps = 19,
                 uiMode = uiMode,
-                index = itemIndex,
+                index = itemIndex++,
                 count = itemCount,
                 onValueChange = onZhipuTemperatureChange,
                 onValueChangeFinished = { onZhipuTemperatureFinished() }
             )
-            AsrBodyText(uiMode = uiMode, textRes = R.string.zhipu_temperature_hint)
+            AsrBodyText(
+                uiMode = uiMode,
+                textRes = R.string.zhipu_temperature_hint,
+                index = itemIndex,
+                count = itemCount
+            )
         }
 
         AsrVendor.DeepSeek -> {
@@ -1025,7 +1036,12 @@ private fun OpenAiAsrConfig(
         DropdownOption(profile.id, openAiProfileDisplayName(context, profile))
     }
     var itemIndex = primaryIndexOffset
-    val itemCount = primaryGroupCount ?: openAiAsrPrimaryItemCount(profiles, usePrompt, useCompletions)
+    val showCustomWavHint = !useCompletions && isOpenAiCustomTranscriptionsEndpoint(endpoint)
+    val itemCount = primaryGroupCount ?: (
+        openAiAsrPrimaryItemCount(profiles, usePrompt, useCompletions) +
+            1 +
+            (if (showCustomWavHint) 1 else 0)
+        )
     if (profileOptions.isNotEmpty()) {
         AsrDropdownPreference(
             titleRes = R.string.label_openai_choose_profile,
@@ -1052,10 +1068,14 @@ private fun OpenAiAsrConfig(
         index = itemIndex++,
         count = itemCount
     )
-    if (!useCompletions && isOpenAiCustomTranscriptionsEndpoint(endpoint)) {
+    if (showCustomWavHint) {
         AsrBodyText(
             uiMode = uiMode,
-            textRes = R.string.hint_openai_custom_endpoint_wav_upload
+            textRes = R.string.hint_openai_custom_endpoint_wav_upload,
+            index = itemIndex++,
+            count = itemCount,
+            topPadding = SettingsLayoutMetrics.TextFieldVerticalPadding,
+            bottomPadding = SettingsLayoutMetrics.TextFieldVerticalPadding
         )
     }
     AsrTextField(
@@ -1126,11 +1146,15 @@ private fun OpenAiAsrConfig(
     AsrActionPreference(
         id = "openai_get_key_guide",
         titleRes = R.string.btn_get_api_key_guide,
-        index = itemIndex,
+        index = itemIndex++,
         count = itemCount,
         onClick = onOpenGuide
     )
-    SettingsActionButtonRow(uiMode = uiMode) {
+    SettingsActionButtonRow(
+        uiMode = uiMode,
+        index = itemIndex,
+        count = itemCount
+    ) {
         SettingsActionButton(
             uiMode = uiMode,
             text = stringResource(R.string.btn_openai_add_profile),
@@ -1256,13 +1280,13 @@ internal fun currentOnlineAsrPrimaryItemCount(
     stepAudioCustomModelVisible: Boolean = false,
     cohereCustomModelVisible: Boolean = false
 ): Int = when (selectedVendor) {
-    AsrVendor.SiliconFlow -> 1
+    AsrVendor.SiliconFlow -> 4
     AsrVendor.ElevenLabs -> 4
     AsrVendor.StepAudio -> stepAudioPrimaryItemCount(
         customEndpointVisible = stepAudioCustomEndpointVisible,
         customModelVisible = stepAudioCustomModelVisible
     )
-    AsrVendor.Zhipu -> 2
+    AsrVendor.Zhipu -> 3
     AsrVendor.DeepSeek -> 2
     AsrVendor.Cohere -> coherePrimaryItemCount(cohereCustomModelVisible)
     AsrVendor.Gemini -> 6

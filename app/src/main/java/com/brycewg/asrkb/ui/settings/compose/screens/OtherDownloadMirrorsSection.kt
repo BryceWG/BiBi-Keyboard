@@ -8,7 +8,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsHighlightContainer
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMaterialItemSurface
@@ -45,14 +44,16 @@ internal fun OtherDownloadMirrorsSection(
                     uiMode = uiMode,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SettingsLayoutMetrics.ActionButtonRowHorizontalPadding)
-                        .padding(top = if (mirrors.isEmpty()) 16.dp else SettingsLayoutMetrics.ActionButtonRowTopPadding),
+                        .padding(SettingsLayoutMetrics.ComponentSpacing),
                     onClick = { onOpenEditor("") },
                     leadingIcon = Icons.Rounded.Add,
                     padded = false
                 )
             }
-            OtherBodyText(stringResource(R.string.download_mirrors_summary), uiMode)
+            OtherBodyText(
+                text = stringResource(R.string.download_mirrors_summary),
+                uiMode = uiMode
+            )
         }
         when (uiMode) {
             BibiUiMode.Material -> SettingsMaterialItemSurface(index = mirrors.size, count = count, content = addMirror)

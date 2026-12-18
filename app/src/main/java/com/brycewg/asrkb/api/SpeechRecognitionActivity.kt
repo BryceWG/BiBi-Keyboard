@@ -41,6 +41,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsTheme
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -158,8 +159,8 @@ internal class SpeechRecognitionActivity :
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
             AndroidView(factory = { ribbon }, modifier = Modifier.fillMaxSize().padding(bottom = 76.dp))
             if (preview.isNotBlank()) {
-                RecognitionCard(mode, Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 120.dp)) {
-                    val inset = Modifier.fillMaxWidth().padding(16.dp)
+                RecognitionCard(mode, Modifier.align(Alignment.Center).padding(horizontal = SettingsLayoutMetrics.ComponentSpacing).padding(bottom = 120.dp)) {
+                    val inset = Modifier.fillMaxWidth().padding(SettingsLayoutMetrics.ComponentSpacing)
                     when (mode) {
                         BibiUiMode.Material -> Text(
                             preview,
@@ -179,9 +180,9 @@ internal class SpeechRecognitionActivity :
                     }
                 }
             }
-            RecognitionCard(mode, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            RecognitionCard(mode, Modifier.padding(SettingsLayoutMetrics.ComponentSpacing)) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(SettingsLayoutMetrics.ComponentSpacing),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     val status = stringResource(if (listening) R.string.status_listening else R.string.status_recognizing)
@@ -191,7 +192,7 @@ internal class SpeechRecognitionActivity :
                     }
                     SettingsDialogActionRow(
                         uiMode = mode,
-                        modifier = Modifier.padding(top = 12.dp),
+                        modifier = Modifier.padding(top = SettingsLayoutMetrics.ComponentSpacing),
                         actions = listOf(
                             SettingsDialogAction(stringResource(R.string.btn_cancel), ::cancelRecognition),
                             SettingsDialogAction(

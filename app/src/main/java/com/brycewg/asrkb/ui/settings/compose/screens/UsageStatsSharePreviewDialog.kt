@@ -19,10 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,23 +30,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogButtonRow
-import com.brycewg.asrkb.ui.settings.compose.components.SETTINGS_DIALOG_EXIT_MILLIS
+import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
+import com.brycewg.asrkb.ui.settings.compose.components.animateSettingsDialogExitAlpha
+import com.brycewg.asrkb.ui.settings.compose.components.rememberSettingsDialogExitController
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import com.brycewg.asrkb.ui.settings.compose.core.settingsDialogShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +66,7 @@ internal fun UsageStatsSharePreviewDialog(
     if (bitmap == null) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var show by remember(bitmap) { mutableStateOf(true) }
+    val exit = rememberSettingsDialogExitController(bitmap)
     var busy by remember(bitmap) { mutableStateOf(false) }
     val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
     val configuration = LocalConfiguration.current
@@ -72,14 +74,7 @@ internal fun UsageStatsSharePreviewDialog(
     val previewMaxHeight = configuration.screenHeightDp.dp * 0.72f
 
     fun dismissAnimated() {
-        if (!show) return
-        show = false
-        if (uiMode == BibiUiMode.Material) {
-            scope.launch {
-                kotlinx.coroutines.delay(SETTINGS_DIALOG_EXIT_MILLIS.toLong())
-                onDismiss()
-            }
-        }
+        exit.dismiss(onDismiss)
     }
 
     fun runExport(block: suspend () -> Int?) {
@@ -156,22 +151,23 @@ internal fun UsageStatsSharePreviewDialog(
 
     when (uiMode) {
         BibiUiMode.Material -> {
-            if (!show) return
+            val alpha = animateSettingsDialogExitAlpha(show = exit.show, label = "SharePreviewDialogAlpha")
+            MaterialSettingsDialogExitEffect(show = exit.show, onFinished = exit::finish)
             // 分享预览比常规设置弹窗更高更宽，避免竖图被 DialogMaxWidth/DialogContentMaxHeight 裁切。
-            AlertDialog(
+            MaterialSettingsAlertDialog(
+                title = title,
                 onDismissRequest = ::dismissAnimated,
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
-                    .widthIn(max = dialogMaxWidth),
-                shape = settingsDialogShape(),
-                title = { Text(title) },
+                    .graphicsLayer(alpha = alpha),
+                maxWidth = dialogMaxWidth,
                 text = {
                     SharePreviewBody(
                         imageBitmap = imageBitmap,
                         maxHeight = previewMaxHeight
                     )
                 },
-                confirmButton = {
+                buttons = {
                     MaterialSettingsDialogButtonRow(
                         actions = actions.map { action ->
                             MaterialSettingsDialogAction(
@@ -187,11 +183,12 @@ internal fun UsageStatsSharePreviewDialog(
         }
 
         BibiUiMode.Miuix -> OverlayDialog(
-            show = show,
-            title = title,
+            show = exit.show,
             onDismissRequest = ::dismissAnimated,
-            onDismissFinished = onDismiss
+            onDismissFinished = exit::finish,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
             SharePreviewBody(
                 imageBitmap = imageBitmap,
                 maxHeight = previewMaxHeight,

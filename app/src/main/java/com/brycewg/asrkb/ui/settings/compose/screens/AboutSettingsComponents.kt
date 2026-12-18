@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContent
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -56,6 +57,8 @@ internal fun AboutScaffold(
 internal fun AboutSection(
     uiMode: BibiUiMode,
     titleRes: Int? = null,
+    index: Int = 0,
+    count: Int = 1,
     contentPadding: PaddingValues = PaddingValues(
         top = SettingsLayoutMetrics.AboutSectionContentTopPadding,
         bottom = SettingsLayoutMetrics.AboutSectionContentBottomPadding
@@ -66,8 +69,11 @@ internal fun AboutSection(
         uiMode = uiMode,
         titleRes = titleRes
     ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
+        SettingsSectionContent(
+            uiMode = uiMode,
+            index = index,
+            count = count,
+            contentPadding = contentPadding,
             content = content
         )
     }
@@ -85,7 +91,7 @@ internal fun AboutAppIntro(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = 16.dp),
+                .padding(end = SettingsLayoutMetrics.ComponentSpacing),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -123,7 +129,7 @@ internal fun AboutText(
     when (uiMode) {
         BibiUiMode.Material -> Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 2.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
             style = MaterialTheme.typography.bodyMedium
@@ -131,7 +137,7 @@ internal fun AboutText(
 
         BibiUiMode.Miuix -> MiuixText(
             text = text,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 2.dp),
             color = if (strong) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
             style = MiuixTheme.textStyles.body2
@@ -145,7 +151,7 @@ internal fun AboutDivider(uiMode: BibiUiMode) {
         HorizontalDivider(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 8.dp)
         )
     }
 }

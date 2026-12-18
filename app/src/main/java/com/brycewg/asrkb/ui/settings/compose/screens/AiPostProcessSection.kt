@@ -25,7 +25,7 @@ internal fun AiPostProcessSection(
     onOpenPromptSelection: () -> Unit
 ) {
     AiSection(uiMode = uiMode, titleRes = R.string.section_post_process_scope) {
-        val itemCount = if (postProcessEnabled) 4 else 1
+        val itemCount = if (postProcessEnabled) 5 else 1
         AiSwitchPreference(
             id = "post_process_enabled",
             titleRes = R.string.label_ai_post_process_enabled,
@@ -64,7 +64,12 @@ internal fun AiPostProcessSection(
                 },
                 onValueChangeFinished = { onSkipUnderCharsFinished() }
             )
-            AiBodyText(uiMode = uiMode, textRes = R.string.helper_ai_skip_under_chars)
+            AiBodyText(
+                uiMode = uiMode,
+                textRes = R.string.helper_ai_skip_under_chars,
+                index = 4,
+                count = itemCount
+            )
         }
     }
 }
@@ -81,7 +86,7 @@ internal fun AiEditSection(
     onAiEditSystemPromptChange: (String) -> Unit
 ) {
     AiSection(uiMode = uiMode, titleRes = R.string.section_ai_edit) {
-        val itemCount = if (customSystemPromptEnabled) 3 else 2
+        val itemCount = if (customSystemPromptEnabled) 5 else 2
         val displaySystemPrompt = aiEditSystemPrompt.ifBlank { defaultSystemPrompt }
         AiSwitchPreference(
             id = "ai_edit_prefer_last_asr",
@@ -110,8 +115,13 @@ internal fun AiEditSection(
                 index = 2,
                 count = itemCount
             )
-            AiBodyText(uiMode = uiMode, textRes = R.string.helper_ai_edit_system_prompt)
-            AiButtonRow(uiMode = uiMode) {
+            AiBodyText(
+                uiMode = uiMode,
+                textRes = R.string.helper_ai_edit_system_prompt,
+                index = 3,
+                count = itemCount
+            )
+            AiButtonRow(uiMode = uiMode, index = 4, count = itemCount) {
                 AiButton(
                     uiMode = uiMode,
                     textRes = R.string.action_reset_to_default,

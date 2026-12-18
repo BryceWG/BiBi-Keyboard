@@ -85,13 +85,14 @@ fun PromptSelectionSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.SectionSpacing)
         ) {
             item("prompt_selection_switch") {
+                val itemCount = if (state.showInvalidWarning) 2 else 1
                 AiSection(uiMode = uiMode, titleRes = R.string.section_prompt_selection_switch) {
                     AiSwitchPreference(
                         id = "prompt_auto_select_enabled",
                         titleRes = R.string.label_prompt_auto_select_enabled,
                         checked = state.enabled,
                         index = 0,
-                        count = 1,
+                        count = itemCount,
                         onCheckedChange = { checked ->
                             if (checked && !state.canEnable) {
                                 messageDialog = SettingsMessageDialogState(
@@ -115,20 +116,24 @@ fun PromptSelectionSettingsScreen(
                     if (state.showInvalidWarning) {
                         AiBodyText(
                             uiMode = uiMode,
-                            textRes = R.string.prompt_selection_warning_invalid
+                            textRes = R.string.prompt_selection_warning_invalid,
+                            index = 1,
+                            count = itemCount
                         )
                     }
                 }
             }
 
             item("prompt_selection_model") {
+                val unavailableNotice = state.modelSummary?.let { !it.available } == true
+                val itemCount = 2 + if (unavailableNotice) 1 else 0
                 AiSection(uiMode = uiMode, titleRes = R.string.section_prompt_selection_model) {
                     AiValuePreference(
                         titleRes = R.string.label_prompt_selection_model,
                         value = llmFeatureModelSummary(context, prefs, prefs.promptSelectorModelRef),
                         uiMode = uiMode,
                         index = 0,
-                        count = 2,
+                        count = itemCount,
                         onClick = {
                             modelPickerSheets.show(
                                 llmFeatureModelPicker(
@@ -149,13 +154,13 @@ fun PromptSelectionSettingsScreen(
                             )
                         }
                     )
-                    state.modelSummary?.let { summary ->
-                        if (!summary.available) {
-                            AiBodyText(
-                                uiMode = uiMode,
-                                textRes = R.string.prompt_selection_model_unavailable
-                            )
-                        }
+                    if (unavailableNotice) {
+                        AiBodyText(
+                            uiMode = uiMode,
+                            textRes = R.string.prompt_selection_model_unavailable,
+                            index = 1,
+                            count = itemCount
+                        )
                     }
                     SettingsPreference(
                         entry = SettingsEntry.Action(
@@ -164,13 +169,18 @@ fun PromptSelectionSettingsScreen(
                             summaryRes = R.string.summary_prompt_selection_preview,
                             onClick = onOpenPreview
                         ),
-                        index = 1,
-                        count = 2
+                        index = itemCount - 1,
+                        count = itemCount
                     )
                 }
             }
 
             item("prompt_selection_candidates") {
+                val summaryLines = candidateSummaryLines(
+                    state = state,
+                    minCount = viewModel.minimumCandidateCount()
+                )
+                val itemCount = state.candidates.size + if (summaryLines.isEmpty()) 0 else 1
                 AiSection(uiMode = uiMode, titleRes = R.string.section_prompt_selection_candidates) {
                     state.candidates.forEachIndexed { index, row ->
                         SettingsPreference(
@@ -190,14 +200,16 @@ fun PromptSelectionSettingsScreen(
                                 }
                             ),
                             index = index,
-                            count = state.candidates.size
+                            count = itemCount
                         )
                     }
-                    candidateSummaryLines(
-                        state = state,
-                        minCount = viewModel.minimumCandidateCount()
-                    ).forEach { line ->
-                        AiBodyText(uiMode = uiMode, text = line)
+                    if (summaryLines.isNotEmpty()) {
+                        AiBodyText(
+                            uiMode = uiMode,
+                            text = summaryLines.joinToString("\n"),
+                            index = state.candidates.size,
+                            count = itemCount
+                        )
                     }
                 }
             }

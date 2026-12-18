@@ -67,9 +67,9 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.LocaleHelper
 import com.brycewg.asrkb.R
@@ -89,6 +89,8 @@ import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDia
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogSummary
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsAssistChip
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
@@ -416,8 +418,7 @@ private fun HistoryActionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -467,7 +468,7 @@ private fun HistorySearchField(
         onValueChange = onValueChange,
         label = stringResource(R.string.hint_search_history),
         uiMode = uiMode,
-        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+        modifier = Modifier.padding(top = SettingsLayoutMetrics.ComponentSpacing)
     )
 }
 
@@ -488,8 +489,11 @@ private fun HistoryList(
         modifier = Modifier
             .fillMaxSize()
             .then(scrollModifier),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(
+            top = SettingsLayoutMetrics.ComponentSpacing,
+            bottom = SettingsLayoutMetrics.ComponentSpacing
+        ),
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         items(
             items = rows,
@@ -528,7 +532,7 @@ private fun SectionHeader(section: HistorySection, uiMode: BibiUiMode) {
     HistoryText(
         text = title,
         uiMode = uiMode,
-        modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+        modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing),
         header = true
     )
 }
@@ -619,7 +623,7 @@ private fun HistoryItemContent(
     val bodyText = AsrHistoryFailDisplay.cardText(context, record)
     val copyText = AsrHistoryFailDisplay.copyText(record)
     // 卡片内边距由内容区统一承担；MiuixCard 默认 insideMargin 会与这里叠加，造成顶部空洞。
-    val contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp)
+    val contentPadding = PaddingValues(SettingsLayoutMetrics.ComponentSpacing)
     Column(
         modifier = Modifier.padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -627,7 +631,7 @@ private fun HistoryItemContent(
         // 复制按钮只与时间戳同行，避免与正文并排时在右侧占满一列高度。
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing / 2),
             verticalAlignment = Alignment.CenterVertically
         ) {
             HistoryText(
@@ -789,19 +793,11 @@ private fun HistoryDetailsDialog(
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
             onDismissRequest = ::dismissDialog,
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
             HistoryDetailsAdaptiveBody { bounded ->
-                MiuixText(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    text = title,
-                    fontSize = MiuixTheme.textStyles.title4.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    color = MiuixTheme.colorScheme.onBackground
-                )
+                MiuixDialogTitle(text = title)
                 HistoryDetailsSections(
                     record = record,
                     uiMode = uiMode,
@@ -813,7 +809,7 @@ private fun HistoryDetailsDialog(
                     modifier = if (bounded) Modifier.weight(1f, fill = false) else Modifier,
                     constrainResultSections = bounded
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
                 SettingsDialogActionRow(uiMode = uiMode, actions = actions)
             }
         }
@@ -850,7 +846,7 @@ private fun HistoryDetailsSections(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         if (record.isUnsuccessful) {
             HistoryText(
@@ -1182,7 +1178,7 @@ private fun EmptyHistoryState(uiMode: BibiUiMode) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing),
         contentAlignment = Alignment.Center
     ) {
         HistoryText(
@@ -1294,11 +1290,12 @@ private fun DeleteSelectedDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
-            summary = message,
             onDismissRequest = { exit.dismiss(onDismiss) },
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
+            MiuixDialogSummary(text = message)
             SettingsDialogActionRow(
                 uiMode = BibiUiMode.Miuix,
                 actions = listOf(
@@ -1417,12 +1414,13 @@ private fun HistoryFilterDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = { exit.dismiss(onDismiss) },
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
             content()
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
             actionButtons()
         }
     }
@@ -1457,7 +1455,7 @@ private fun FilterDialogContent(
         modifier = Modifier
             .heightIn(max = 460.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         FilterGroupTitle(text = stringResource(R.string.label_vendor), uiMode = uiMode)
         FlowRow(

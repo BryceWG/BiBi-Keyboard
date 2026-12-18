@@ -66,14 +66,14 @@ internal fun PaymentQrDialogContent(
                 text = stringResource(R.string.payment_qr_title),
                 uiMode = uiMode
             )
-            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.ProDialogMediumSpacing))
+            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.ComponentSpacing))
             DialogBody(
                 text = stringResource(R.string.payment_qr_instruction),
                 uiMode = uiMode
             )
             Spacer(modifier = Modifier.height(SettingsLayoutMetrics.ProDialogSectionSpacing))
             QrCodeRow(uiMode = uiMode, actions = actions)
-            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.ProDialogMediumSpacing))
+            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.ComponentSpacing))
             EmailCopyBlock(
                 uiMode = uiMode,
                 authorEmail = authorEmail,
@@ -96,7 +96,7 @@ private fun QrCodeRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.PaymentQrRowSpacing)
+        horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         QrCodeCard(
             label = stringResource(R.string.payment_qr_wechat),

@@ -75,7 +75,6 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val AppIconSize = 40.dp
-private val AppCardVerticalPadding = 12.dp
 private val AppTextSpacing = 4.dp
 
 @Composable
@@ -116,6 +115,8 @@ internal fun FloatingWriteCompatibilityScreen(uiMode: BibiUiMode, onBack: () -> 
                 modifier = Modifier
                     .background(background)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(top = SettingsLayoutMetrics.ComponentSpacing),
+                bottomPadding = SettingsLayoutMetrics.ComponentSpacing
             ) {
                 SettingsActionButton(
                     uiMode = uiMode,
@@ -230,7 +231,7 @@ private fun CompatibilityAppCard(
                 }
                 .padding(
                     horizontal = SettingsLayoutMetrics.SettingsPreferenceHorizontalPadding,
-                    vertical = AppCardVerticalPadding
+                    vertical = SettingsLayoutMetrics.ComponentSpacing
                 ),
             horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.SettingsPreferenceIconSpacing),
             verticalAlignment = Alignment.CenterVertically

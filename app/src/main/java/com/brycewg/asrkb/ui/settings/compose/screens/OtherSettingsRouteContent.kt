@@ -86,7 +86,7 @@ internal fun OtherSettingsRouteContent(
         verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.SectionSpacing)
     ) {
         item("keep_alive") {
-            val keepAliveItemCount = if (uiState.keepAliveEnabled) 3 else 2
+            val keepAliveItemCount = if (uiState.keepAliveEnabled) 4 else 3
             val notificationClickOptions = KeepAliveNotificationClick.destinations.map { dest ->
                 DropdownOption(dest.route.id, stringResource(dest.titleRes))
             }
@@ -123,7 +123,9 @@ internal fun OtherSettingsRouteContent(
                 OtherButton(
                     text = stringResource(R.string.label_request_battery_whitelist),
                     uiMode = uiMode,
-                    onClick = onRequestBatteryWhitelist
+                    onClick = onRequestBatteryWhitelist,
+                    index = keepAliveItemCount - 1,
+                    count = keepAliveItemCount
                 )
             }
         }
@@ -210,13 +212,14 @@ private fun OtherPrivacySection(
 ) {
     OtherSection(uiMode = uiMode, titleRes = R.string.section_data_retention) {
         val context = LocalContext.current
+        val itemCount = 5
         OtherExplainedSwitch(
             id = "disable_asr_history",
             titleRes = R.string.label_disable_asr_history,
             checked = uiState.disableAsrHistory,
             onToggle = onDisableAsrHistoryToggle,
             index = 0,
-            count = 4
+            count = itemCount
         )
         SettingsSliderPreference(
             uiMode = uiMode,
@@ -232,7 +235,7 @@ private fun OtherPrivacySection(
             steps = 99,
             showKeyPoints = false,
             index = 1,
-            count = 4,
+            count = itemCount,
             onValueChange = { onAudioRetentionChange(it.toInt()) },
             onValueChangeFinished = { onAudioRetentionChangeFinished() }
         )
@@ -242,7 +245,7 @@ private fun OtherPrivacySection(
             checked = uiState.disableUsageStats,
             onToggle = onDisableUsageStatsToggle,
             index = 2,
-            count = 4
+            count = itemCount
         )
         OtherExplainedSwitch(
             id = "data_collection",
@@ -250,12 +253,14 @@ private fun OtherPrivacySection(
             checked = uiState.dataCollectionEnabled,
             onToggle = onDataCollectionToggle,
             index = 3,
-            count = 4
+            count = itemCount
         )
         OtherButton(
             text = stringResource(R.string.btn_clear_clipboard_history),
             uiMode = uiMode,
-            onClick = onClearClipboardHistory
+            onClick = onClearClipboardHistory,
+            index = 4,
+            count = itemCount
         )
     }
 }
@@ -271,7 +276,7 @@ private fun OtherPunctuationSection(
 ) {
     val compactFieldPadding = PaddingValues(
         horizontal = 0.dp,
-        vertical = SettingsLayoutMetrics.TextFieldLooseVerticalPadding
+        vertical = SettingsLayoutMetrics.ComponentSpacing
     )
     OtherSection(uiMode = uiMode, titleRes = R.string.custom_punct_section_title) {
         val fields: @Composable RowScope.() -> Unit = {
@@ -282,6 +287,7 @@ private fun OtherPunctuationSection(
                 uiMode = uiMode,
                 modifier = Modifier.weight(1f),
                 materialContainer = false,
+                applyEdgePadding = false,
                 contentPadding = compactFieldPadding
             )
             OtherTextField(
@@ -291,6 +297,7 @@ private fun OtherPunctuationSection(
                 uiMode = uiMode,
                 modifier = Modifier.weight(1f),
                 materialContainer = false,
+                applyEdgePadding = false,
                 contentPadding = compactFieldPadding
             )
             OtherTextField(
@@ -300,6 +307,7 @@ private fun OtherPunctuationSection(
                 uiMode = uiMode,
                 modifier = Modifier.weight(1f),
                 materialContainer = false,
+                applyEdgePadding = false,
                 contentPadding = compactFieldPadding
             )
             OtherTextField(
@@ -309,6 +317,7 @@ private fun OtherPunctuationSection(
                 uiMode = uiMode,
                 modifier = Modifier.weight(1f),
                 materialContainer = false,
+                applyEdgePadding = false,
                 contentPadding = compactFieldPadding
             )
         }
@@ -316,7 +325,7 @@ private fun OtherPunctuationSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = SettingsLayoutMetrics.TextFieldHorizontalPadding),
+                    .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing),
                 horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ActionButtonSpacing),
                 content = fields
             )

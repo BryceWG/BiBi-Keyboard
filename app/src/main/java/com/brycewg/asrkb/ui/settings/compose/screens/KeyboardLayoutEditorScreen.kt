@@ -73,6 +73,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
@@ -94,6 +95,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDia
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceGroup
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceItem
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheet
@@ -273,12 +275,12 @@ internal fun KeyboardLayoutEditorScreen(
                 .then(scrollModifier)
                 .fillMaxSize()
                 .padding(SettingsLayoutMetrics.pageContentPadding(innerPadding)),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             KeyboardLayoutEditorCard(uiMode = uiMode) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(SettingsLayoutMetrics.ComponentSpacing),
+                    verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
                 ) {
                     KeyboardLayoutSizeControls(
                         uiMode = uiMode,
@@ -350,7 +352,7 @@ internal fun KeyboardLayoutEditorScreen(
                         sizes = selectedDef.validSizesFor(layout, selectedIndexValue, selectedBlock),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing, vertical = 8.dp),
                         onSizeSelected = { size ->
                             updateLayout { current ->
                                 val block = current.blocks.getOrNull(selectedIndexValue) ?: return@updateLayout current
@@ -578,7 +580,7 @@ private fun KeyboardLayoutEditorBottomBar(
     KeyboardLayoutBottomBarSurface(uiMode = uiMode) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             KeyboardLayoutNeutralAction(
                 uiMode = uiMode,
@@ -632,9 +634,9 @@ private fun KeyboardLayoutBottomBarSurface(
                     .fillMaxWidth()
                     .padding(
                         horizontal = SettingsLayoutMetrics.ActionButtonRowHorizontalPadding,
-                        vertical = 12.dp
+                        vertical = SettingsLayoutMetrics.ComponentSpacing
                     ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing),
                 content = { content() }
             )
         }
@@ -650,9 +652,9 @@ private fun KeyboardLayoutBottomBarSurface(
                     .fillMaxWidth()
                     .padding(
                         horizontal = SettingsLayoutMetrics.ActionButtonRowHorizontalPadding,
-                        vertical = 12.dp
+                        vertical = SettingsLayoutMetrics.ComponentSpacing
                     ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing),
                 content = { content() }
             )
         }
@@ -770,10 +772,11 @@ private fun KeyboardLayoutJsonDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
             onDismissRequest = { exit.dismiss(onDismiss) },
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
             KeyboardLayoutJsonDialogContent(
                 uiMode = uiMode,
                 jsonText = jsonText,
@@ -818,6 +821,7 @@ private fun KeyboardLayoutJsonDialogContent(
         maxLines = 8,
         keyboardType = KeyboardType.Text,
         materialContainer = false,
+        applyEdgePadding = false,
         contentPadding = PaddingValues(0.dp)
     )
 }
@@ -1459,15 +1463,16 @@ private fun KeyboardLayoutTray(
 ) {
     Column(
         modifier = modifier
-            .padding(start = 12.dp, top = 12.dp + floatingBarInset, end = 12.dp, bottom = 12.dp)
+            .padding(SettingsLayoutMetrics.ComponentSpacing)
+            .padding(top = floatingBarInset)
             .verticalScroll(rememberScrollState())
     ) {
         registry.sharedTrayDefs(layout.panel).chunked(3).forEach { rowDefs ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(bottom = SettingsLayoutMetrics.FeatureExplainerLabelSpacing),
+                horizontalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.FeatureExplainerLabelSpacing)
             ) {
                 rowDefs.forEach { def ->
                     val addDef = registry.targetTrayDef(layout.panel, def) ?: return@forEach

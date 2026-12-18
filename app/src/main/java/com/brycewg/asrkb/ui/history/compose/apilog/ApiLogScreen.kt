@@ -58,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.ApiLogStore
@@ -65,6 +66,8 @@ import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDia
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogSummary
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
@@ -205,7 +208,7 @@ private fun ApiLogContent(
     Box(
         modifier = modifier
             .padding(horizontal = SettingsLayoutMetrics.PageHorizontalPadding)
-            .padding(top = 8.dp),
+            .padding(top = SettingsLayoutMetrics.ComponentSpacing),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -251,8 +254,7 @@ private fun ApiLogFilters(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ApiLogFilter.entries.forEach { filter ->
@@ -277,7 +279,7 @@ private fun ApiLogSearchField(
         onValueChange = onQueryChange,
         label = stringResource(R.string.hint_search_api_log),
         uiMode = uiMode,
-        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+        modifier = Modifier.padding(top = SettingsLayoutMetrics.ComponentSpacing)
     )
 }
 
@@ -292,8 +294,11 @@ private fun ApiLogList(
         modifier = Modifier
             .fillMaxSize()
             .then(scrollModifier),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(
+            top = SettingsLayoutMetrics.ComponentSpacing,
+            bottom = SettingsLayoutMetrics.ComponentSpacing
+        ),
+        verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
     ) {
         items(
             items = records,
@@ -347,7 +352,7 @@ private fun ApiLogCardContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(14.dp),
+            .padding(SettingsLayoutMetrics.ComponentSpacing),
         verticalAlignment = Alignment.Top
     ) {
         Box(
@@ -356,7 +361,7 @@ private fun ApiLogCardContent(
                 .size(10.dp)
                 .background(statusColor(record, uiMode), CircleShape)
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(SettingsLayoutMetrics.ComponentSpacing / 2))
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -443,7 +448,7 @@ private fun EmptyApiLogState(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = SettingsLayoutMetrics.ComponentSpacing),
         contentAlignment = Alignment.Center
     ) {
         ApiLogText(
@@ -501,11 +506,12 @@ private fun ClearApiLogDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            title = title,
-            summary = message,
             onDismissRequest = { exit.dismiss(onDismiss) },
-            onDismissFinished = ::finishDismiss
+            onDismissFinished = ::finishDismiss,
+            insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
         ) {
+            MiuixDialogTitle(text = title)
+            MiuixDialogSummary(text = message)
             SettingsDialogActionRow(
                 uiMode = BibiUiMode.Miuix,
                 actions = listOf(
@@ -601,17 +607,18 @@ private fun MiuixDetailsDialog(
 
     OverlayDialog(
         show = exit.show,
-        title = apiLogTitle(context, record),
         onDismissRequest = { exit.dismiss(onDismiss) },
-        onDismissFinished = ::finishDismiss
+        onDismissFinished = ::finishDismiss,
+        insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
     ) {
+        MiuixDialogTitle(text = apiLogTitle(context, record))
         DetailsContent(
             record = record,
             uiMode = BibiUiMode.Miuix,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 440.dp)
-                .padding(bottom = 16.dp)
+                .padding(bottom = SettingsLayoutMetrics.DialogContentBottomPadding)
         )
         SettingsDialogActionRow(
             uiMode = BibiUiMode.Miuix,
@@ -640,7 +647,7 @@ private fun DetailsContent(
     SelectionContainer {
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
         ) {
             DetailsHeader(
                 endpoint = formatApiLogEndpoint(context, record),
@@ -678,7 +685,7 @@ private fun DetailsHeader(
     meta: String,
     uiMode: BibiUiMode
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.FeatureExplainerLabelSpacing)) {
         when (uiMode) {
             BibiUiMode.Material -> {
                 Text(

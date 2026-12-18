@@ -26,7 +26,7 @@ internal fun AsrBackupSection(
     onLocalResidencyClick: () -> Unit
 ) {
     AsrSection(uiMode = uiMode, titleRes = R.string.label_backup_asr_engine) {
-        val itemCount = if (enabled) 4 else 1
+        val itemCount = if (enabled) 7 else 1
         AsrSwitchPreference(
             id = "backup_asr_enabled",
             titleRes = R.string.label_backup_asr_enabled,
@@ -62,15 +62,21 @@ internal fun AsrBackupSection(
             )
             AsrBodyText(
                 uiMode = uiMode,
-                textRes = R.string.hint_backup_asr_uses_existing_config
+                textRes = R.string.hint_backup_asr_uses_existing_config,
+                index = 4,
+                count = itemCount
             )
             AsrBodyText(
                 uiMode = uiMode,
-                textRes = R.string.hint_backup_asr_timeout_sensitivity
+                textRes = R.string.hint_backup_asr_timeout_sensitivity,
+                index = 5,
+                count = itemCount
             )
             AsrBodyText(
                 uiMode = uiMode,
-                textRes = R.string.hint_backup_asr_local_residency
+                textRes = R.string.hint_backup_asr_local_residency,
+                index = 6,
+                count = itemCount
             )
         }
     }
