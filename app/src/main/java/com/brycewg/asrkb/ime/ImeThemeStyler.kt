@@ -37,8 +37,22 @@ internal class ImeThemeStyler(private val prefs: Prefs) {
             window.isNavigationBarContrastEnforced = false
         }
         val isLight = ColorUtils.calculateLuminance(color) > 0.5
-        val controller = WindowInsetsControllerCompat(window, anchorView ?: window.decorView)
-        controller.isAppearanceLightNavigationBars = isLight
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            syncNavigationBarIcons(window.decorView, isLight)
+        } else {
+            val controller = WindowInsetsControllerCompat(window, anchorView ?: window.decorView)
+            controller.isAppearanceLightNavigationBars = isLight
+        }
+    }
+
+    // 部分输入法工具栏只读取 DecorView 的明暗标记。API 35 起 AndroidX 不再写入它，
+    // 由系统将该标记映射为导航栏外观，避免同一窗口再用 InsetsController 接管同一位。
+    @Suppress("DEPRECATION")
+    private fun syncNavigationBarIcons(decor: View, lightBackground: Boolean) {
+        val flag = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val flags = decor.systemUiVisibility
+        if ((flags and flag != 0) == lightBackground) return
+        decor.systemUiVisibility = if (lightBackground) flags or flag else flags and flag.inv()
     }
 
     fun installKeyboardInsetsListener(
