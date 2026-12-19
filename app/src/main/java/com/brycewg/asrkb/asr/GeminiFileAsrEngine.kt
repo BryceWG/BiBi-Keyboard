@@ -31,8 +31,16 @@ class GeminiFileAsrEngine(
     prefs: Prefs,
     listener: StreamingAsrEngine.Listener,
     onRequestDuration: ((Long) -> Unit)? = null,
-    httpClient: OkHttpClient? = null
-) : BaseFileAsrEngine(context, scope, prefs, listener, onRequestDuration),
+    httpClient: OkHttpClient? = null,
+    private val nativeVoiceEditSourceText: String? = null
+) : BaseFileAsrEngine(
+    context,
+    scope,
+    prefs,
+    listener,
+    onRequestDuration,
+    progressiveChunkingEnabled = nativeVoiceEditSourceText == null
+),
     PcmBatchRecognizer {
 
     companion object {
@@ -177,7 +185,8 @@ class GeminiFileAsrEngine(
                 audio.mimeType,
                 model,
                 prefs.gemTranscribeLanguages.codes,
-                prefs.gemTranscribeSmartEnabled
+                prefs.gemTranscribeSmartEnabled,
+                nativeVoiceEditSourceText
             )
             val request = Request.Builder()
                 .url(appendPath(apiRoot, "interactions"))
@@ -187,7 +196,7 @@ class GeminiFileAsrEngine(
                         category = "ASR",
                         vendor = "gemini",
                         model = model,
-                        requestStructure = "json keys=model,input,generation_config; audio.data=base64 omitted",
+                        requestStructure = "json keys=model,input,generation_config; audio.data=base64 omitted; source_text omitted",
                         redactErrorBody = true
                     )
                 )
@@ -203,16 +212,24 @@ class GeminiFileAsrEngine(
                     logDiag("gemini_request_error", mapOf("mode" to "transcribe", "code" to response.code))
                     return
                 }
-                val text = parseTranscribeText(textBody)
-                if (text.isBlank()) {
+                val output = parseTranscribeOutput(textBody)
+                val nativeEdit = nativeVoiceEditSourceText != null
+                if (output == null || (!nativeEdit && output.isBlank())) {
                     listener.onError(context.getString(R.string.error_asr_empty_result))
                     logDiag("gemini_request_error", mapOf("mode" to "transcribe", "reason" to "empty_result"))
                 } else {
                     try {
                         onRequestDuration?.invoke(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0))
                     } catch (_: Throwable) {}
-                    listener.onFinal(text)
-                    logDiag("gemini_request_final", mapOf("mode" to "transcribe"))
+                    listener.onFinal(output)
+                    logDiag(
+                        "gemini_request_final",
+                        mapOf(
+                            "mode" to "transcribe",
+                            "native_edit" to nativeEdit,
+                            "empty" to output.isEmpty()
+                        )
+                    )
                 }
             }
         } catch (t: Throwable) {
@@ -224,7 +241,8 @@ class GeminiFileAsrEngine(
     private suspend fun recognizeLive(pcm: ByteArray) {
         val t0 = System.nanoTime()
         val model = prefs.getEffectiveGemTranscribeModel()
-        logDiag("gemini_request_start", mapOf("mode" to "transcribe_live"))
+        val editing = nativeVoiceEditSourceText != null
+        logDiag("gemini_request_start", mapOf("mode" to "transcribe_live", "native_edit" to editing))
         if (model.isBlank()) {
             listener.onError(context.getString(R.string.error_missing_gemini_transcribe_model))
             logDiag("gemini_request_error", mapOf("mode" to "transcribe_live", "reason" to "model_empty"))
@@ -238,6 +256,7 @@ class GeminiFileAsrEngine(
             model = model,
             languages = prefs.gemTranscribeLanguages.codes,
             smart = prefs.gemTranscribeSmartEnabled,
+            sourceText = nativeVoiceEditSourceText,
             onPartial = listener::onPartial
         )
         val audio = flow {
@@ -276,7 +295,7 @@ class GeminiFileAsrEngine(
         }
         when (outcome) {
             is GeminiLiveOutcome.Success -> {
-                if (outcome.text.isBlank()) {
+                if (outcome.text.isBlank() && !editing) {
                     listener.onError(context.getString(R.string.error_asr_empty_result))
                     logDiag("gemini_request_error", mapOf("mode" to "transcribe_live", "reason" to "empty_result"))
                     return
@@ -285,7 +304,14 @@ class GeminiFileAsrEngine(
                     onRequestDuration?.invoke(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0))
                 } catch (_: Throwable) {}
                 listener.onFinal(outcome.text)
-                logDiag("gemini_request_final", mapOf("mode" to "transcribe_live"))
+                logDiag(
+                    "gemini_request_final",
+                    mapOf(
+                        "mode" to "transcribe_live",
+                        "native_edit" to editing,
+                        "empty" to outcome.text.isEmpty()
+                    )
+                )
             }
 
             is GeminiLiveOutcome.Failure -> {
@@ -305,7 +331,8 @@ class GeminiFileAsrEngine(
         mimeType: String,
         model: String,
         languages: List<String>,
-        smart: Boolean
+        smart: Boolean,
+        sourceText: String?
     ): JSONObject = JSONObject().apply {
         put("model", "models/${model.removeRepeatedGeminiModelPrefix()}")
         put(
@@ -321,26 +348,35 @@ class GeminiFileAsrEngine(
             if (languages.isNotEmpty()) {
                 put("language_codes", org.json.JSONArray(languages))
             }
-            if (smart) put("mode", JSONObject().put("type", "smart"))
+            when {
+                sourceText != null -> put(
+                    "mode",
+                    JSONObject()
+                        .put("type", "smart")
+                        .put("source_text", sourceText)
+                )
+                smart -> put("mode", JSONObject().put("type", "smart"))
+            }
         }
         if (config.length() > 0) put("generation_config", JSONObject().put("transcription_config", config))
     }
 
-    private fun parseTranscribeText(body: String): String {
+    private fun parseTranscribeOutput(body: String): String? {
         return try {
-            val steps = JSONObject(body).optJSONArray("steps") ?: return ""
+            val steps = JSONObject(body).optJSONArray("steps") ?: return null
             for (i in steps.length() - 1 downTo 0) {
                 val step = steps.optJSONObject(i) ?: continue
                 if (step.optString("type") != "model_output") continue
-                val content = step.optJSONArray("content") ?: continue
-                return (0 until content.length()).joinToString("") { j ->
+                val content = step.optJSONArray("content") ?: return null
+                val text = (0 until content.length()).joinToString("") { j ->
                     val item = content.optJSONObject(j)
                     if (item?.optString("type") == "text") item.optString("text") else ""
                 }.trim()
+                return text
             }
-            ""
+            null
         } catch (_: Throwable) {
-            ""
+            null
         }
     }
 

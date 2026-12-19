@@ -22,7 +22,8 @@ internal class GeminiLiveAsrEngine(
     private val prefs: Prefs,
     private val listener: StreamingAsrEngine.Listener,
     private val externalPcm: Boolean = false,
-    private val onRequestDuration: ((Long) -> Unit)? = null
+    private val onRequestDuration: ((Long) -> Unit)? = null,
+    private val nativeVoiceEditSourceText: String? = null
 ) : StreamingAsrEngine,
     ExternalPcmConsumer,
     CancelableAsrEngine,
@@ -67,7 +68,8 @@ internal class GeminiLiveAsrEngine(
             prefs.gemTranscribeEndpoint,
             model,
             prefs.gemTranscribeLanguages.codes,
-            prefs.gemTranscribeSmartEnabled
+            prefs.gemTranscribeSmartEnabled,
+            sourceText = nativeVoiceEditSourceText
         ) { text ->
             if (recording === active) listener.onPartial(text)
         }

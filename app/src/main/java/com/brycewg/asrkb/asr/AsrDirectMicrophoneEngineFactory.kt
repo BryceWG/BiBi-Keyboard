@@ -14,7 +14,8 @@ internal data class AsrDirectMicrophoneEngineRequest(
     val preferences: AsrEngineModePreferences,
     val source: AsrEngineConstructionSource = AsrEngineConstructionSource.App,
     val onRequestDuration: ((Long) -> Unit)? = null,
-    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+    val nativeVoiceEditSourceText: String? = null
 )
 
 internal data class AsrDirectMicrophoneEnginePlan(
@@ -99,7 +100,8 @@ internal class AsrDirectMicrophoneEngineFactory(
         preferences: AsrEngineModePreferences = prefs.asrEngineModePreferencesSnapshot(),
         source: AsrEngineConstructionSource = AsrEngineConstructionSource.App,
         onRequestDuration: ((Long) -> Unit)? = null,
-        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        nativeVoiceEditSourceText: String? = null
     ): StreamingAsrEngine = create(
         AsrDirectMicrophoneEngineRequest(
             context = context,
@@ -110,7 +112,8 @@ internal class AsrDirectMicrophoneEngineFactory(
             preferences = preferences,
             source = source,
             onRequestDuration = onRequestDuration,
-            modelOverride = modelOverride
+            modelOverride = modelOverride,
+            nativeVoiceEditSourceText = nativeVoiceEditSourceText
         )
     )
 
@@ -297,7 +300,8 @@ internal object RealAsrDirectMicrophoneEngineConstructorTable : AsrDirectMicroph
                 request.scope,
                 request.prefs,
                 request.listener,
-                onRequestDuration = request.onRequestDuration
+                onRequestDuration = request.onRequestDuration,
+                nativeVoiceEditSourceText = request.nativeVoiceEditSourceText
             )
         AsrDirectMicrophoneEngineConstructorKey.TencentStream ->
             TencentStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)

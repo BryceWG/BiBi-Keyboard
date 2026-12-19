@@ -347,6 +347,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR, false)
         set(value) = sp.edit { putBoolean(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR, value) }
 
+    internal var aiEditNativeEnabled: Boolean
+        get() = sp.getBoolean(KEY_AI_EDIT_NATIVE_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_AI_EDIT_NATIVE_ENABLED, value) }
+
     // AI 编辑是否使用自定义系统提示词，默认关闭以保持内置行为
     var aiEditCustomSystemPromptEnabled: Boolean
         get() = sp.getBoolean(KEY_AI_EDIT_CUSTOM_SYSTEM_PROMPT_ENABLED, false)

@@ -11,7 +11,8 @@ internal data class AsrFileRecognizerRequest(
     val prefs: Prefs,
     val listener: StreamingAsrEngine.Listener,
     val onRequestDuration: ((Long) -> Unit)? = null,
-    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+    val nativeVoiceEditSourceText: String? = null
 )
 
 internal enum class AsrFileRecognizerFamily {
@@ -129,7 +130,14 @@ internal object RealAsrFileRecognizerConstructorTable : AsrFileRecognizerConstru
                 modelIdOverride = request.modelOverride.dashAsrModel
             )
         AsrFileRecognizerKey.GeminiFile ->
-            GeminiFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
+            GeminiFileAsrEngine(
+                request.context,
+                request.scope,
+                request.prefs,
+                request.listener,
+                request.onRequestDuration,
+                nativeVoiceEditSourceText = request.nativeVoiceEditSourceText
+            )
         AsrFileRecognizerKey.SonioxFile ->
             SonioxFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
         AsrFileRecognizerKey.StepAudioFile ->
@@ -169,7 +177,8 @@ internal fun AsrDirectMicrophoneEngineRequest.toFileRecognizerRequest(): AsrFile
     prefs = prefs,
     listener = listener,
     onRequestDuration = onRequestDuration,
-    modelOverride = modelOverride
+    modelOverride = modelOverride,
+    nativeVoiceEditSourceText = nativeVoiceEditSourceText
 )
 
 internal fun AsrPushPcmEngineRequest.toFileRecognizerRequest(): AsrFileRecognizerRequest = AsrFileRecognizerRequest(

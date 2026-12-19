@@ -14,6 +14,8 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.AsrErrorMessageMapper
 import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.asr.fitsGeminiVoiceEditSource
+import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
 import com.brycewg.asrkb.clipboard.SystemClipboardActor
 import com.brycewg.asrkb.clipboard.SystemClipboardPortFactory
 import com.brycewg.asrkb.store.FloatingBallAction
@@ -970,13 +972,19 @@ internal class FloatingAsrInteractionController(
             showToast(context.getString(R.string.toast_need_accessibility_perm))
             return
         }
-        if (!prefs.hasLlmKeys()) {
+        val nativeVoiceEdit = prefs.usesGeminiNativeVoiceEdit()
+        if (!nativeVoiceEdit && !prefs.hasLlmKeys()) {
             showToast(context.getString(R.string.hint_need_llm_keys))
             return
         }
         val target = AsrAccessibilityService.getCurrentEditTarget()
         if (target == null) {
             showToast(context.getString(R.string.hint_cannot_read_text))
+            return
+        }
+        if (nativeVoiceEdit && !target.original.fitsGeminiVoiceEditSource()) {
+            showToast(context.getString(R.string.status_ai_edit_source_too_long))
+            target.release()
             return
         }
         if (!startRecording(editTarget = target)) target.release()

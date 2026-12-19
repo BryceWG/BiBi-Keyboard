@@ -286,6 +286,7 @@ fun AiSettingsScreen(
                 onPostProcessEnabledChange = { localState.postProcessEnabled = it },
                 onTypewriterEnabledChange = { localState.typewriterEnabled = it },
                 onAiEditPreferLastAsrChange = { localState.aiEditPreferLastAsr = it },
+                onAiEditNativeEnabledChange = { localState.aiEditNativeEnabled = it },
                 onSkipUnderCharsChange = { localState.skipUnderChars = it },
                 onAiEditCustomSystemPromptEnabledChange = {
                     localState.aiEditCustomSystemPromptEnabled =

@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.annotation.StringRes
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
 import com.brycewg.asrkb.store.Prefs
 
 internal class ImeMainKeyboardBinder(
@@ -65,7 +66,7 @@ internal class ImeMainKeyboardBinder(
                 views.txtStatusText?.text = context.getString(R.string.hint_need_keys)
                 return@setOnClickListener
             }
-            if (!prefs.hasLlmKeys()) {
+            if (!prefs.hasLlmKeys() && !prefs.usesGeminiNativeVoiceEdit()) {
                 clearStatusTextStyle()
                 views.txtStatusText?.text = context.getString(R.string.hint_need_llm_keys)
                 return@setOnClickListener

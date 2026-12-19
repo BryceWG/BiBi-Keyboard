@@ -19,6 +19,7 @@ internal class AiSettingsLocalState(private val prefs: Prefs) {
     var postProcessEnabled by mutableStateOf(prefs.postProcessEnabled)
     var typewriterEnabled by mutableStateOf(prefs.postprocTypewriterEnabled)
     var aiEditPreferLastAsr by mutableStateOf(prefs.aiEditDefaultToLastAsr)
+    var aiEditNativeEnabled by mutableStateOf(prefs.aiEditNativeEnabled)
     var skipUnderChars by mutableStateOf(prefs.postprocSkipUnderChars.coerceIn(0, 100))
     var aiEditCustomSystemPromptEnabled by mutableStateOf(prefs.aiEditCustomSystemPromptEnabled)
     var aiEditSystemPrompt by mutableStateOf(prefs.aiEditSystemPrompt)
@@ -63,6 +64,7 @@ internal class AiSettingsLocalState(private val prefs: Prefs) {
         postProcessEnabled = postProcessEnabled,
         typewriterEnabled = typewriterEnabled,
         aiEditPreferLastAsr = aiEditPreferLastAsr,
+        aiEditNativeEnabled = aiEditNativeEnabled,
         skipUnderChars = skipUnderChars,
         aiEditCustomSystemPromptEnabled = aiEditCustomSystemPromptEnabled,
         aiEditSystemPrompt = aiEditSystemPrompt,

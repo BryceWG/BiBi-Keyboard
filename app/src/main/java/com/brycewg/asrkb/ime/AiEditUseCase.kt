@@ -5,6 +5,8 @@ import android.util.Log
 import android.view.inputmethod.InputConnection
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.LlmPostProcessor
+import com.brycewg.asrkb.asr.fitsGeminiVoiceEditSource
+import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.util.AsrFinalFilters
 import com.brycewg.asrkb.util.TextSanitizer
@@ -69,9 +71,24 @@ internal class AiEditUseCase(
             }
         }
 
-        val nextState = KeyboardState.AiEditListening(targetIsSelection, targetText)
+        val nativeVoiceEdit = prefs.usesGeminiNativeVoiceEdit()
+        if (nativeVoiceEdit && !targetText.fitsGeminiVoiceEditSource()) {
+            uiListenerProvider()?.onStatusMessage(
+                context.getString(R.string.status_ai_edit_source_too_long)
+            )
+            return
+        }
+
+        val nextState = KeyboardState.AiEditListening(
+            targetIsSelection,
+            targetText,
+            nativeVoiceEdit = nativeVoiceEdit
+        )
         transitionToState(nextState)
-        asrManager.startRecording(nextState)
+        asrManager.startRecording(
+            nextState,
+            nativeVoiceEditSourceText = targetText.takeIf { nativeVoiceEdit }
+        )
         uiListenerProvider()?.onStatusMessage(context.getString(R.string.status_ai_edit_listening))
     }
 
@@ -83,12 +100,6 @@ internal class AiEditUseCase(
 
         uiListenerProvider()?.onStatusMessage(context.getString(R.string.status_ai_editing))
 
-        val instruction = if (AsrFinalFilters.shouldTrimTrailingPunctAndEmoji(prefs, text)) {
-            TextSanitizer.trimTrailingPunctAndEmoji(text)
-        } else {
-            text
-        }
-
         val original = state.targetText
         if (original.isBlank()) {
             uiListenerProvider()?.onStatusMessage(context.getString(R.string.hint_cannot_read_text))
@@ -97,12 +108,22 @@ internal class AiEditUseCase(
             return
         }
 
-        val (ok, edited) = try {
-            val res = llmPostProcessor.editTextWithStatus(original, instruction, prefs)
-            res.ok to res.text
-        } catch (e: Throwable) {
-            Log.e(TAG, "AI edit failed", e)
-            false to ""
+        val nativeVoiceEdit = state.nativeVoiceEdit
+        val (ok, edited) = if (nativeVoiceEdit) {
+            true to text
+        } else {
+            val instruction = if (AsrFinalFilters.shouldTrimTrailingPunctAndEmoji(prefs, text)) {
+                TextSanitizer.trimTrailingPunctAndEmoji(text)
+            } else {
+                text
+            }
+            try {
+                val res = llmPostProcessor.editTextWithStatus(original, instruction, prefs)
+                res.ok to res.text
+            } catch (e: Throwable) {
+                Log.e(TAG, "AI edit failed", e)
+                false to ""
+            }
         }
 
         if (isCancelled(seq)) return
@@ -116,7 +137,7 @@ internal class AiEditUseCase(
             return
         }
 
-        if (edited.isBlank()) {
+        if (!nativeVoiceEdit && edited.isBlank()) {
             uiListenerProvider()?.onVibrate()
             transitionToIdle(false)
             uiListenerProvider()?.onStatusMessage(
@@ -125,11 +146,15 @@ internal class AiEditUseCase(
             return
         }
 
-        val editedFinal = try {
-            com.brycewg.asrkb.util.AsrFinalFilters.applySimple(context, prefs, edited)
-        } catch (t: Throwable) {
-            Log.w(TAG, "applySimple on AI-edited text failed", t)
+        val editedFinal = if (nativeVoiceEdit) {
             edited
+        } else {
+            try {
+                com.brycewg.asrkb.util.AsrFinalFilters.applySimple(context, prefs, edited)
+            } catch (t: Throwable) {
+                Log.w(TAG, "applySimple on AI-edited text failed", t)
+                edited
+            }
         }
 
         if (isCancelled(seq)) return

@@ -284,7 +284,10 @@ class AsrSessionManager(
      */
     fun buildEngine(): StreamingAsrEngine? = createBuiltEngine(0L)?.engine
 
-    private fun createBuiltEngine(targetSessionSeq: Long): BuiltEngine? {
+    private fun createBuiltEngine(
+        targetSessionSeq: Long,
+        nativeVoiceEditSourceText: String? = null
+    ): BuiltEngine? {
         val engineListener = createEngineListener(targetSessionSeq)
         val requestDurationCallback: (Long) -> Unit = { ms ->
             onRequestDuration(engineListener.currentSessionSeq(), ms)
@@ -292,17 +295,21 @@ class AsrSessionManager(
         val primaryVendor = prefs.asrVendor
         val backupVendor = prefs.backupAsrVendor
         val preferences = prefs.asrEngineModePreferencesSnapshot()
-        val parallelEngine = parallelEngineFactory.createOrNull(
-            context = context,
-            scope = scope,
-            prefs = prefs,
-            listener = engineListener,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = false,
-            onPrimaryRequestDuration = requestDurationCallback,
-            onBackupRequestDuration = requestDurationCallback
-        )
+        val parallelEngine = if (nativeVoiceEditSourceText == null) {
+            parallelEngineFactory.createOrNull(
+                context = context,
+                scope = scope,
+                prefs = prefs,
+                listener = engineListener,
+                primaryVendor = primaryVendor,
+                backupVendor = backupVendor,
+                externalPcmInput = false,
+                onPrimaryRequestDuration = requestDurationCallback,
+                onBackupRequestDuration = requestDurationCallback
+            )
+        } else {
+            null
+        }
         if (parallelEngine != null) {
             return BuiltEngine(
                 engine = parallelEngine,
@@ -327,7 +334,8 @@ class AsrSessionManager(
                 vendor = primaryVendor,
                 preferences = preferences,
                 source = AsrEngineConstructionSource.App,
-                onRequestDuration = requestDurationCallback
+                onRequestDuration = requestDurationCallback,
+                nativeVoiceEditSourceText = nativeVoiceEditSourceText
             ),
             listenerBridge = engineListener,
             directIdentity = directPlan.identity
@@ -352,7 +360,10 @@ class AsrSessionManager(
         return engine
     }
 
-    private fun ensureEngineMatchesMode(targetSessionSeq: Long): StreamingAsrEngine? {
+    private fun ensureEngineMatchesMode(
+        targetSessionSeq: Long,
+        nativeVoiceEditSourceText: String? = null
+    ): StreamingAsrEngine? {
         val primaryVendor = prefs.asrVendor
         if (!isPrimaryVendorConstructible(primaryVendor)) {
             clearEngineBinding()
@@ -368,7 +379,9 @@ class AsrSessionManager(
             externalPcmInput = false
         )
         val current = asrEngine
-        val matched = if (parallelPlan.shouldUseBackupWrapper) {
+        val matched = if (nativeVoiceEditSourceText != null) {
+            null
+        } else if (parallelPlan.shouldUseBackupWrapper) {
             when (current) {
                 is BackupAwareAsrEngine -> if (current.primaryVendor == primaryVendor &&
                     current.backupVendor == backupVendor &&
@@ -387,7 +400,7 @@ class AsrSessionManager(
         val reusable = tryReuseMatchedEngine(matched, targetSessionSeq)
         val built = if (reusable == null) {
             try {
-                createBuiltEngine(targetSessionSeq)
+                createBuiltEngine(targetSessionSeq, nativeVoiceEditSourceText)
             } catch (t: Throwable) {
                 clearEngineBinding()
                 throw t
@@ -454,7 +467,7 @@ class AsrSessionManager(
      * 启动 ASR 录音
      * @param state 启动时的键盘状态
      */
-    fun startRecording(state: KeyboardState) {
+    fun startRecording(state: KeyboardState, nativeVoiceEditSourceText: String? = null) {
         currentState = state
         val activeSeq = nextSessionSeq()
         try {
@@ -496,7 +509,7 @@ class AsrSessionManager(
             it.begin(AsrHistoryTimingStage.AUDIO_INPUT)
         }
         try {
-            val eng = ensureEngineMatchesMode(activeSeq)
+            val eng = ensureEngineMatchesMode(activeSeq, nativeVoiceEditSourceText)
             if (eng == null) {
                 clearEngineBinding()
                 clearActiveSession(activeSeq)
@@ -884,7 +897,7 @@ class AsrSessionManager(
             Log.d(TAG, "onFinal ignored for stale sessionSeq=$seq")
             return
         }
-        Log.d(TAG, "onFinal: text='$text', state=$currentState")
+        Log.d(TAG, "onFinal: len=${text.length}, state=${currentState.diagnosticName}")
         transitionAudioInputToRecognition()
         activeHistoryTiming?.end(AsrHistoryTimingStage.RECOGNITION)
         snapshotAudioDurationIfPossible()
@@ -970,7 +983,7 @@ class AsrSessionManager(
             Log.d(TAG, "onPartial ignored: engine stopped")
             return
         }
-        Log.d(TAG, "onPartial: text='$text'")
+        Log.d(TAG, "onPartial: len=${text.length}")
         if (text != lastPartialText) {
             val prev = lastPartialText
             StreamingPreviewDiag.logVerbose(
@@ -992,7 +1005,7 @@ class AsrSessionManager(
             Log.d(TAG, "onError ignored for stale sessionSeq=$seq")
             return
         }
-        Log.e(TAG, "onError: message='$message', state=$currentState")
+        Log.e(TAG, "onError: message='$message', state=${currentState.diagnosticName}")
         try {
             localModelReadyWaitJob?.cancel()
         } catch (t: Throwable) {
@@ -1045,7 +1058,7 @@ class AsrSessionManager(
             } catch (_: Throwable) { }
             return
         }
-        Log.d(TAG, "onStopped: state=$currentState")
+        Log.d(TAG, "onStopped: state=${currentState.diagnosticName}")
         ContinuousCaptureCoordinator.endSession(seq)
         transitionAudioInputToRecognition()
         markLocalModelProcessingStartIfNeeded(seq)

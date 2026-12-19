@@ -72,6 +72,9 @@
     <string name="feature_postproc_typewriter_on_desc">將串流潤飾結果以快速打字機效果平滑輸出，觀感更順滑。</string>
 
     <!-- AI 編輯預設使用上次識別結果 -->
+    <string name="label_ai_edit_native_enabled">辨識供應商原生編輯</string>
+    <string name="feature_ai_edit_native_off_desc">AI 編輯會使用已設定的語言模型。</string>
+    <string name="feature_ai_edit_native_on_desc">支援時使用供應商的原生編輯功能。目前僅 Gemini Transcribe API 支援。</string>
     <string name="feature_ai_edit_default_use_last_asr_off_desc">沒有選取文字時，AI 編輯將針對整個輸入欄位生效。</string>
     <string name="feature_ai_edit_default_use_last_asr_on_desc">沒有選取文字時，AI 編輯只對上次識別結果部分生效。</string>
 

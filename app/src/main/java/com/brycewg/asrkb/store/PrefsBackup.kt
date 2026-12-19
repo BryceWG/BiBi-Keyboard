@@ -122,6 +122,7 @@ internal object PrefsBackup {
         o.put(KEY_POSTPROC_ENABLED, postProcessEnabled)
         o.put(KEY_POSTPROC_TYPEWRITER_ENABLED, postprocTypewriterEnabled)
         o.put(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR, aiEditDefaultToLastAsr)
+        o.put(KEY_AI_EDIT_NATIVE_ENABLED, aiEditNativeEnabled)
         o.put(KEY_HEADSET_MIC_PRIORITY_ENABLED, headsetMicPriorityEnabled)
         // 自定义标点
         o.put(KEY_PUNCT_1, punct1)
@@ -545,6 +546,7 @@ internal object PrefsBackup {
             optString(KEY_LLM_MODEL)?.let { llmModel = it.ifBlank { Prefs.DEFAULT_LLM_MODEL } }
             optFloat(KEY_LLM_TEMPERATURE)?.let { llmTemperature = it.coerceIn(0f, 2f) }
             optBool(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR)?.let { aiEditDefaultToLastAsr = it }
+            optBool(KEY_AI_EDIT_NATIVE_ENABLED)?.let { aiEditNativeEnabled = it }
             val importedAiEditCustomPromptEnabled =
                 optBool(KEY_AI_EDIT_CUSTOM_SYSTEM_PROMPT_ENABLED)
             importedAiEditCustomPromptEnabled?.let {

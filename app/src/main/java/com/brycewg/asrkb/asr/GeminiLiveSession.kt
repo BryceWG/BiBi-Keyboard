@@ -39,15 +39,17 @@ internal class GeminiLiveSession(
     endpoint: String,
     private val model: String,
     private val languages: List<String>,
-    private val smart: Boolean,
+    smart: Boolean,
+    private val sourceText: String? = null,
     private val onPartial: (String) -> Unit
 ) : WebSocketListener() {
+    private val smart = smart || sourceText != null
     private val url = buildLiveUrl(endpoint, apiKey).toHttpUrlOrNull()
     private val meta: ApiLogMeta = ApiLogRecorder.meta(
         category = "ASR",
         vendor = "gemini",
         model = model,
-        requestStructure = "WebSocket query=key redacted; setup keys=model,generationConfig.responseModalities,inputAudioTranscription,realtimeInputConfig; realtimeInput keys=activityStart,audio,activityEnd; audio.data=base64 omitted",
+        requestStructure = "WebSocket query=key redacted; setup keys=model,generationConfig.responseModalities,inputAudioTranscription,realtimeInputConfig; inputAudioTranscription sourceText omitted; realtimeInput keys=activityStart,audio,activityEnd; audio.data=base64 omitted",
         redactErrorBody = true
     )
     private var apiLog: ApiCallLogger.Session? = null
@@ -58,6 +60,7 @@ internal class GeminiLiveSession(
     private val completed = AtomicBoolean(false)
     private val transcript = StringBuilder()
     private val closed = AtomicBoolean(false)
+    private val finalTranscriptReceived = AtomicBoolean(false)
     private var responseNoted = false
 
     suspend fun run(audio: Flow<ByteArray>): GeminiLiveOutcome = coroutineScope {
@@ -83,7 +86,11 @@ internal class GeminiLiveSession(
             audio.takeWhile { pcm -> send(ws, buildAudioMessage(pcm)) }.collect()
             if (completed.get()) return@launch
             activityEnded.set(true)
-            if (send(ws, buildActivityEndMessage()) &&
+            if (!send(ws, buildActivityEndMessage())) return@launch
+            if (sourceText != null && finalTranscriptReceived.get() && !completed.get()) {
+                maybeCompleteTurn()
+            }
+            if (!completed.get() &&
                 withTimeoutOrNull(GEMINI_LIVE_FINAL_TIMEOUT_MS) { terminal.await() } == null
             ) {
                 timeout()
@@ -175,7 +182,7 @@ internal class GeminiLiveSession(
 
     private fun maybeCompleteTurn() {
         val text = synchronized(transcript) { transcript.toString().trim() }
-        if (text.isEmpty()) {
+        if (text.isEmpty() && sourceText == null) {
             finishFailure(
                 message = context.getString(R.string.error_asr_empty_result),
                 logReason = "empty_result",
@@ -242,19 +249,41 @@ internal class GeminiLiveSession(
         }
         serverContent.optJSONObject("inputTranscription")?.let { input ->
             if (smart) transcript.setLength(0)
-            transcript.append(input.optString("text", ""))
+            val chunk = if (input.isNull("text")) "" else input.optString("text", "")
+            transcript.append(chunk)
+            finalTranscriptReceived.set(true)
             if (activityEnded.get()) {
                 maybeCompleteTurn()
-            } else {
+            } else if (sourceText == null) {
                 onPartial(transcript.toString().trim())
             }
         }
+        if (sourceText != null &&
+            activityEnded.get() &&
+            (serverContent.optBoolean("turnComplete") || serverContent.optBoolean("generationComplete"))
+        ) {
+            completeNativeEditTurn()
+        }
+    }
+
+    private fun completeNativeEditTurn() {
+        if (completed.get()) return
+        if (!finalTranscriptReceived.get()) {
+            finishFailure(
+                message = context.getString(R.string.error_asr_empty_result),
+                logReason = "empty_result",
+                logError = "empty transcript",
+                closeReason = "empty_result"
+            )
+            return
+        }
+        maybeCompleteTurn()
     }
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
         if (completed.get()) return
         val setup = try {
-            buildLiveSetupMessage(model, languages, smart)
+            buildLiveSetupMessage(model, languages, smart, sourceText)
         } catch (t: Throwable) {
             finishFailure(
                 message = context.getString(R.string.error_recognize_failed_with_reason, t.message.orEmpty()),
@@ -322,7 +351,12 @@ internal class GeminiLiveSession(
     }
 }
 
-private fun buildLiveSetupMessage(model: String, languages: List<String>, smart: Boolean): String {
+private fun buildLiveSetupMessage(
+    model: String,
+    languages: List<String>,
+    smart: Boolean,
+    sourceText: String?
+): String {
     val setup = JSONObject().apply {
         put("model", "models/${model.removeRepeatedGeminiModelPrefix()}")
         put(
@@ -337,7 +371,10 @@ private fun buildLiveSetupMessage(model: String, languages: List<String>, smart:
                 if (languages.isNotEmpty()) {
                     put("languageCodes", org.json.JSONArray(languages))
                 }
-                if (smart) {
+                if (sourceText != null) {
+                    put("mode", "SMART")
+                    put("sourceText", sourceText)
+                } else if (smart) {
                     put("mode", "SMART")
                 }
             }

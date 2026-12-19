@@ -12,6 +12,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.*
 import com.brycewg.asrkb.asr.AsrConnectionWarmer
 import com.brycewg.asrkb.asr.AsrTimeoutCalculator
+import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
 import com.brycewg.asrkb.imebridge.ImeBridgeClient
 import com.brycewg.asrkb.imebridge.ImeBridgeContract
 import com.brycewg.asrkb.imebridge.ImeBridgeResult
@@ -100,6 +101,7 @@ class AsrSessionManager(
     private var aiPostProcessingResolvedText: String? = null
     private var aiEditTarget: EditTarget? = null
     private var aiEditJob: Job? = null
+    private var aiEditNativeVoiceEdit: Boolean = false
 
     internal val isAiEditActive: Boolean get() = aiEditTarget != null
 
@@ -177,6 +179,7 @@ class AsrSessionManager(
             aiEditJob = null
             aiEditTarget?.release()
             aiEditTarget = null
+            aiEditNativeVoiceEdit = false
         }
     }
 
@@ -317,6 +320,10 @@ class AsrSessionManager(
         Log.d(TAG, "startRecording called")
         val sessionToken = createSessionToken()
         aiEditTarget = editTarget
+        val nativeVoiceEditSourceText = editTarget?.original?.takeIf {
+            prefs.usesGeminiNativeVoiceEdit()
+        }
+        aiEditNativeVoiceEdit = nativeVoiceEditSourceText != null
         stopActiveEngineIfRunning("start_recording")
         releaseRecordingResources("start_recording")
 
@@ -403,7 +410,7 @@ class AsrSessionManager(
         }
 
         // 构建引擎
-        asrEngine = buildEngineForCurrentMode(sessionToken)
+        asrEngine = buildEngineForCurrentMode(sessionToken, nativeVoiceEditSourceText)
         Log.d(TAG, "ASR engine created: ${asrEngine?.javaClass?.simpleName}")
 
         lastPartialForPreview = null
@@ -420,7 +427,9 @@ class AsrSessionManager(
             (engine as? AudioFrameSinkOwner)?.audioFrameSink = historyAudioCapture
             historyAudioCapture?.bind(engine as? SessionAudioSourceOwner)
             AsrConnectionWarmer.warmForImmediateUse(context, prefs)
-            LlmConnectionWarmer.warmForImmediateUse(prefs)
+            if (nativeVoiceEditSourceText == null) {
+                LlmConnectionWarmer.warmForImmediateUse(prefs)
+            }
             com.brycewg.asrkb.translation.TranslationPreload.onRecordingStarted(context, prefs)
             preloadLocalAsrForImmediateUse(context, prefs)
             ContinuousCaptureCoordinator.beginSession(sessionToken)
@@ -744,6 +753,18 @@ class AsrSessionManager(
         )
         val compatibilityWrite = useA11yCompatibilityForSession
         aiEditJob = serviceScope.launch {
+            if (!isSessionActive(sessionToken)) return@launch
+            if (aiEditNativeVoiceEdit) {
+                val path = AsrAccessibilityService.replaceEditedText(
+                    context,
+                    target,
+                    text,
+                    compatibilityWrite
+                )
+                logAiEdit("ai_edit_delivered", mapOf("path" to path.id))
+                finishAiEdit(sessionToken, success = path.ok)
+                return@launch
+            }
             val instruction = if (AsrFinalFilters.shouldTrimTrailingPunctAndEmoji(prefs, text)) {
                 TextSanitizer.trimTrailingPunctAndEmoji(text)
             } else {
@@ -793,7 +814,7 @@ class AsrSessionManager(
     }
 
     private fun onFinal(sessionToken: Long, text: String) {
-        Log.d(TAG, "onFinal called with text: $text")
+        Log.d(TAG, "onFinal called with len=${text.length}")
         if (!isSessionActive(sessionToken)) {
             Log.d(TAG, "Ignoring onFinal from stale session: $sessionToken")
             return
@@ -1247,22 +1268,29 @@ class AsrSessionManager(
         )
     }
 
-    private fun buildEngineForCurrentMode(sessionToken: Long): StreamingAsrEngine? {
+    private fun buildEngineForCurrentMode(
+        sessionToken: Long,
+        nativeVoiceEditSourceText: String? = null
+    ): StreamingAsrEngine? {
         val engineListener = createEngineListener(sessionToken)
         val requestDurationCallback: (Long) -> Unit = { ms -> onRequestDuration(sessionToken, ms) }
         val primaryVendor = prefs.asrVendor
         val backupVendor = prefs.backupAsrVendor
-        val parallelEngine = parallelEngineFactory.createOrNull(
-            context = context,
-            scope = serviceScope,
-            prefs = prefs,
-            listener = engineListener,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = false,
-            onPrimaryRequestDuration = requestDurationCallback,
-            onBackupRequestDuration = requestDurationCallback
-        )
+        val parallelEngine = if (nativeVoiceEditSourceText == null) {
+            parallelEngineFactory.createOrNull(
+                context = context,
+                scope = serviceScope,
+                prefs = prefs,
+                listener = engineListener,
+                primaryVendor = primaryVendor,
+                backupVendor = backupVendor,
+                externalPcmInput = false,
+                onPrimaryRequestDuration = requestDurationCallback,
+                onBackupRequestDuration = requestDurationCallback
+            )
+        } else {
+            null
+        }
         if (parallelEngine != null) return parallelEngine
         if (!isPrimaryVendorConstructible(primaryVendor)) return null
 
@@ -1276,7 +1304,8 @@ class AsrSessionManager(
             vendor = primaryVendor,
             preferences = prefs.asrEngineModePreferencesSnapshot(),
             source = AsrEngineConstructionSource.App,
-            onRequestDuration = requestDurationCallback
+            onRequestDuration = requestDurationCallback,
+            nativeVoiceEditSourceText = nativeVoiceEditSourceText
         )
     }
 

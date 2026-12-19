@@ -35,6 +35,7 @@
   <string name="hint_cannot_read_text">Current app text is not readable</string>
   <string name="status_llm_failed_used_raw">AI polish failed; used raw text</string>
   <string name="status_llm_edit_failed">AI edit failed. Please try again</string>
+  <string name="status_ai_edit_source_too_long">Text is too long to edit with Gemini Transcribe (max 64 KiB)</string>
   <string name="hint_need_permission">Microphone permission is required for voice input</string>
   <string name="status_postproc">AI Polish: %1$s</string>
   <string name="action_revert_postprocess">Revert AI polish</string>

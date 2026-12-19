@@ -34,6 +34,7 @@
   <string name="hint_cannot_read_text">このアプリのテキストは読み取れません</string>
   <string name="status_llm_failed_used_raw">AI校正に失敗、元のテキストを使用</string>
   <string name="status_llm_edit_failed">AI編集に失敗しました</string>
+  <string name="status_ai_edit_source_too_long">Gemini Transcribe で編集できる文字列の上限（64 KiB）を超えています</string>
   <string name="hint_need_permission">音声入力にはマイク権限が必要です</string>
   <string name="status_postproc">AI校正：%1$s</string>
   <string name="action_revert_postprocess">AI校正を取り消す</string>

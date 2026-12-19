@@ -47,7 +47,8 @@ sealed class KeyboardState {
     data class AiEditListening(
         val targetIsSelection: Boolean,
         val targetText: String,
-        val instruction: String? = null
+        val instruction: String? = null,
+        val nativeVoiceEdit: Boolean = false
     ) : KeyboardState()
 
     /**

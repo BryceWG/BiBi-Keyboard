@@ -35,6 +35,7 @@
   <string name="hint_cannot_read_text">نص التطبيق الحالي غير قابل للقراءة</string>
   <string name="status_llm_failed_used_raw">فشل التلميع بالذكاء الاصطناعي؛ استُخدم النص الخام</string>
   <string name="status_llm_edit_failed">فشل التحرير بالذكاء الاصطناعي. أعد المحاولة</string>
+  <string name="status_ai_edit_source_too_long">النص المطلوب تحريره يتجاوز حد Gemini Transcribe (64 KiB)</string>
   <string name="hint_need_permission">يلزم إذن الميكروفون للإدخال الصوتي</string>
   <string name="status_postproc">تلميع بالذكاء الاصطناعي: %1$s</string>
   <string name="action_revert_postprocess">التراجع عن التلميع بالذكاء الاصطناعي</string>

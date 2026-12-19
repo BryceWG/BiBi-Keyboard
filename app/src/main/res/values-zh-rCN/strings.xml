@@ -33,6 +33,7 @@
   <string name="hint_cannot_read_text">当前应用的文本不可读取</string>
   <string name="status_llm_failed_used_raw">AI润色失败，已使用原文</string>
   <string name="status_llm_edit_failed">AI编辑失败，请重试</string>
+  <string name="status_ai_edit_source_too_long">待编辑文本超过 Gemini Transcribe 上限（64 KiB）</string>
   <string name="hint_need_permission">需要麦克风权限以进行语音输入</string>
   <string name="status_postproc">AI润色：%1$s</string>
   <string name="action_revert_postprocess">撤回润色</string>
