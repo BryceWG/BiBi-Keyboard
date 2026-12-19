@@ -17,6 +17,7 @@ import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AudioQualityMode
 import com.brycewg.asrkb.asr.BackupAsrLocalResidency
 import com.brycewg.asrkb.asr.GeminiAsrMode
+import com.brycewg.asrkb.asr.GeminiTranscribeModelCatalog
 import com.brycewg.asrkb.asr.LlmReasoningThreshold
 import com.brycewg.asrkb.asr.LlmVendor
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
@@ -1529,7 +1530,39 @@ class Prefs(context: Context) {
         KEY_GEM_TRANSCRIBE_MODEL,
         DEFAULT_GEM_TRANSCRIBE_MODEL
     )
-    var gemTranscribeLanguage: String by stringPref(KEY_GEM_TRANSCRIBE_LANGUAGE, "")
+    var gemTranscribeCustomModel: Boolean
+        get() = sp.getBoolean(
+            KEY_GEM_TRANSCRIBE_CUSTOM_MODEL,
+            GeminiTranscribeModelCatalog.isLegacyCustomModel(gemTranscribeModel)
+        )
+        set(value) = sp.edit { putBoolean(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL, value) }
+
+    var gemTranscribeLiveEnabled: Boolean
+        get() = sp.getBoolean(KEY_GEM_TRANSCRIBE_LIVE_ENABLED, false)
+        set(value) = sp.edit { putBoolean(KEY_GEM_TRANSCRIBE_LIVE_ENABLED, value) }
+
+    fun getEffectiveGemTranscribeModel(): String {
+        val stored = gemTranscribeModel.trim()
+        return if (gemTranscribeCustomModel) {
+            stored
+        } else {
+            stored.ifBlank { DEFAULT_GEM_TRANSCRIBE_MODEL }
+        }
+    }
+
+    fun isGeminiTranscribeLiveApiEnabled(): Boolean = GeminiTranscribeModelCatalog.usesLiveApi(
+        storedModel = gemTranscribeModel,
+        customSelected = gemTranscribeCustomModel,
+        liveEnabled = gemTranscribeLiveEnabled
+    )
+
+    private var gemTranscribeLanguageRaw: String by stringPref(KEY_GEM_TRANSCRIBE_LANGUAGE, "")
+
+    internal var gemTranscribeLanguages: GeminiTranscribeLanguages
+        get() = GeminiTranscribeLanguages.decode(gemTranscribeLanguageRaw)
+        set(value) {
+            gemTranscribeLanguageRaw = value.encode()
+        }
     var gemTranscribeSmartEnabled: Boolean
         get() = sp.getBoolean(KEY_GEM_TRANSCRIBE_SMART_ENABLED, false)
         set(value) = sp.edit { putBoolean(KEY_GEM_TRANSCRIBE_SMART_ENABLED, value) }
@@ -2048,7 +2081,7 @@ class Prefs(context: Context) {
                     gemModel.trim().isNotBlank()
                 GeminiAsrMode.Transcribe -> gemTranscribeApiKey.trim().isNotBlank() &&
                     gemTranscribeEndpoint.trim().isNotBlank() &&
-                    gemTranscribeModel.trim().isNotBlank()
+                    getEffectiveGemTranscribeModel().isNotBlank()
             }
         }
         if (v == AsrVendor.Volc) {

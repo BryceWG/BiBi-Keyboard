@@ -142,6 +142,8 @@ internal fun AsrDropdownPreference(
     titleRes: Int,
     options: List<DropdownOption>,
     selectedOptionId: String,
+    selectedOptionIds: Set<String>? = null,
+    summary: String? = null,
     index: Int = 0,
     count: Int = 1,
     onSelectedOptionChange: (String) -> Unit
@@ -152,6 +154,8 @@ internal fun AsrDropdownPreference(
             titleRes = titleRes,
             options = options,
             selectedOptionId = selectedOptionId,
+            selectedOptionIds = selectedOptionIds,
+            summary = summary,
             onSelectedOptionChange = onSelectedOptionChange
         ),
         index = index,

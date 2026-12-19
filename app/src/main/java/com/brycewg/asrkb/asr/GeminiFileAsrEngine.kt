@@ -12,7 +12,10 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -34,6 +37,8 @@ class GeminiFileAsrEngine(
 
     companion object {
         private const val TAG = "GeminiFileAsrEngine"
+        private const val PCM_CHUNK_BYTES = 3_200
+        private const val LIVE_TIMEOUT_MS = 240_000L
     }
 
     private val http: OkHttpClient = httpClient ?: AsrHttpClientProvider.newBuilder()
@@ -42,23 +47,44 @@ class GeminiFileAsrEngine(
         .callTimeout(180, TimeUnit.SECONDS)
         .build()
 
+    private val liveHttp: OkHttpClient by lazy {
+        http.newBuilder()
+            .pingInterval(15, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
     override val uploadAudioEncodingSpec: UploadAudioEncodingSpec =
         UploadAudioEncodingSpec.AAC_ADTS
 
     override fun ensureReady(): Boolean {
         if (!super.ensureReady()) return false
-        val configured = when (prefs.geminiAsrMode) {
+        val mode = prefs.geminiAsrMode
+        val configured = when (mode) {
             GeminiAsrMode.Gemini -> prefs.getGeminiApiKeys().isNotEmpty()
-            GeminiAsrMode.Transcribe -> prefs.gemTranscribeApiKey.isNotBlank()
+            GeminiAsrMode.Transcribe -> prefs.gemTranscribeApiKey.isNotBlank() &&
+                prefs.getEffectiveGemTranscribeModel().isNotBlank()
         }
         if (!configured) {
-            listener.onError(context.getString(R.string.error_missing_gemini_key))
+            val errorRes = if (
+                mode == GeminiAsrMode.Transcribe &&
+                prefs.gemTranscribeApiKey.isNotBlank()
+            ) {
+                R.string.error_missing_gemini_transcribe_model
+            } else {
+                R.string.error_missing_gemini_key
+            }
+            listener.onError(context.getString(errorRes))
             return false
         }
         return true
     }
 
     override suspend fun recognize(pcm: ByteArray) {
+        if (prefs.geminiAsrMode == GeminiAsrMode.Transcribe && prefs.isGeminiTranscribeLiveApiEnabled()) {
+            recognizeLive(pcm)
+            return
+        }
         val audio = if (prefs.uploadAudioCompressionEnabled) {
             encodePcmForUpload(context, pcm, sampleRate, uploadAudioEncodingSpec)
         } else {
@@ -139,13 +165,18 @@ class GeminiFileAsrEngine(
         try {
             val apiKey = prefs.gemTranscribeApiKey.trim()
             val apiRoot = transcribeApiRoot(prefs.gemTranscribeEndpoint)
-            val model = prefs.gemTranscribeModel.trim().ifBlank { Prefs.DEFAULT_GEM_TRANSCRIBE_MODEL }
+            val model = prefs.getEffectiveGemTranscribeModel()
+            if (model.isBlank()) {
+                listener.onError(context.getString(R.string.error_missing_gemini_transcribe_model))
+                logDiag("gemini_request_error", mapOf("mode" to "transcribe", "reason" to "model_empty"))
+                return
+            }
             val b64 = Base64.encodeToString(audio.bytes, Base64.NO_WRAP)
             val body = buildTranscribeRequest(
                 b64,
                 audio.mimeType,
                 model,
-                prefs.gemTranscribeLanguage,
+                prefs.gemTranscribeLanguages.codes,
                 prefs.gemTranscribeSmartEnabled
             )
             val request = Request.Builder()
@@ -190,14 +221,93 @@ class GeminiFileAsrEngine(
         }
     }
 
+    private suspend fun recognizeLive(pcm: ByteArray) {
+        val t0 = System.nanoTime()
+        val model = prefs.getEffectiveGemTranscribeModel()
+        logDiag("gemini_request_start", mapOf("mode" to "transcribe_live"))
+        if (model.isBlank()) {
+            listener.onError(context.getString(R.string.error_missing_gemini_transcribe_model))
+            logDiag("gemini_request_error", mapOf("mode" to "transcribe_live", "reason" to "model_empty"))
+            return
+        }
+        val session = GeminiLiveSession(
+            context = context,
+            http = liveHttp,
+            apiKey = prefs.gemTranscribeApiKey.trim(),
+            endpoint = prefs.gemTranscribeEndpoint,
+            model = model,
+            languages = prefs.gemTranscribeLanguages.codes,
+            smart = prefs.gemTranscribeSmartEnabled,
+            onPartial = listener::onPartial
+        )
+        val audio = flow {
+            for (offset in pcm.indices step PCM_CHUNK_BYTES) {
+                emit(pcm.copyOfRange(offset, (offset + PCM_CHUNK_BYTES).coerceAtMost(pcm.size)))
+            }
+        }
+        val outcome = try {
+            withTimeoutOrNull(LIVE_TIMEOUT_MS) { session.run(audio) }
+                ?: run {
+                    session.timeout()
+                    GeminiLiveOutcome.Failure(
+                        context.getString(R.string.error_asr_timeout),
+                        "timeout"
+                    )
+                }
+        } catch (e: CancellationException) {
+            session.cancel()
+            throw e
+        } catch (t: Throwable) {
+            session.abort(t)
+            logDiag(
+                "gemini_request_error",
+                mapOf(
+                    "mode" to "transcribe_live",
+                    "error_type" to t.javaClass.simpleName
+                )
+            )
+            listener.onError(
+                context.getString(
+                    R.string.error_recognize_failed_with_reason,
+                    sanitizeLiveError(t.message.orEmpty(), prefs.gemTranscribeApiKey.trim())
+                )
+            )
+            return
+        }
+        when (outcome) {
+            is GeminiLiveOutcome.Success -> {
+                if (outcome.text.isBlank()) {
+                    listener.onError(context.getString(R.string.error_asr_empty_result))
+                    logDiag("gemini_request_error", mapOf("mode" to "transcribe_live", "reason" to "empty_result"))
+                    return
+                }
+                try {
+                    onRequestDuration?.invoke(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0))
+                } catch (_: Throwable) {}
+                listener.onFinal(outcome.text)
+                logDiag("gemini_request_final", mapOf("mode" to "transcribe_live"))
+            }
+
+            is GeminiLiveOutcome.Failure -> {
+                if (outcome.message.isBlank()) {
+                    listener.onError(context.getString(R.string.error_asr_empty_result))
+                    logDiag("gemini_request_error", mapOf("mode" to "transcribe_live", "reason" to "empty_result"))
+                } else {
+                    listener.onError(outcome.message)
+                    logDiag("gemini_request_error", mapOf("mode" to "transcribe_live", "reason" to outcome.logReason))
+                }
+            }
+        }
+    }
+
     private fun buildTranscribeRequest(
         base64Audio: String,
         mimeType: String,
         model: String,
-        language: String,
+        languages: List<String>,
         smart: Boolean
     ): JSONObject = JSONObject().apply {
-        put("model", "models/${model.removeRepeatedModelPrefix()}")
+        put("model", "models/${model.removeRepeatedGeminiModelPrefix()}")
         put(
             "input",
             org.json.JSONArray().put(
@@ -208,8 +318,8 @@ class GeminiFileAsrEngine(
             )
         )
         val config = JSONObject().apply {
-            if (language.isNotBlank()) {
-                put("language_codes", org.json.JSONArray().put(language))
+            if (languages.isNotEmpty()) {
+                put("language_codes", org.json.JSONArray(languages))
             }
             if (smart) put("mode", JSONObject().put("type", "smart"))
         }
@@ -252,14 +362,6 @@ class GeminiFileAsrEngine(
     }
 
     private fun attachQuery(base: String, query: String?): String = if (query.isNullOrBlank()) base else "$base?$query"
-
-    private fun String.removeRepeatedModelPrefix(): String {
-        var value = trim()
-        while (value.startsWith("models/", ignoreCase = true)) {
-            value = value.substringAfter('/')
-        }
-        return value
-    }
 
     private fun logDiag(event: String, data: Map<String, Any?>) = DebugLogManager.logBase(category = "asr", event = event, data = data)
 

@@ -276,7 +276,33 @@ object SettingsSearchIndex {
             R.string.label_gemini_asr_mode,
             R.string.label_asr_vendor,
             "Gemini",
+            "原生多模态",
+            "Native Multimodal",
             "Transcribe",
+            "Transcribe API",
+            forceAsrVendorId = AsrVendor.Gemini.id
+        )
+        item(
+            R.string.label_gemini_model,
+            R.string.label_asr_vendor,
+            "Gemini",
+            "Transcribe",
+            "gemini-transcribe-1",
+            "gemini-transcribe-live-1",
+            "gemini-3.5-transcribe",
+            "gemini-3.5-transcribe-live",
+            "Live API",
+            "WebSocket",
+            "BidiGenerateContent",
+            forceAsrVendorId = AsrVendor.Gemini.id
+        )
+        item(
+            R.string.label_gemini_transcribe_live,
+            R.string.label_asr_vendor,
+            "Gemini",
+            "Live API",
+            "WebSocket",
+            "BidiGenerateContent",
             forceAsrVendorId = AsrVendor.Gemini.id
         )
         item(
@@ -289,6 +315,8 @@ object SettingsSearchIndex {
             R.string.label_gemini_transcribe_smart,
             R.string.label_asr_vendor,
             "verbatim",
+            "smart",
+            "润色",
             forceAsrVendorId = AsrVendor.Gemini.id
         )
         item(

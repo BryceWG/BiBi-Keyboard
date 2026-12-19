@@ -236,10 +236,12 @@ internal fun AsrSettingsRouteContent(
                         onGeminiTranscribeEndpointChange = onlineState.onGeminiTranscribeEndpointChange,
                         geminiTranscribeModel = onlineState.geminiTranscribeModel,
                         onGeminiTranscribeModelChange = onlineState.onGeminiTranscribeModelChange,
-                        geminiTranscribeLanguage = onlineState.geminiTranscribeLanguage,
-                        onGeminiTranscribeLanguageOptionSelected = onlineState.onGeminiTranscribeLanguageOptionSelected,
-                        onGeminiTranscribeLanguageChange = onlineState.onGeminiTranscribeLanguageChange,
-                        geminiTranscribeCustomLanguageVisible = onlineState.geminiTranscribeCustomLanguageVisible,
+                        geminiTranscribeCustomModelVisible = onlineState.geminiTranscribeCustomModelVisible,
+                        onChooseGeminiTranscribeModel = showGeminiTranscribeModelPicker,
+                        geminiTranscribeLiveEnabled = onlineState.geminiTranscribeLiveEnabled,
+                        onGeminiTranscribeLiveEnabledChange = onlineState.onGeminiTranscribeLiveEnabledChange,
+                        geminiTranscribeLanguages = onlineState.geminiTranscribeLanguages,
+                        onGeminiTranscribeLanguagesChange = onlineState.onGeminiTranscribeLanguagesChange,
                         geminiTranscribeSmartEnabled = onlineState.geminiTranscribeSmartEnabled,
                         onGeminiTranscribeSmartEnabledChange = onlineState.onGeminiTranscribeSmartEnabledChange,
                         openRouterEndpoint = onlineState.openRouterEndpoint,
@@ -424,11 +426,11 @@ private fun currentAsrVendorPrimaryItemCount(
         0
     }
 
-    AsrVendor.Gemini -> if (onlineState.geminiAsrMode == com.brycewg.asrkb.asr.GeminiAsrMode.Gemini) {
-        7
-    } else {
-        7 + if (onlineState.geminiTranscribeCustomLanguageVisible) 1 else 0
-    }
+    AsrVendor.Gemini -> geminiPrimaryItemCount(
+        mode = onlineState.geminiAsrMode,
+        customModelVisible = onlineState.geminiTranscribeCustomModelVisible,
+        customLanguageVisible = onlineState.geminiTranscribeLanguages.custom != null
+    )
 
     else -> localAsrPrimaryItemCount(selectedVendor)
 }

@@ -65,7 +65,8 @@ internal enum class AsrPushPcmEngineConstructorKey(
     SenseVoicePushPcmPseudoStream("SenseVoicePushPcmPseudoStreamAsrEngine", AsrPushPcmEngineFamily.PseudoStream),
     FireRedAsrPushPcmPseudoStream("FireRedAsrPushPcmPseudoStreamAsrEngine", AsrPushPcmEngineFamily.PseudoStream),
     XAsrStream("XAsrStreamAsrEngine", AsrPushPcmEngineFamily.LocalStream),
-    TencentStream("TencentStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream)
+    TencentStream("TencentStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
+    GeminiLive("GeminiLiveAsrEngine", AsrPushPcmEngineFamily.NativeStream)
 }
 
 internal class AsrPushPcmEngineFactory(
@@ -210,6 +211,7 @@ internal class AsrPushPcmEngineFactory(
         AsrVendor.StepAudio -> AsrPushPcmEngineConstructorKey.StepAudioStream
         AsrVendor.XAsr -> AsrPushPcmEngineConstructorKey.XAsrStream
         AsrVendor.Tencent -> AsrPushPcmEngineConstructorKey.TencentStream
+        AsrVendor.Gemini -> AsrPushPcmEngineConstructorKey.GeminiLive
         else -> error("$vendor has no Push PCM native stream engine")
     }
 
@@ -305,6 +307,15 @@ internal object RealAsrPushPcmEngineConstructorTable : AsrPushPcmEngineConstruct
             )
         AsrPushPcmEngineConstructorKey.XAsrStream ->
             XAsrStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
+        AsrPushPcmEngineConstructorKey.GeminiLive ->
+            GeminiLiveAsrEngine(
+                request.context,
+                request.scope,
+                request.prefs,
+                request.listener,
+                externalPcm = true,
+                onRequestDuration = request.onRequestDuration
+            )
         AsrPushPcmEngineConstructorKey.TencentStream ->
             TencentStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
     }

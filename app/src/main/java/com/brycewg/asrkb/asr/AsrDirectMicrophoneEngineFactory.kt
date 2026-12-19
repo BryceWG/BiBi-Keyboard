@@ -75,7 +75,8 @@ internal enum class AsrDirectMicrophoneEngineConstructorKey(
     SenseVoicePseudoStream("SenseVoicePseudoStreamAsrEngine", AsrDirectMicrophoneEngineFamily.LocalPseudoStream),
     FireRedAsrPseudoStream("FireRedAsrPseudoStreamAsrEngine", AsrDirectMicrophoneEngineFamily.LocalPseudoStream),
     XAsrStream("XAsrStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    TencentStream("TencentStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream)
+    TencentStream("TencentStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
+    GeminiLive("GeminiLiveAsrEngine", AsrDirectMicrophoneEngineFamily.Stream)
 }
 
 internal class AsrDirectMicrophoneEngineFactory(
@@ -203,6 +204,7 @@ internal class AsrDirectMicrophoneEngineFactory(
         AsrVendor.StepAudio -> AsrDirectMicrophoneEngineConstructorKey.StepAudioStream
         AsrVendor.XAsr -> AsrDirectMicrophoneEngineConstructorKey.XAsrStream
         AsrVendor.Tencent -> AsrDirectMicrophoneEngineConstructorKey.TencentStream
+        AsrVendor.Gemini -> AsrDirectMicrophoneEngineConstructorKey.GeminiLive
         else -> error("$vendor has no direct stream engine")
     }
 
@@ -289,6 +291,14 @@ internal object RealAsrDirectMicrophoneEngineConstructorTable : AsrDirectMicroph
             FireRedAsrPseudoStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
         AsrDirectMicrophoneEngineConstructorKey.XAsrStream ->
             XAsrStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
+        AsrDirectMicrophoneEngineConstructorKey.GeminiLive ->
+            GeminiLiveAsrEngine(
+                request.context,
+                request.scope,
+                request.prefs,
+                request.listener,
+                onRequestDuration = request.onRequestDuration
+            )
         AsrDirectMicrophoneEngineConstructorKey.TencentStream ->
             TencentStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
     }
@@ -311,6 +321,7 @@ internal fun Prefs.asrEngineModePreferencesSnapshot(): AsrEngineModePreferences 
         stepAudioStreamingEnabled = stepAudioStreamingEnabled,
         senseVoicePseudoStreamEnabled = svPseudoStreamEnabled,
         fireRedPseudoStreamEnabled = frPseudoStreamEnabled,
-        tencentStreamingEnabled = tencentStreamingEnabled
+        tencentStreamingEnabled = tencentStreamingEnabled,
+        geminiStreamingEnabled = geminiAsrMode == GeminiAsrMode.Transcribe && isGeminiTranscribeLiveApiEnabled()
     )
 }

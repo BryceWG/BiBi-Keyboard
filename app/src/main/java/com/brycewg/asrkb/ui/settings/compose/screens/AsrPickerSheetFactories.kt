@@ -9,6 +9,7 @@ import android.content.Context
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AsrVendorRecommendations
+import com.brycewg.asrkb.asr.GeminiTranscribeModelCatalog
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
 import com.brycewg.asrkb.asr.VolcAsrModelCatalog
 import com.brycewg.asrkb.asr.partitionAsrVendorsByConfigured
@@ -225,6 +226,49 @@ internal fun elevenLanguageChoiceSheetState(
     labelOf = { it.label },
     onSelected = onSelected
 )
+
+internal fun geminiTranscribeModelChoiceSheetState(
+    context: Context,
+    selectedModel: String,
+    customSelected: Boolean,
+    onSelected: (String) -> Unit
+): SettingsChoiceSheetState? {
+    val presets = GeminiTranscribeModelCatalog.all()
+    val optionIds = presets.map { it.id } + GEMINI_TRANSCRIBE_CUSTOM_MODEL_OPTION_ID
+    val items = presets.mapIndexed { index, preset ->
+        val noteRes = if (preset.live) {
+            R.string.gemini_transcribe_model_streaming_note
+        } else {
+            R.string.gemini_transcribe_model_non_streaming_note
+        }
+        SettingsChoiceItem(
+            title = "${preset.id} (${context.getString(noteRes)})",
+            originalIndex = index
+        )
+    } + SettingsChoiceItem(
+        title = context.getString(R.string.option_custom_model),
+        originalIndex = presets.size
+    )
+    val selectedIndex = if (customSelected) {
+        presets.size
+    } else {
+        val matched = presets.indexOfFirst { it.id == selectedModel.trim() }
+        if (matched >= 0) matched else presets.indexOfFirst { it.id == GeminiTranscribeModelCatalog.DEFAULT_ID }.coerceAtLeast(0)
+    }
+    return SettingsChoiceSheetState(
+        title = context.getString(R.string.label_gemini_model),
+        groups = listOf(
+            SettingsChoiceGroup(
+                label = "",
+                items = items
+            )
+        ),
+        selectedIndex = selectedIndex,
+        onSelected = { selectedIdx ->
+            onSelected(optionIds.getOrElse(selectedIdx) { GeminiTranscribeModelCatalog.DEFAULT_ID })
+        }
+    )
+}
 
 internal fun stepAudioModelChoiceSheetState(
     context: Context,

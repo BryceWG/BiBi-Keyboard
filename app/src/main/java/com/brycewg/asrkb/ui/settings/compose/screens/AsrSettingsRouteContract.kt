@@ -8,6 +8,7 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.BackupAsrLocalResidency
 import com.brycewg.asrkb.asr.GeminiAsrMode
+import com.brycewg.asrkb.store.GeminiTranscribeLanguages
 import com.brycewg.asrkb.store.Prefs
 
 internal typealias AsrVendorPicker = (
@@ -109,10 +110,11 @@ internal data class AsrOnlineSettingsRouteState(
     val onGeminiTranscribeEndpointChange: (String) -> Unit,
     val geminiTranscribeModel: String,
     val onGeminiTranscribeModelChange: (String) -> Unit,
-    val geminiTranscribeLanguage: String,
-    val onGeminiTranscribeLanguageOptionSelected: (String) -> Unit,
-    val onGeminiTranscribeLanguageChange: (String) -> Unit,
-    val geminiTranscribeCustomLanguageVisible: Boolean,
+    val geminiTranscribeCustomModelVisible: Boolean,
+    val geminiTranscribeLiveEnabled: Boolean,
+    val onGeminiTranscribeLiveEnabledChange: (Boolean) -> Unit,
+    val geminiTranscribeLanguages: GeminiTranscribeLanguages,
+    val onGeminiTranscribeLanguagesChange: (GeminiTranscribeLanguages) -> Unit,
     val geminiTranscribeSmartEnabled: Boolean,
     val onGeminiTranscribeSmartEnabledChange: (Boolean) -> Unit,
     val openRouterEndpoint: String,
@@ -210,6 +212,7 @@ internal data class AsrSettingsRouteActions(
     val showDashModelPicker: () -> Unit,
     val showVolcModelPicker: () -> Unit,
     val showDashLanguagePicker: () -> Unit,
+    val showGeminiTranscribeModelPicker: () -> Unit,
     val showStepAudioModelPicker: () -> Unit,
     val showSonioxLanguagePicker: () -> Unit,
     val showTencentEngineCategoryPicker: () -> Unit,

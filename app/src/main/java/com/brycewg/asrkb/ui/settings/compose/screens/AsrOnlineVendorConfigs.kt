@@ -15,17 +15,18 @@ import androidx.compose.ui.res.stringResource
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.GeminiAsrMode
+import com.brycewg.asrkb.asr.GeminiTranscribeModelCatalog
 import com.brycewg.asrkb.asr.TencentAsrCategory
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
 import com.brycewg.asrkb.asr.cohereSupportedLanguageCodes
 import com.brycewg.asrkb.asr.normalizeCohereLanguageForModel
+import com.brycewg.asrkb.store.GeminiTranscribeLanguages
 import com.brycewg.asrkb.store.KEY_GEM_API_KEY
 import com.brycewg.asrkb.store.KEY_GEM_ENDPOINT
 import com.brycewg.asrkb.store.KEY_GEM_MODEL
 import com.brycewg.asrkb.store.KEY_GEM_PROMPT
 import com.brycewg.asrkb.store.KEY_GEM_TRANSCRIBE_API_KEY
 import com.brycewg.asrkb.store.KEY_GEM_TRANSCRIBE_ENDPOINT
-import com.brycewg.asrkb.store.KEY_GEM_TRANSCRIBE_MODEL
 import com.brycewg.asrkb.store.KEY_OPENROUTER_ASR_API_KEY
 import com.brycewg.asrkb.store.KEY_OPENROUTER_ASR_ENDPOINT
 import com.brycewg.asrkb.store.KEY_OPENROUTER_ASR_MODEL
@@ -108,10 +109,12 @@ internal fun CurrentAsrVendorConfig(
     onGeminiTranscribeEndpointChange: (String) -> Unit,
     geminiTranscribeModel: String,
     onGeminiTranscribeModelChange: (String) -> Unit,
-    geminiTranscribeLanguage: String,
-    onGeminiTranscribeLanguageOptionSelected: (String) -> Unit,
-    onGeminiTranscribeLanguageChange: (String) -> Unit,
-    geminiTranscribeCustomLanguageVisible: Boolean,
+    geminiTranscribeCustomModelVisible: Boolean,
+    onChooseGeminiTranscribeModel: () -> Unit,
+    geminiTranscribeLiveEnabled: Boolean,
+    onGeminiTranscribeLiveEnabledChange: (Boolean) -> Unit,
+    geminiTranscribeLanguages: GeminiTranscribeLanguages,
+    onGeminiTranscribeLanguagesChange: (GeminiTranscribeLanguages) -> Unit,
     geminiTranscribeSmartEnabled: Boolean,
     onGeminiTranscribeSmartEnabledChange: (Boolean) -> Unit,
     openRouterEndpoint: String,
@@ -512,12 +515,16 @@ internal fun CurrentAsrVendorConfig(
                     apiKey = geminiTranscribeApiKey,
                     onApiKeyChange = onGeminiTranscribeApiKeyChange,
                     endpoint = geminiTranscribeEndpoint,
-                    onEndpointChange = onGeminiTranscribeEndpointChange,
-                    model = geminiTranscribeModel,
-                    onModelChange = onGeminiTranscribeModelChange
+                    onEndpointChange = onGeminiTranscribeEndpointChange
                 )
             }
-            val transcribeExtra = if (geminiAsrMode == GeminiAsrMode.Transcribe) 2 + if (geminiTranscribeCustomLanguageVisible) 1 else 0 else 0
+            val transcribeExtra = if (geminiAsrMode == GeminiAsrMode.Transcribe) {
+                val modelExtra = if (geminiTranscribeCustomModelVisible) 2 else 0
+                val languageExtra = if (geminiTranscribeLanguages.custom != null) 1 else 0
+                2 + modelExtra + languageExtra
+            } else {
+                0
+            }
             val itemCount = primaryGroupCount ?: commonFields.size + transcribeExtra + 3
             AsrDropdownPreference(
                 titleRes = R.string.label_gemini_asr_mode,
@@ -546,20 +553,70 @@ internal fun CurrentAsrVendorConfig(
                     onCheckedChange = onGeminiDisableThinkingChange
                 )
             } else {
-                val selectedLanguage = if (geminiTranscribeCustomLanguageVisible) GEMINI_TRANSCRIBE_CUSTOM_LANGUAGE_ID else geminiTranscribeLanguage
-                AsrDropdownPreference(
-                    titleRes = R.string.label_gemini_transcribe_language,
-                    options = geminiTranscribeLanguageOptions(context),
-                    selectedOptionId = selectedLanguage,
+                AsrValuePreference(
+                    titleRes = R.string.label_gemini_model,
+                    value = geminiTranscribeModelDisplayValue(context, geminiTranscribeModel, geminiTranscribeCustomModelVisible),
+                    uiMode = uiMode,
+                    highlightId = "gemini_transcribe_model",
                     index = itemIndex++,
                     count = itemCount,
-                    onSelectedOptionChange = onGeminiTranscribeLanguageOptionSelected
+                    onClick = onChooseGeminiTranscribeModel
                 )
-                if (geminiTranscribeCustomLanguageVisible) {
+                if (geminiTranscribeCustomModelVisible) {
                     AsrTextField(
                         uiMode = uiMode,
-                        value = geminiTranscribeLanguage,
-                        onValueChange = onGeminiTranscribeLanguageChange,
+                        value = geminiTranscribeModel,
+                        onValueChange = onGeminiTranscribeModelChange,
+                        label = stringResource(R.string.label_custom_model_id),
+                        index = itemIndex++,
+                        count = itemCount
+                    )
+                    AsrSwitchPreference(
+                        id = "gemini_transcribe_live",
+                        titleRes = R.string.label_gemini_transcribe_live,
+                        checked = geminiTranscribeLiveEnabled,
+                        index = itemIndex++,
+                        count = itemCount,
+                        onCheckedChange = onGeminiTranscribeLiveEnabledChange
+                    )
+                }
+                val languageOptions = geminiTranscribeLanguageOptions(context)
+                val selectedLanguages = if (geminiTranscribeLanguages.custom != null) {
+                    geminiTranscribeLanguages.presets + GEMINI_TRANSCRIBE_CUSTOM_LANGUAGE_ID
+                } else {
+                    geminiTranscribeLanguages.presets.ifEmpty { setOf("") }
+                }
+                AsrDropdownPreference(
+                    titleRes = R.string.label_gemini_transcribe_language,
+                    options = languageOptions,
+                    selectedOptionId = "",
+                    selectedOptionIds = selectedLanguages,
+                    summary = languageOptions.filter { it.id in selectedLanguages }.joinToString(
+                        context.getString(R.string.floating_gesture_list_separator)
+                    ) { it.label },
+                    index = itemIndex++,
+                    count = itemCount,
+                    onSelectedOptionChange = { id ->
+                        val updated = when (id) {
+                            "" -> GeminiTranscribeLanguages(emptySet(), null)
+                            GEMINI_TRANSCRIBE_CUSTOM_LANGUAGE_ID -> geminiTranscribeLanguages.copy(
+                                custom = if (geminiTranscribeLanguages.custom == null) "" else null
+                            )
+                            in selectedLanguages -> geminiTranscribeLanguages.copy(
+                                presets = geminiTranscribeLanguages.presets - id
+                            )
+                            else -> geminiTranscribeLanguages.copy(
+                                presets = geminiTranscribeLanguages.presets + id
+                            )
+                        }
+                        onGeminiTranscribeLanguagesChange(updated)
+                    }
+                )
+                geminiTranscribeLanguages.custom?.let { custom ->
+                    AsrTextField(
+                        uiMode = uiMode,
+                        value = custom,
+                        onValueChange = { onGeminiTranscribeLanguagesChange(geminiTranscribeLanguages.copy(custom = it)) },
                         label = stringResource(R.string.label_gemini_transcribe_custom_language),
                         index = itemIndex++,
                         count = itemCount
@@ -949,14 +1006,34 @@ private fun geminiTranscribeTextFields(
     apiKey: String,
     onApiKeyChange: (String) -> Unit,
     endpoint: String,
-    onEndpointChange: (String) -> Unit,
-    model: String,
-    onModelChange: (String) -> Unit
+    onEndpointChange: (String) -> Unit
 ): List<OnlineAsrTextFieldSpec> = listOf(
     OnlineAsrTextFieldSpec(KEY_GEM_TRANSCRIBE_API_KEY, VendorFieldRole.Credential, R.string.label_gemini_api_key, apiKey, onApiKeyChange, password = true),
-    OnlineAsrTextFieldSpec(KEY_GEM_TRANSCRIBE_ENDPOINT, VendorFieldRole.Endpoint, R.string.label_gemini_endpoint, endpoint, onEndpointChange, displayDefault = Prefs.DEFAULT_GEM_ENDPOINT),
-    OnlineAsrTextFieldSpec(KEY_GEM_TRANSCRIBE_MODEL, VendorFieldRole.Model, R.string.label_gemini_model, model, onModelChange, displayDefault = Prefs.DEFAULT_GEM_TRANSCRIBE_MODEL)
+    OnlineAsrTextFieldSpec(KEY_GEM_TRANSCRIBE_ENDPOINT, VendorFieldRole.Endpoint, R.string.label_gemini_endpoint, endpoint, onEndpointChange, displayDefault = Prefs.DEFAULT_GEM_ENDPOINT)
 )
+
+internal fun geminiPrimaryItemCount(
+    mode: GeminiAsrMode,
+    customModelVisible: Boolean,
+    customLanguageVisible: Boolean
+): Int = if (mode == GeminiAsrMode.Gemini) {
+    7
+} else {
+    val modelExtra = if (customModelVisible) 2 else 0
+    val languageExtra = if (customLanguageVisible) 1 else 0
+    7 + modelExtra + languageExtra
+}
+
+internal fun geminiTranscribeModelDisplayValue(
+    context: Context,
+    model: String,
+    customSelected: Boolean
+): String {
+    if (customSelected) return context.getString(R.string.option_custom_model)
+    val trimmed = model.trim()
+    val preset = GeminiTranscribeModelCatalog.find(trimmed)
+    return preset?.id ?: GeminiTranscribeModelCatalog.DEFAULT_ID
+}
 
 private fun geminiTranscribeLanguageOptions(context: Context): List<DropdownOption> = listOf(
     DropdownOption("", context.getString(R.string.gemini_transcribe_language_auto)),
@@ -1289,7 +1366,7 @@ internal fun currentOnlineAsrPrimaryItemCount(
     AsrVendor.Zhipu -> 3
     AsrVendor.DeepSeek -> 2
     AsrVendor.Cohere -> coherePrimaryItemCount(cohereCustomModelVisible)
-    AsrVendor.Gemini -> 6
+    AsrVendor.Gemini -> 7
     AsrVendor.OpenRouter -> 4
     AsrVendor.MiMo -> mimoPrimaryItemCount(
         customEndpointVisible = mimoCustomEndpointVisible,

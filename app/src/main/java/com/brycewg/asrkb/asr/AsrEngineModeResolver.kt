@@ -11,7 +11,8 @@ internal data class AsrEngineModePreferences(
     val stepAudioStreamingEnabled: Boolean = false,
     val tencentStreamingEnabled: Boolean = false,
     val senseVoicePseudoStreamEnabled: Boolean = false,
-    val fireRedPseudoStreamEnabled: Boolean = false
+    val fireRedPseudoStreamEnabled: Boolean = false,
+    val geminiStreamingEnabled: Boolean = false
 )
 
 internal enum class AsrEngineConstructionSource {
@@ -204,6 +205,7 @@ internal object AsrEngineModeResolver {
         AsrVendor.StepAudio -> stepAudioStreamingEnabled
         AsrVendor.XAsr -> true
         AsrVendor.Tencent -> tencentStreamingEnabled
+        AsrVendor.Gemini -> geminiStreamingEnabled
         else -> false
     }
 

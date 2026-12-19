@@ -8,6 +8,7 @@
     <string name="error_audio_empty">صوت فارغ</string>
     <string name="error_audio_empty_skipped">لم يُكتشف كلام؛ تم تخطي النسخ النصي</string>
     <string name="error_missing_gemini_key">مفتاح Gemini API غير مضبوط</string>
+    <string name="error_missing_gemini_transcribe_model">معرّف نموذج Gemini Transcribe غير مضبوط</string>
     <string name="error_missing_dashscope_key">مفتاح DashScope API غير مضبوط</string>
     <string name="error_missing_siliconflow_key">مفتاح SiliconFlow API غير مضبوط</string>
     <string name="error_missing_eleven_key">مفتاح ElevenLabs API غير مضبوط</string>

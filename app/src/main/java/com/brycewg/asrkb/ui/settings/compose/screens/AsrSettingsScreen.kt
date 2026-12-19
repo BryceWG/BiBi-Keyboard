@@ -302,6 +302,15 @@ fun AsrSettingsScreen(
         )
     }
 
+    fun showGeminiTranscribeModelPicker() {
+        choiceSheet = geminiTranscribeModelChoiceSheetState(
+            context = context,
+            selectedModel = onlineFields.geminiTranscribeModel,
+            customSelected = onlineFields.geminiTranscribeCustomModelVisible,
+            onSelected = onlineFields::selectGeminiTranscribeModel
+        )
+    }
+
     fun applyAutoStopSwitch(target: Boolean) {
         featureExplainerDialog = settingsFeatureExplainerDialogState(
             context = context,
@@ -531,6 +540,21 @@ fun AsrSettingsScreen(
         )
     }
 
+    fun applyGeminiTranscribeLiveSwitch(target: Boolean) {
+        featureExplainerDialog = settingsFeatureExplainerDialogState(
+            context = context,
+            titleRes = R.string.label_gemini_transcribe_live,
+            offDescRes = R.string.feature_gemini_transcribe_live_off_desc,
+            onDescRes = R.string.feature_gemini_transcribe_live_on_desc,
+            currentState = onlineFields.geminiTranscribeLiveEnabled,
+            preferenceKey = "gemini_transcribe_live_explained",
+            onConfirm = {
+                onlineFields.geminiTranscribeLiveEnabled = target
+                prefs.gemTranscribeLiveEnabled = target
+            }
+        )
+    }
+
     fun showTencentEngineCategoryPicker() {
         choiceSheet = tencentEngineCategoryChoiceSheetState(
             context = context,
@@ -749,6 +773,7 @@ fun AsrSettingsScreen(
                 applyElevenStreamingSwitch = ::applyElevenStreamingSwitch,
                 applyGeminiThinkingSwitch = ::applyGeminiThinkingSwitch,
                 applyGeminiTranscribeSmartSwitch = ::applyGeminiTranscribeSmartSwitch,
+                applyGeminiTranscribeLiveSwitch = ::applyGeminiTranscribeLiveSwitch,
                 applyMimoDisableThinkingSwitch = ::applyMimoDisableThinkingSwitch,
                 applyOpenAiStreamingSwitch = ::applyOpenAiStreamingSwitch,
                 applyOpenAiUseCompletionsSwitch = ::applyOpenAiUseCompletionsSwitch,
@@ -791,6 +816,7 @@ fun AsrSettingsScreen(
                 showDashModelPicker = ::showDashModelPicker,
                 showVolcModelPicker = ::showVolcModelPicker,
                 showDashLanguagePicker = ::showDashLanguagePicker,
+                showGeminiTranscribeModelPicker = ::showGeminiTranscribeModelPicker,
                 showStepAudioModelPicker = ::showStepAudioModelPicker,
                 showSonioxLanguagePicker = ::showSonioxLanguagePicker,
                 showTencentEngineCategoryPicker = ::showTencentEngineCategoryPicker,

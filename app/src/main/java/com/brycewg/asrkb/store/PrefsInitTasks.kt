@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.edit
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AudioQualityMode
+import com.brycewg.asrkb.asr.GeminiTranscribeModelCatalog
 import com.brycewg.asrkb.asr.LEGACY_X_ASR_VENDOR_ID
 import com.brycewg.asrkb.asr.VolcAsrModelCatalog
 import com.brycewg.asrkb.asr.VolcLegacyFlags
@@ -76,6 +77,7 @@ internal object PrefsInitTasks {
         normalizeXAsrVariantIfNeeded(sp)
         migrateVolcAsrModelIfNeeded(sp)
         normalizeStepAudioModelIfNeeded(sp)
+        migrateGeminiTranscribeSelectionIfNeeded(sp)
         migrateSiliconFlowAsrModelsIfNeeded(sp)
         migrateFunAsrFromSenseVoiceIfNeeded(sp)
         ensureFunAsrItnDefaultIfMissing(sp)
@@ -120,6 +122,23 @@ internal object PrefsInitTasks {
             if (stored != sp.getString(KEY_STEPAUDIO_MODEL, null)) {
                 sp.edit { putString(KEY_STEPAUDIO_MODEL, stored) }
             }
+        }
+    }
+
+    /** 旧任意 gemTranscribeModel 映射为自定义模型，避免升级后显示成预置项或被重置。 */
+    private fun migrateGeminiTranscribeSelectionIfNeeded(sp: SharedPreferences) {
+        try {
+            val needsCustom = !sp.contains(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL)
+            val needsLive = !sp.contains(KEY_GEM_TRANSCRIBE_LIVE_ENABLED)
+            if (!needsCustom && !needsLive) return
+            val stored = sp.getString(KEY_GEM_TRANSCRIBE_MODEL, null)
+            val custom = stored != null && GeminiTranscribeModelCatalog.isLegacyCustomModel(stored)
+            sp.edit {
+                if (needsCustom) putBoolean(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL, custom)
+                if (needsLive) putBoolean(KEY_GEM_TRANSCRIBE_LIVE_ENABLED, false)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to migrate Gemini Transcribe model selection", t)
         }
     }
 

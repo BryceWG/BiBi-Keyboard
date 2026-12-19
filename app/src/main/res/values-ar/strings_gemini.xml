@@ -7,8 +7,8 @@
     <string name="label_gemini_prompt">موجّه النسخ النصي</string>
     <string name="label_gemini_disable_thinking">تفكير أدنى</string>
     <string name="label_gemini_asr_mode">وضع الاستدعاء</string>
-    <string name="gemini_asr_mode_gemini">Gemini</string>
-    <string name="gemini_asr_mode_transcribe">Transcribe</string>
+    <string name="gemini_asr_mode_gemini">Gemini الأصلي متعدد الوسائط</string>
+    <string name="gemini_asr_mode_transcribe">Transcribe API</string>
     <string name="label_gemini_transcribe_language">لغة التعرّف</string>
     <string name="label_gemini_transcribe_custom_language">رمز BCP-47 مخصص</string>
     <string name="gemini_transcribe_language_auto">تلقائي</string>
@@ -18,9 +18,14 @@
     <string name="gemini_transcribe_language_japanese">اليابانية (ja-JP)</string>
     <string name="gemini_transcribe_language_korean">الكورية (ko-KR)</string>
     <string name="gemini_transcribe_language_custom">مخصص</string>
-    <string name="label_gemini_transcribe_smart">نسخ Smart</string>
+    <string name="label_gemini_transcribe_smart">تنقيح Smart</string>
+    <string name="label_gemini_transcribe_live">Live API</string>
+    <string name="gemini_transcribe_model_streaming_note">بث مباشر</string>
+    <string name="gemini_transcribe_model_non_streaming_note">غير متدفق</string>
     <string name="feature_gemini_transcribe_smart_off_desc">يستخدم النسخ الحرفي ويحافظ على كلمات الحشو والتكرار وتصحيحات الكلام.</string>
     <string name="feature_gemini_transcribe_smart_on_desc">يزيل كلمات الحشو ويصحح زلات الكلام ويعيد تنسيق النص، وقد يغير المحتوى الحرفي.</string>
+    <string name="feature_gemini_transcribe_live_off_desc">عند الإيقاف يستخدم النسخ النصي غير المتدفق عبر Interactions API.</string>
+    <string name="feature_gemini_transcribe_live_on_desc">عند التشغيل يستخدم النسخ النصي المتدفق عبر Gemini Live API WebSocket. تأكد من دعم معرّف النموذج المخصص لـ BidiGenerateContent.</string>
 
     <!-- ============================================== -->
     <!-- Gemini Settings - Feature Descriptions -->

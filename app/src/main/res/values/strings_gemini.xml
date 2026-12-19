@@ -7,8 +7,8 @@
     <string name="label_gemini_prompt">Transcription Prompt</string>
     <string name="label_gemini_disable_thinking">Minimal thinking</string>
     <string name="label_gemini_asr_mode">Call mode</string>
-    <string name="gemini_asr_mode_gemini">Gemini</string>
-    <string name="gemini_asr_mode_transcribe">Transcribe</string>
+    <string name="gemini_asr_mode_gemini">Gemini Native Multimodal</string>
+    <string name="gemini_asr_mode_transcribe">Transcribe API</string>
     <string name="label_gemini_transcribe_language">Recognition language</string>
     <string name="label_gemini_transcribe_custom_language">Custom BCP-47 code</string>
     <string name="gemini_transcribe_language_auto">Automatic</string>
@@ -18,9 +18,14 @@
     <string name="gemini_transcribe_language_japanese">Japanese (ja-JP)</string>
     <string name="gemini_transcribe_language_korean">Korean (ko-KR)</string>
     <string name="gemini_transcribe_language_custom">Custom</string>
-    <string name="label_gemini_transcribe_smart">Smart transcription</string>
+    <string name="label_gemini_transcribe_smart">Smart polish</string>
+    <string name="label_gemini_transcribe_live">Live API</string>
+    <string name="gemini_transcribe_model_streaming_note">Streaming</string>
+    <string name="gemini_transcribe_model_non_streaming_note">Non-streaming</string>
     <string name="feature_gemini_transcribe_smart_off_desc">Uses verbatim transcription and preserves fillers, repetitions, and false starts.</string>
     <string name="feature_gemini_transcribe_smart_on_desc">Removes fillers, resolves speech corrections, and restructures formatting. This may change the verbatim content.</string>
+    <string name="feature_gemini_transcribe_live_off_desc">When off, transcription uses the non-streaming Interactions API.</string>
+    <string name="feature_gemini_transcribe_live_on_desc">When on, transcription uses the Gemini Live API WebSocket. Make sure the custom model ID supports BidiGenerateContent.</string>
 
     <!-- ============================================== -->
     <!-- Gemini Settings - Feature Descriptions -->

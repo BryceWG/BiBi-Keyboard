@@ -7,8 +7,8 @@
     <string name="label_gemini_prompt">轉錄提示詞（Prompt）</string>
     <string name="label_gemini_disable_thinking">降低思考強度</string>
     <string name="label_gemini_asr_mode">呼叫模式</string>
-    <string name="gemini_asr_mode_gemini">Gemini</string>
-    <string name="gemini_asr_mode_transcribe">Transcribe</string>
+    <string name="gemini_asr_mode_gemini">Gemini 原生多模態</string>
+    <string name="gemini_asr_mode_transcribe">Transcribe API</string>
     <string name="label_gemini_transcribe_language">識別語言</string>
     <string name="label_gemini_transcribe_custom_language">自訂 BCP-47 代碼</string>
     <string name="gemini_transcribe_language_auto">自動</string>
@@ -18,9 +18,14 @@
     <string name="gemini_transcribe_language_japanese">日語 (ja-JP)</string>
     <string name="gemini_transcribe_language_korean">韓語 (ko-KR)</string>
     <string name="gemini_transcribe_language_custom">自訂</string>
-    <string name="label_gemini_transcribe_smart">Smart 轉錄</string>
+    <string name="label_gemini_transcribe_smart">Smart 潤色</string>
+    <string name="label_gemini_transcribe_live">Live API 開關</string>
+    <string name="gemini_transcribe_model_streaming_note">流式</string>
+    <string name="gemini_transcribe_model_non_streaming_note">非串流</string>
     <string name="feature_gemini_transcribe_smart_off_desc">使用逐字轉錄，保留語氣詞、重複和口誤。</string>
     <string name="feature_gemini_transcribe_smart_on_desc">移除語氣詞、修正口誤並重排格式，可能改變逐字內容。</string>
+    <string name="feature_gemini_transcribe_live_off_desc">關閉時透過 Interactions API 進行非串流轉寫。</string>
+    <string name="feature_gemini_transcribe_live_on_desc">開啟後透過 Gemini Live API WebSocket 進行串流轉寫，請確認自訂模型 ID 支援 BidiGenerateContent。</string>
 
     <!-- ============================================== -->
     <!-- Gemini ASR - 功能說明 -->

@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.brycewg.asrkb.asr.GeminiTranscribeModelCatalog
 import com.brycewg.asrkb.asr.normalizeCohereLanguageForModel
 import com.brycewg.asrkb.store.DashScopePrefsCompat
 import com.brycewg.asrkb.store.Prefs
@@ -17,10 +18,16 @@ import com.brycewg.asrkb.ui.settings.asr.AsrSettingsViewModel
 import java.util.UUID
 
 internal const val GEMINI_TRANSCRIBE_CUSTOM_LANGUAGE_ID = "__custom__"
+internal const val GEMINI_TRANSCRIBE_CUSTOM_MODEL_OPTION_ID = "__custom__"
 
-private val GEMINI_TRANSCRIBE_PRESET_LANGUAGES = setOf("", "cmn-Hans-CN", "yue-Hant-HK", "en-US", "ja-JP", "ko-KR")
-
-internal fun isCustomGeminiTranscribeLanguage(value: String): Boolean = value.isNotBlank() && value !in GEMINI_TRANSCRIBE_PRESET_LANGUAGES
+internal fun displayGeminiTranscribeModel(prefs: Prefs): String {
+    val stored = prefs.gemTranscribeModel
+    return if (prefs.gemTranscribeCustomModel) {
+        stored.trim()
+    } else {
+        GeminiTranscribeModelCatalog.resolveStoredModel(stored)
+    }
+}
 
 internal class AsrOnlineSettingsFields(
     private val prefs: Prefs
@@ -69,11 +76,10 @@ internal class AsrOnlineSettingsFields(
     var geminiAsrMode by mutableStateOf(prefs.geminiAsrMode)
     var geminiTranscribeApiKey by mutableStateOf(prefs.gemTranscribeApiKey)
     var geminiTranscribeEndpoint by mutableStateOf(prefs.gemTranscribeEndpoint)
-    var geminiTranscribeModel by mutableStateOf(prefs.gemTranscribeModel)
-    var geminiTranscribeLanguage by mutableStateOf(prefs.gemTranscribeLanguage)
-    var geminiTranscribeCustomLanguageVisible by mutableStateOf(
-        isCustomGeminiTranscribeLanguage(prefs.gemTranscribeLanguage)
-    )
+    var geminiTranscribeModel by mutableStateOf(displayGeminiTranscribeModel(prefs))
+    var geminiTranscribeCustomModelVisible by mutableStateOf(prefs.gemTranscribeCustomModel)
+    var geminiTranscribeLiveEnabled by mutableStateOf(prefs.gemTranscribeLiveEnabled)
+    var geminiTranscribeLanguages by mutableStateOf(prefs.gemTranscribeLanguages)
     var geminiTranscribeSmartEnabled by mutableStateOf(prefs.gemTranscribeSmartEnabled)
     var openRouterEndpoint by mutableStateOf(
         prefs.openRouterAsrEndpoint.ifBlank { Prefs.DEFAULT_OPENROUTER_ASR_ENDPOINT }
@@ -157,9 +163,10 @@ internal class AsrOnlineSettingsFields(
         geminiAsrMode = prefs.geminiAsrMode
         geminiTranscribeApiKey = prefs.gemTranscribeApiKey
         geminiTranscribeEndpoint = prefs.gemTranscribeEndpoint
-        geminiTranscribeModel = prefs.gemTranscribeModel
-        geminiTranscribeLanguage = prefs.gemTranscribeLanguage
-        geminiTranscribeCustomLanguageVisible = isCustomGeminiTranscribeLanguage(geminiTranscribeLanguage)
+        geminiTranscribeModel = displayGeminiTranscribeModel(prefs)
+        geminiTranscribeCustomModelVisible = prefs.gemTranscribeCustomModel
+        geminiTranscribeLiveEnabled = prefs.gemTranscribeLiveEnabled
+        geminiTranscribeLanguages = prefs.gemTranscribeLanguages
         geminiTranscribeSmartEnabled = prefs.gemTranscribeSmartEnabled
         openRouterEndpoint = prefs.openRouterAsrEndpoint.ifBlank {
             Prefs.DEFAULT_OPENROUTER_ASR_ENDPOINT
@@ -235,6 +242,28 @@ internal class AsrOnlineSettingsFields(
         cohereCustomModelDraft = cohereModel.takeIf(::isCohereCustomModel).orEmpty()
     }
 
+    fun selectGeminiTranscribeModel(optionId: String) {
+        if (optionId == GEMINI_TRANSCRIBE_CUSTOM_MODEL_OPTION_ID) {
+            geminiTranscribeCustomModelVisible = true
+            prefs.gemTranscribeCustomModel = true
+            val current = geminiTranscribeModel.trim()
+            if (GeminiTranscribeModelCatalog.isPreset(current)) {
+                geminiTranscribeModel = ""
+                prefs.gemTranscribeModel = ""
+            } else {
+                geminiTranscribeModel = current
+                prefs.gemTranscribeModel = current
+            }
+            return
+        }
+        val normalized = GeminiTranscribeModelCatalog.find(optionId)?.id
+            ?: GeminiTranscribeModelCatalog.DEFAULT_ID
+        geminiTranscribeModel = normalized
+        geminiTranscribeCustomModelVisible = false
+        prefs.gemTranscribeCustomModel = false
+        prefs.gemTranscribeModel = normalized
+    }
+
     fun updateCohereCustomModelDraft(value: String) {
         cohereCustomModelDraft = value
         if (value.isNotBlank()) {
@@ -248,6 +277,7 @@ internal class AsrOnlineSettingsFields(
         applyElevenStreamingSwitch: (Boolean) -> Unit,
         applyGeminiThinkingSwitch: (Boolean) -> Unit,
         applyGeminiTranscribeSmartSwitch: (Boolean) -> Unit,
+        applyGeminiTranscribeLiveSwitch: (Boolean) -> Unit,
         applyMimoDisableThinkingSwitch: (Boolean) -> Unit,
         applyOpenAiStreamingSwitch: (Boolean) -> Unit,
         applyOpenAiUseCompletionsSwitch: (Boolean) -> Unit,
@@ -468,25 +498,16 @@ internal class AsrOnlineSettingsFields(
             geminiTranscribeModel = value
             prefs.gemTranscribeModel = value
         },
-        geminiTranscribeLanguage = geminiTranscribeLanguage,
-        onGeminiTranscribeLanguageOptionSelected = { value ->
-            if (value == GEMINI_TRANSCRIBE_CUSTOM_LANGUAGE_ID) {
-                geminiTranscribeCustomLanguageVisible = true
-                if (!isCustomGeminiTranscribeLanguage(geminiTranscribeLanguage)) {
-                    geminiTranscribeLanguage = ""
-                    prefs.gemTranscribeLanguage = ""
-                }
-            } else {
-                geminiTranscribeCustomLanguageVisible = false
-                geminiTranscribeLanguage = value
-                prefs.gemTranscribeLanguage = value
-            }
+        geminiTranscribeCustomModelVisible = geminiTranscribeCustomModelVisible,
+        geminiTranscribeLiveEnabled = geminiTranscribeLiveEnabled,
+        onGeminiTranscribeLiveEnabledChange = { checked ->
+            applyGeminiTranscribeLiveSwitch(checked)
         },
-        onGeminiTranscribeLanguageChange = { value ->
-            geminiTranscribeLanguage = value
-            prefs.gemTranscribeLanguage = value
+        geminiTranscribeLanguages = geminiTranscribeLanguages,
+        onGeminiTranscribeLanguagesChange = { value ->
+            geminiTranscribeLanguages = value
+            prefs.gemTranscribeLanguages = value
         },
-        geminiTranscribeCustomLanguageVisible = geminiTranscribeCustomLanguageVisible,
         geminiTranscribeSmartEnabled = geminiTranscribeSmartEnabled,
         onGeminiTranscribeSmartEnabledChange = applyGeminiTranscribeSmartSwitch,
         openRouterEndpoint = openRouterEndpoint,

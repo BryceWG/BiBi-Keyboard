@@ -8,6 +8,7 @@
     <string name="error_audio_empty">Empty audio</string>
     <string name="error_audio_empty_skipped">No speech detected; transcription skipped</string>
     <string name="error_missing_gemini_key">Gemini API Key not set</string>
+    <string name="error_missing_gemini_transcribe_model">Gemini Transcribe model ID not set</string>
     <string name="error_missing_dashscope_key">DashScope API Key not set</string>
     <string name="error_missing_siliconflow_key">SiliconFlow API Key not set</string>
     <string name="error_missing_eleven_key">ElevenLabs API Key not set</string>

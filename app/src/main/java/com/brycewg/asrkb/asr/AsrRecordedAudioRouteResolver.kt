@@ -338,7 +338,8 @@ internal object AsrRecordedAudioRouteResolver {
         dashScopeStreamingEnabled = false,
         sonioxStreamingEnabled = false,
         senseVoicePseudoStreamEnabled = false,
-        fireRedPseudoStreamEnabled = false
+        fireRedPseudoStreamEnabled = false,
+        geminiStreamingEnabled = false
     )
 
     private fun volcStreamingNoticeKey(current: VolcAsrModel): String = if (current.modelV2) NOTICE_VOLC_STREAMING_V2 else NOTICE_VOLC_STREAMING_V1

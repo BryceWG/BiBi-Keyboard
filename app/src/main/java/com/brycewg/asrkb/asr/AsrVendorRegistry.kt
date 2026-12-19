@@ -156,10 +156,11 @@ internal object AsrVendorRegistry {
             pickerOrder = 7,
             tags = listOf(
                 AsrVendorDisplayTag.Online,
+                AsrVendorDisplayTag.Streaming,
                 AsrVendorDisplayTag.NonStreaming,
                 AsrVendorDisplayTag.Custom
             ),
-            capabilities = onlineFileCapabilities(customEndpoint = true)
+            capabilities = onlineFileAndStreamCapabilities(customEndpoint = true)
         ),
         descriptor(
             vendor = AsrVendor.MiMo,

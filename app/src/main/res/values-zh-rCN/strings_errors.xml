@@ -8,6 +8,7 @@
     <string name="error_audio_empty">空音频</string>
     <string name="error_audio_empty_skipped">未检测到人声，已跳过转录</string>
     <string name="error_missing_gemini_key">未配置 Gemini API Key</string>
+    <string name="error_missing_gemini_transcribe_model">未配置 Gemini Transcribe 模型 ID</string>
     <string name="error_missing_dashscope_key">未配置 DashScope API Key</string>
     <string name="error_missing_siliconflow_key">未配置 SiliconFlow API Key</string>
     <string name="error_missing_eleven_key">未配置 ElevenLabs API Key</string>

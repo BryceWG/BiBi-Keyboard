@@ -85,6 +85,8 @@ internal object PrefsAsrVendorFields {
             VendorField.credential(KEY_GEM_TRANSCRIBE_API_KEY, required = false),
             VendorField.endpoint(KEY_GEM_TRANSCRIBE_ENDPOINT, default = Prefs.DEFAULT_GEM_ENDPOINT),
             VendorField.model(KEY_GEM_TRANSCRIBE_MODEL, default = Prefs.DEFAULT_GEM_TRANSCRIBE_MODEL),
+            VendorField.boolean(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL, default = false),
+            VendorField.boolean(KEY_GEM_TRANSCRIBE_LIVE_ENABLED, default = false),
             VendorField.language(KEY_GEM_TRANSCRIBE_LANGUAGE),
             VendorField.boolean(KEY_GEM_TRANSCRIBE_SMART_ENABLED, default = false)
         ),
