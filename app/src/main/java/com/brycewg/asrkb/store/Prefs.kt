@@ -585,6 +585,21 @@ class Prefs(context: Context) {
         return { sp.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
+    // 预测性返回手势：关闭时使用普通返回，并在启动时同步系统 ApplicationInfo 开关
+    var settingsPredictiveBackEnabled: Boolean
+        get() = sp.getBoolean(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED, value) }
+
+    // 设置页子页面横移返回手势
+    var settingsSwipeBackEnabled: Boolean
+        get() = sp.getBoolean(KEY_SETTINGS_SWIPE_BACK_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_SETTINGS_SWIPE_BACK_ENABLED, value) }
+
+    internal fun observeSettingsBackGestures(onChange: () -> Unit): () -> Unit = observeSettingsPreferences(
+        setOf(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED, KEY_SETTINGS_SWIPE_BACK_ENABLED),
+        onChange
+    )
+
     // 全局界面缩放比例（0.8f - 1.2f，默认 1.0f）
     var settingsPageScale: Float
         get() = sp.getFloat(KEY_SETTINGS_PAGE_SCALE, DEFAULT_SETTINGS_PAGE_SCALE).coerceIn(

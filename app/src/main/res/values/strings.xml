@@ -77,6 +77,8 @@
   <string name="settings_theme_mode_dark">Dark</string>
   <string name="settings_top_bar_blur">Top bar blur</string>
   <string name="settings_floating_bottom_bar">Floating bottom bar</string>
+  <string name="settings_predictive_back">Predictive back gesture</string>
+  <string name="settings_swipe_back">Swipe back gesture</string>
   <string name="settings_page_scale">UI scale</string>
   <string name="settings_page_scale_value">%d%%</string>
   <string name="settings_page_scale_dialog_label">Scale (%)</string>
@@ -447,6 +449,10 @@
   <string name="feature_settings_top_bar_blur_on_desc">Blurs the background behind the settings top bar when the system supports RuntimeShader. Unsupported devices fall back to a solid background.</string>
   <string name="feature_settings_floating_bottom_bar_off_desc">The settings home uses the standard docked bottom navigation bar.</string>
   <string name="feature_settings_floating_bottom_bar_on_desc">The settings home bottom navigation bar becomes a floating capsule with spacing from the screen edges.</string>
+  <string name="feature_settings_predictive_back_off_desc">Back navigation uses the standard transition without predictive back animation. Takes effect after restarting the app.</string>
+  <string name="feature_settings_predictive_back_on_desc">Uses the Android predictive back gesture animation where supported. Takes effect after restarting the app.</string>
+  <string name="feature_settings_swipe_back_off_desc">You can only go back with the system back gesture or the back button.</string>
+  <string name="feature_settings_swipe_back_on_desc">Swipe right anywhere on a settings subpage to go back. Vertical scrolling, sliders, and horizontal controls keep priority.</string>
 
   <!-- Duck media on record -->
   <string name="feature_duck_media_on_record_off_desc">The app does not ask other apps to lower their volume or pause during recording, so media audio may be picked up by the microphone.</string>
