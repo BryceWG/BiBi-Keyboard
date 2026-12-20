@@ -1,5 +1,27 @@
 # Changelog
 
+## v4.7.2 (2026-12-23)
+
+### New Features
+
+- **Backup Selection and Encryption:** Choose app settings, prompts and presets, services and accounts, and personal data when exporting a backup, and set a password to encrypt it.
+- **RecognizerIntent Support:** Other apps can launch BiBi Keyboard for speech recognition through the system RecognizerIntent.
+- **Native AI Editing:** Added the "Native editing by the recognition provider" switch to AI editing. Currently available only with Gemini Transcribe API, it edits text directly from a spoken instruction.
+
+### Improvements
+
+- **StepAudio Streaming:** Added the stepaudio-2.5-asr-stream streaming model to StepAudio for bidirectional streaming recognition.
+- **Tencent Hunyuan Hy ASR:** Integrated the official Hy ASR 3.0 release with a dedicated "Hy ASR (Streaming)" category.
+- **Gemini Transcribe Overhaul:** Choose built-in or custom Transcribe recognition models and select multiple recognition languages; supports streaming recognition through Live API.
+- **[Pro] Gemini and StepAudio Hotwords:** Gemini Transcribe Live and StepAudio streaming recognition support hotwords.
+- **Settings UI:** Unified settings section cards, spacing, and dialog styles.
+
+### Bug Fixes
+
+- **Settings Scroll Position:** The previous page's scroll position is preserved after returning from a subpage.
+
+---
+
 ## v4.7.1 (2026-12-12)
 
 ### New Features
