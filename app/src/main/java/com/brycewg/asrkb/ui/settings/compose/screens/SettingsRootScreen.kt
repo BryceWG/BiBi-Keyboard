@@ -8,23 +8,19 @@
 package com.brycewg.asrkb.ui.settings.compose.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Modifier
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsRoute
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHighlightTarget
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsActionController
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsNavDisplay
 import com.brycewg.asrkb.ui.settings.compose.state.SettingsHostUiState
-import top.yukonga.miuix.kmp.nav.core.NavDisplay
-import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
-import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
 private data class SettingsNavKey(val route: BibiSettingsRoute, val depth: Int) : NavKey
@@ -93,10 +89,8 @@ fun SettingsRootScreen(
     BackHandler(enabled = backStack.size == 1 && uiState.selectedHomeTab != 0) {
         onSelectTab(0)
     }
-    NavDisplay(
+    SettingsNavDisplay(
         backStack = backStack,
-        modifier = Modifier.fillMaxSize(),
-        effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
         onBack = { popRoute() }
     ) {
         entry<SettingsNavKey>(swipeDismiss = swipeDismiss) { entry -> content.value(entry.route) }
