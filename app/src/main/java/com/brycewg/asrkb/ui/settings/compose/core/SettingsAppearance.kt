@@ -14,7 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.brycewg.asrkb.store.Prefs
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 internal data class SettingsAppearance(
     val topBarBlurEnabled: Boolean = true,
@@ -24,11 +24,8 @@ internal data class SettingsAppearance(
     val effectiveTopBarBlur: Boolean
         get() = topBarBlurEnabled && blurEffectsSupported
 
-    val effectiveFloatingBottomBarBlur: Boolean
-        get() = floatingBottomBarEnabled && blurEffectsSupported
-
     val needsPageBackdrop: Boolean
-        get() = effectiveTopBarBlur || effectiveFloatingBottomBarBlur
+        get() = effectiveTopBarBlur
 }
 
 @Composable
