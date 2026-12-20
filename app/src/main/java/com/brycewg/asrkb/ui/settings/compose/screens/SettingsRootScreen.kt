@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
@@ -43,8 +44,30 @@ fun SettingsRootScreen(
     onSetSwipeBack: (Boolean) -> Unit,
     actions: SettingsActionController
 ) {
-    val backStack = remember(uiState.backStack) {
+    val backStack = remember {
         uiState.backStack.mapIndexed { depth, route -> SettingsNavKey(route, depth) }.toMutableStateList<NavKey>()
+    }
+    LaunchedEffect(uiState.backStack) {
+        val currentRoutes = backStack.map { (it as SettingsNavKey).route }
+        if (currentRoutes != uiState.backStack) {
+            val commonDepth = currentRoutes.zip(uiState.backStack).takeWhile { (current, target) ->
+                current == target
+            }.size
+            while (backStack.size > commonDepth) backStack.removeAt(backStack.lastIndex)
+            uiState.backStack.drop(commonDepth).forEachIndexed { offset, route ->
+                backStack += SettingsNavKey(route, commonDepth + offset)
+            }
+        }
+    }
+    val pushRoute: (BibiSettingsRoute) -> Unit = { route ->
+        onPushRoute(route)
+        val currentRoute = (backStack.lastOrNull() as? SettingsNavKey)?.route
+        if (currentRoute != route) backStack += SettingsNavKey(route, backStack.size)
+    }
+    val popRoute: () -> Boolean = {
+        val popped = onPopRoute()
+        if (popped) backStack.removeAt(backStack.lastIndex)
+        popped
     }
     val swipeDismiss = if (uiState.swipeBackEnabled) NavSwipeDirection.LeftToRight else NavSwipeDirection.None
     val content = rememberUpdatedState<@Composable (BibiSettingsRoute) -> Unit> { route ->
@@ -54,9 +77,9 @@ fun SettingsRootScreen(
                 uiState = uiState,
                 hasUpdateAvailable = hasUpdateAvailable,
                 onSelectTab = onSelectTab,
-                onPushRoute = onPushRoute,
+                onPushRoute = pushRoute,
                 onOpenRoute = onOpenRoute,
-                onPopRoute = onPopRoute,
+                onPopRoute = popRoute,
                 onSetUiMode = onSetUiMode,
                 onSetThemeMode = onSetThemeMode,
                 onSetPageScale = onSetPageScale,
@@ -74,7 +97,7 @@ fun SettingsRootScreen(
         backStack = backStack,
         modifier = Modifier.fillMaxSize(),
         effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
-        onBack = { onPopRoute() }
+        onBack = { popRoute() }
     ) {
         entry<SettingsNavKey>(swipeDismiss = swipeDismiss) { entry -> content.value(entry.route) }
     }
