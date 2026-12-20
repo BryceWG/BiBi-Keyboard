@@ -31,6 +31,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsTextField
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsTheme
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.ProvideAppUiScale
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 
 class LargePromptEditorActivity : BaseActivity() {
@@ -42,15 +43,18 @@ class LargePromptEditorActivity : BaseActivity() {
         val initialText = intent.getStringExtra(EXTRA_TEXT).orEmpty()
         setContent {
             val uiMode = BibiUiMode.fromId(prefs.settingsUiMode)
+            val pageScale = prefs.settingsPageScale
             BibiSettingsTheme(
                 uiMode = uiMode,
                 themeMode = prefs.settingsThemeMode
             ) {
-                LargePromptEditorScreen(
-                    uiMode = uiMode,
-                    initialText = initialText,
-                    onDone = ::finishWithResult
-                )
+                ProvideAppUiScale(pageScale) {
+                    LargePromptEditorScreen(
+                        uiMode = uiMode,
+                        initialText = initialText,
+                        onDone = ::finishWithResult
+                    )
+                }
             }
         }
     }

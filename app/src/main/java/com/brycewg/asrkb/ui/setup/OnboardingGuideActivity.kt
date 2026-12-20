@@ -31,6 +31,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogSta
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsRoute
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsTheme
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.ProvideAppUiScale
 import com.brycewg.asrkb.ui.setup.compose.OnboardingAsrChoice
 import com.brycewg.asrkb.ui.setup.compose.OnboardingDialogHost
 import com.brycewg.asrkb.ui.setup.compose.OnboardingDialogState
@@ -87,38 +88,41 @@ class OnboardingGuideActivity : BaseActivity() {
             val onboardingDialog by dialogState
             val messageDialog by messageDialogState
             val uiMode = BibiUiMode.fromId(prefs.settingsUiMode)
+            val pageScale = prefs.settingsPageScale
 
             BibiSettingsTheme(
                 uiMode = uiMode,
                 themeMode = prefs.settingsThemeMode
             ) {
-                OnboardingGuideScreen(
-                    uiMode = uiMode,
-                    refreshKey = refreshKey,
-                    permissionGroups = buildPermissionGroups(),
-                    asrChoice = asrChoice,
-                    dataCollectionEnabled = dataCollectionEnabled,
-                    onBack = ::finishOnboarding,
-                    onSkip = ::finishOnboarding,
-                    onNextFromLastPage = ::completeOnboardingWithSelectedAsrChoice,
-                    onAsrChoiceChange = { asrChoiceState.value = it },
-                    onDataCollectionChange = ::updateDataCollectionEnabled,
-                    onOpenProject = { openUrl(getString(R.string.about_project_url)) },
-                    onOpenWebsite = { openUrl(getString(R.string.about_website_url)) },
-                    onOpenDocs = { openUrl(getString(R.string.about_docs_url)) },
-                    onOpenPro = ::showProPromo
-                )
-                OnboardingDialogHost(
-                    state = onboardingDialog,
-                    uiMode = uiMode,
-                    onDismiss = ::dismissOnboardingDialog,
-                    onSelectDownloadSource = ::selectLocalModelDownloadSource
-                )
-                SettingsMessageDialog(
-                    state = messageDialog,
-                    uiMode = uiMode,
-                    onDismiss = ::dismissOnboardingMessage
-                )
+                ProvideAppUiScale(pageScale) {
+                    OnboardingGuideScreen(
+                        uiMode = uiMode,
+                        refreshKey = refreshKey,
+                        permissionGroups = buildPermissionGroups(),
+                        asrChoice = asrChoice,
+                        dataCollectionEnabled = dataCollectionEnabled,
+                        onBack = ::finishOnboarding,
+                        onSkip = ::finishOnboarding,
+                        onNextFromLastPage = ::completeOnboardingWithSelectedAsrChoice,
+                        onAsrChoiceChange = { asrChoiceState.value = it },
+                        onDataCollectionChange = ::updateDataCollectionEnabled,
+                        onOpenProject = { openUrl(getString(R.string.about_project_url)) },
+                        onOpenWebsite = { openUrl(getString(R.string.about_website_url)) },
+                        onOpenDocs = { openUrl(getString(R.string.about_docs_url)) },
+                        onOpenPro = ::showProPromo
+                    )
+                    OnboardingDialogHost(
+                        state = onboardingDialog,
+                        uiMode = uiMode,
+                        onDismiss = ::dismissOnboardingDialog,
+                        onSelectDownloadSource = ::selectLocalModelDownloadSource
+                    )
+                    SettingsMessageDialog(
+                        state = messageDialog,
+                        uiMode = uiMode,
+                        onDismiss = ::dismissOnboardingMessage
+                    )
+                }
             }
         }
     }
