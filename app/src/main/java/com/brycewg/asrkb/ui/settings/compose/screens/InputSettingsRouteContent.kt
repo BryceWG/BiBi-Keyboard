@@ -24,6 +24,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AudioQualityMode
 import com.brycewg.asrkb.asr.VoxLock
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.Prefs.TopBarBlurMode
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFeatureExplainerDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFeatureExplainerDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
@@ -640,21 +641,18 @@ internal fun InputUiFeaturesSettingsSection(
         )
     }
     InputSection(uiMode = uiMode, titleRes = R.string.section_ui_features) {
-        InputExplainedSwitch(
+        AsrDropdownPreference(
             id = "settings_top_bar_blur",
             titleRes = R.string.settings_top_bar_blur,
-            checked = uiState.topBarBlur,
-            onToggle = { target ->
-                onApplyExplainedSwitch(
-                    uiState.topBarBlur,
-                    target,
-                    R.string.settings_top_bar_blur,
-                    R.string.feature_settings_top_bar_blur_off_desc,
-                    R.string.feature_settings_top_bar_blur_on_desc,
-                    "settings_top_bar_blur_explained",
-                    null,
-                    null
-                ) { prefs.settingsTopBarBlurEnabled = it }
+            options = listOf(
+                DropdownOption(TopBarBlurMode.Off.id, stringResource(R.string.settings_top_bar_blur_off)),
+                DropdownOption(TopBarBlurMode.Frosted.id, stringResource(R.string.settings_top_bar_blur_frosted)),
+                DropdownOption(TopBarBlurMode.Progressive.id, stringResource(R.string.settings_top_bar_blur_progressive))
+            ),
+            selectedOptionId = uiState.topBarBlurMode,
+            onSelectedOptionChange = { mode ->
+                prefs.settingsTopBarBlurMode = checkNotNull(TopBarBlurMode.fromId(mode))
+                onRefreshState()
             },
             index = 0,
             count = itemCount

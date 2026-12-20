@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.store.Prefs.TopBarBlurMode
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -39,6 +40,7 @@ import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -73,11 +75,11 @@ internal fun SettingsDetailScaffold(
                 topBar = {
                     TopAppBar(
                         modifier = if (topBarBlur) {
-                            Modifier.settingsTopBarBlur(
-                                backdrop = backdrop,
-                                enabled = true,
-                                surfaceColor = topBarColor
-                            )
+                            if (appearance.topBarBlurMode == TopBarBlurMode.Progressive) {
+                                Modifier.settingsProgressiveTopBarBlur(backdrop, topBarColor)
+                            } else {
+                                Modifier.settingsTopBarBlur(backdrop, enabled = true, surfaceColor = topBarColor)
+                            }
                         } else {
                             Modifier
                         },
@@ -124,29 +126,44 @@ internal fun SettingsDetailScaffold(
             MiuixScaffold(
                 containerColor = containerColor,
                 topBar = {
-                    SmallTopAppBar(
-                        title = stringResource(titleRes),
-                        modifier = if (topBarBlur) {
-                            Modifier.settingsTopBarBlur(
-                                backdrop = backdrop,
-                                enabled = true,
-                                surfaceColor = topBarColor
-                            )
-                        } else {
-                            Modifier
-                        },
-                        color = if (topBarBlur) Color.Transparent else topBarColor,
-                        scrollBehavior = scrollBehavior,
-                        navigationIcon = {
-                            MiuixIconButton(onClick = backWithHaptic) {
-                                MiuixIcon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = backLabel
-                                )
-                            }
-                        },
-                        actions = { actions() }
-                    )
+                    if (topBarBlur && appearance.topBarBlurMode == TopBarBlurMode.Progressive) {
+                        GlassTopAppBar(
+                            title = stringResource(titleRes),
+                            expandable = false,
+                            backdrop = backdrop,
+                            progressiveBlur = true,
+                            scrollBehavior = scrollBehavior,
+                            navigationIcon = {
+                                MiuixIconButton(onClick = backWithHaptic) {
+                                    MiuixIcon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = backLabel
+                                    )
+                                }
+                            },
+                            actions = { actions() }
+                        )
+                    } else {
+                        SmallTopAppBar(
+                            title = stringResource(titleRes),
+                            modifier = if (topBarBlur) {
+                                Modifier.settingsTopBarBlur(backdrop, enabled = true, surfaceColor = topBarColor)
+                            } else {
+                                Modifier
+                            },
+                            color = if (topBarBlur) Color.Transparent else topBarColor,
+                            scrollBehavior = scrollBehavior,
+                            navigationIcon = {
+                                MiuixIconButton(onClick = backWithHaptic) {
+                                    MiuixIcon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = backLabel
+                                    )
+                                }
+                            },
+                            actions = { actions() }
+                        )
+                    }
                 },
                 bottomBar = bottomBar,
                 popupHost = { },

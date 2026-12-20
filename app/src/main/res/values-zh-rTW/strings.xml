@@ -74,6 +74,9 @@
   <string name="settings_theme_mode_light">淺色</string>
   <string name="settings_theme_mode_dark">深色</string>
   <string name="settings_top_bar_blur">頂欄模糊</string>
+  <string name="settings_top_bar_blur_off">關閉</string>
+  <string name="settings_top_bar_blur_frosted">磨砂</string>
+  <string name="settings_top_bar_blur_progressive">漸進式模糊</string>
   <string name="settings_floating_bottom_bar">懸浮底欄</string>
   <string name="settings_predictive_back">預測性返回手勢</string>
   <string name="settings_swipe_back">橫移返回手勢</string>
@@ -443,8 +446,6 @@
   <string name="feature_hide_recent_tasks_on_desc">應用程式卡片在最近任務清單中隱藏，多工介面更清爽。可能會降低後臺保活能力。</string>
 
   <!-- 主介面外觀與手勢 -->
-  <string name="feature_settings_top_bar_blur_off_desc">設定頁頂欄使用純色背景。</string>
-  <string name="feature_settings_top_bar_blur_on_desc">在系統支援 RuntimeShader 時為設定頁頂欄啟用背景模糊；不支援的裝置將回退為純色背景。</string>
   <string name="feature_settings_floating_bottom_bar_off_desc">設定首頁底部導覽列維持一般貼底樣式。</string>
   <string name="feature_settings_floating_bottom_bar_on_desc">設定首頁底部導覽列改為懸浮膠囊樣式，與螢幕邊緣留出間距。</string>
   <string name="feature_settings_predictive_back_off_desc">返回時使用一般頁面切換過渡，不啟用預測性返回動畫；重新啟動應用程式後生效。</string>

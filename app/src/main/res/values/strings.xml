@@ -76,6 +76,9 @@
   <string name="settings_theme_mode_light">Light</string>
   <string name="settings_theme_mode_dark">Dark</string>
   <string name="settings_top_bar_blur">Top bar blur</string>
+  <string name="settings_top_bar_blur_off">Off</string>
+  <string name="settings_top_bar_blur_frosted">Frosted</string>
+  <string name="settings_top_bar_blur_progressive">Progressive blur</string>
   <string name="settings_floating_bottom_bar">Floating bottom bar</string>
   <string name="settings_predictive_back">Predictive back gesture</string>
   <string name="settings_swipe_back">Swipe back gesture</string>
@@ -445,8 +448,6 @@
   <string name="feature_hide_recent_tasks_on_desc">The app card is hidden from the recent tasks overview for a cleaner multitasking view. May reduce background keep-alive capability.</string>
 
   <!-- Main UI appearance and gestures -->
-  <string name="feature_settings_top_bar_blur_off_desc">The settings top bar uses a solid background.</string>
-  <string name="feature_settings_top_bar_blur_on_desc">Blurs the background behind the settings top bar when the system supports RuntimeShader. Unsupported devices fall back to a solid background.</string>
   <string name="feature_settings_floating_bottom_bar_off_desc">The settings home uses the standard docked bottom navigation bar.</string>
   <string name="feature_settings_floating_bottom_bar_on_desc">The settings home bottom navigation bar becomes a floating capsule with spacing from the screen edges.</string>
   <string name="feature_settings_predictive_back_off_desc">Back navigation uses the standard transition without predictive back animation. Takes effect after restarting the app.</string>

@@ -193,6 +193,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc06")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
 

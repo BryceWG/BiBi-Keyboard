@@ -1,5 +1,5 @@
 /**
- * 设置页外观偏好状态（顶栏模糊、悬浮底栏）。
+ * 设置页外观偏好状态（顶栏模糊模式、悬浮底栏）。
  *
  * 归属模块：ui/settings/compose/core
  */
@@ -14,15 +14,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.Prefs.TopBarBlurMode
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 internal data class SettingsAppearance(
-    val topBarBlurEnabled: Boolean = true,
+    val topBarBlurMode: TopBarBlurMode = TopBarBlurMode.Frosted,
     val floatingBottomBarEnabled: Boolean = false,
     val blurEffectsSupported: Boolean = false
 ) {
     val effectiveTopBarBlur: Boolean
-        get() = topBarBlurEnabled && blurEffectsSupported
+        get() = topBarBlurMode != TopBarBlurMode.Off && blurEffectsSupported
 
     val needsPageBackdrop: Boolean
         get() = effectiveTopBarBlur
@@ -34,7 +35,7 @@ internal fun rememberSettingsAppearance(): SettingsAppearance {
     val appContext = remember(context) { context.applicationContext }
     val prefs = remember(appContext) { Prefs(appContext) }
     fun load(): SettingsAppearance = SettingsAppearance(
-        topBarBlurEnabled = prefs.settingsTopBarBlurEnabled,
+        topBarBlurMode = prefs.settingsTopBarBlurMode,
         floatingBottomBarEnabled = prefs.settingsFloatingBottomBarEnabled,
         blurEffectsSupported = supportsBlurEffects()
     )

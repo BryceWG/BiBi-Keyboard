@@ -557,10 +557,20 @@ class Prefs(context: Context) {
             )
         }
 
-    // 设置页顶栏背景模糊（Android 13+ 且支持 RuntimeShader 时生效）
-    var settingsTopBarBlurEnabled: Boolean
-        get() = sp.getBoolean(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, value) }
+    internal enum class TopBarBlurMode(val id: String) {
+        Off("off"),
+        Frosted("frosted"),
+        Progressive("progressive");
+
+        companion object {
+            fun fromId(id: String?): TopBarBlurMode? = entries.firstOrNull { it.id == id }
+        }
+    }
+
+    internal var settingsTopBarBlurMode: TopBarBlurMode
+        get() = TopBarBlurMode.fromId(sp.getString(KEY_SETTINGS_TOP_BAR_BLUR_MODE, null))
+            ?: TopBarBlurMode.Frosted
+        set(value) = sp.edit { putString(KEY_SETTINGS_TOP_BAR_BLUR_MODE, value.id) }
 
     // 设置首页底部导航栏悬浮胶囊样式
     var settingsFloatingBottomBarEnabled: Boolean
@@ -568,7 +578,10 @@ class Prefs(context: Context) {
         set(value) = sp.edit { putBoolean(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED, value) }
 
     internal fun observeSettingsAppearance(onChange: () -> Unit): () -> Unit = observeSettingsPreferences(
-        setOf(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED),
+        setOf(
+            KEY_SETTINGS_TOP_BAR_BLUR_MODE,
+            KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED
+        ),
         onChange
     )
 

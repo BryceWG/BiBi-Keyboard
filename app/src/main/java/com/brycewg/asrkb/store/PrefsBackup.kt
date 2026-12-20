@@ -86,7 +86,7 @@ internal object PrefsBackup {
         o.put(KEY_ASR_RECOMMENDATION_LANGUAGE_TAG, asrRecommendationLanguageTag)
         o.put(KEY_SETTINGS_UI_MODE, settingsUiMode)
         o.put(KEY_SETTINGS_THEME_MODE, settingsThemeMode)
-        o.put(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, settingsTopBarBlurEnabled)
+        o.put(KEY_SETTINGS_TOP_BAR_BLUR_MODE, settingsTopBarBlurMode.id)
         o.put(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED, settingsFloatingBottomBarEnabled)
         o.put(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED, settingsPredictiveBackEnabled)
         o.put(KEY_SETTINGS_SWIPE_BACK_ENABLED, settingsSwipeBackEnabled)
@@ -439,7 +439,7 @@ internal object PrefsBackup {
             optString(KEY_ASR_RECOMMENDATION_LANGUAGE_TAG)?.let { asrRecommendationLanguageTag = it }
             optString(KEY_SETTINGS_UI_MODE)?.let { settingsUiMode = it }
             optString(KEY_SETTINGS_THEME_MODE)?.let { settingsThemeMode = it }
-            optBool(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED)?.let { settingsTopBarBlurEnabled = it }
+            Prefs.TopBarBlurMode.fromId(optString(KEY_SETTINGS_TOP_BAR_BLUR_MODE))?.let { settingsTopBarBlurMode = it }
             optBool(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED)?.let { settingsFloatingBottomBarEnabled = it }
             optBool(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED)?.let { settingsPredictiveBackEnabled = it }
             optBool(KEY_SETTINGS_SWIPE_BACK_ENABLED)?.let { settingsSwipeBackEnabled = it }

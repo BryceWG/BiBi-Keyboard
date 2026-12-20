@@ -76,6 +76,9 @@
   <string name="settings_theme_mode_light">فاتح</string>
   <string name="settings_theme_mode_dark">داكن</string>
   <string name="settings_top_bar_blur">تمويه الشريط العلوي</string>
+  <string name="settings_top_bar_blur_off">إيقاف</string>
+  <string name="settings_top_bar_blur_frosted">زجاج مصنفر</string>
+  <string name="settings_top_bar_blur_progressive">تمويه تدريجي</string>
   <string name="settings_floating_bottom_bar">شريط سفلي عائم</string>
   <string name="settings_predictive_back">إيماءة الرجوع التنبؤية</string>
   <string name="settings_swipe_back">إيماءة الرجوع بالسحب</string>
@@ -445,8 +448,6 @@
   <string name="feature_hide_recent_tasks_on_desc">تُخفى بطاقة التطبيق من المهام الأخيرة لواجهة أنظف. قد يقلّل من قدرة إبقاء التطبيق في الخلفية.</string>
 
   <!-- مظهر واجهة التطبيق والإيماءات -->
-  <string name="feature_settings_top_bar_blur_off_desc">يستخدم الشريط العلوي في صفحات الإعدادات خلفية بلون موحد.</string>
-  <string name="feature_settings_top_bar_blur_on_desc">يميّه خلفية الشريط العلوي في صفحات الإعدادات عندما يدعم النظام RuntimeShader. تعود الأجهزة غير المدعومة إلى خلفية بلون موحد.</string>
   <string name="feature_settings_floating_bottom_bar_off_desc">تستخدم الصفحة الرئيسية للإعدادات شريط التنقل السفلي الثابت المعتاد.</string>
   <string name="feature_settings_floating_bottom_bar_on_desc">يتحول شريط التنقل السفلي في الصفحة الرئيسية للإعدادات إلى كبسولة عائمة مع ترك مسافة عن حواف الشاشة.</string>
   <string name="feature_settings_predictive_back_off_desc">يستخدم الرجوع انتقالًا قياسيًا بدون حركة الرجوع التنبؤية. يُفعّل التغيير بعد إعادة تشغيل التطبيق.</string>

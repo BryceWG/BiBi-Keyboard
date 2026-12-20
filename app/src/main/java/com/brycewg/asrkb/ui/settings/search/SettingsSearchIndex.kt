@@ -163,9 +163,13 @@ object SettingsSearchIndex {
             R.string.section_ui_features,
             "blur",
             "top bar",
+            "frosted",
+            "progressive",
             "模糊",
             "顶栏",
-            "毛玻璃"
+            "毛玻璃",
+            "磨砂",
+            "渐进式模糊"
         )
         item(
             R.string.settings_floating_bottom_bar,
