@@ -107,6 +107,15 @@ fun UiSettingsScreen(
                     onApplyExplainedSwitch = ::applyExplainedSwitch
                 )
             }
+            item("ui_features") {
+                InputUiFeaturesSettingsSection(
+                    uiMode = uiMode,
+                    prefs = prefs,
+                    uiState = uiState,
+                    onRefreshState = ::refreshState,
+                    onApplyExplainedSwitch = ::applyExplainedSwitch
+                )
+            }
         }
         SettingsFeatureExplainerDialog(
             state = featureExplainerDialog,

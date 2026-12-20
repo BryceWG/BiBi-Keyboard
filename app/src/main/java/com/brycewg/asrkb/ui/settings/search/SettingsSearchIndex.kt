@@ -158,6 +158,24 @@ object SettingsSearchIndex {
         }
         item(R.string.label_language, R.string.section_main_ui)
         item(R.string.settings_ui_mode, R.string.section_main_ui)
+        item(
+            R.string.settings_top_bar_blur,
+            R.string.section_ui_features,
+            "blur",
+            "top bar",
+            "模糊",
+            "顶栏",
+            "毛玻璃"
+        )
+        item(
+            R.string.settings_floating_bottom_bar,
+            R.string.section_ui_features,
+            "floating",
+            "bottom bar",
+            "悬浮",
+            "底栏",
+            "导航栏"
+        )
         item(R.string.settings_theme_mode, R.string.section_main_ui)
         item(R.string.settings_app_icon_style, R.string.section_main_ui)
         item(R.string.settings_app_icon_color, R.string.section_main_ui)

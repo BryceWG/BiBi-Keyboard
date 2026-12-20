@@ -74,6 +74,8 @@
   <string name="settings_theme_mode_system">システムに従う</string>
   <string name="settings_theme_mode_light">ライト</string>
   <string name="settings_theme_mode_dark">ダーク</string>
+  <string name="settings_top_bar_blur">トップバーのぼかし</string>
+  <string name="settings_floating_bottom_bar">フローティングボトムバー</string>
   <string name="settings_app_icon_style">アプリアイコンのスタイル</string>
   <string name="settings_app_icon_style_summary">ランチャーアイコンを変更します。背景色の設定と組み合わせて適用されます。</string>
   <string name="settings_app_icon_style_classic">クラシック</string>
@@ -434,6 +436,12 @@
   <!-- 最近のタスクを非表示 -->
   <string name="feature_hide_recent_tasks_off_desc">アプリカードは最近のタスク概要に表示されます。</string>
   <string name="feature_hide_recent_tasks_on_desc">アプリカードは最近のタスク概要から非表示になり、よりクリーンなマルチタスク表示になります。バックグラウンド保持能力が低下する可能性があります。</string>
+
+  <!-- メイン UI の外観とジェスチャー -->
+  <string name="feature_settings_top_bar_blur_off_desc">設定ページのトップバーは単色の背景を使用します。</string>
+  <string name="feature_settings_top_bar_blur_on_desc">システムが RuntimeShader に対応している場合、設定ページのトップバー背景をぼかします。非対応端末では単色背景にフォールバックします。</string>
+  <string name="feature_settings_floating_bottom_bar_off_desc">設定ホームの下部ナビゲーションバーは通常の固定表示のままです。</string>
+  <string name="feature_settings_floating_bottom_bar_on_desc">設定ホームの下部ナビゲーションバーが、画面端との余白を確保した浮遊カプセル風になります。</string>
 
   <!-- 録音中のメディアダッキング -->
   <string name="feature_duck_media_on_record_off_desc">録音中、他のアプリに音量低下や一時停止を要求しないため、メディア音声がマイクに入る場合があります。</string>

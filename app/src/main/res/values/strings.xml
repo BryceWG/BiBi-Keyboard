@@ -75,6 +75,8 @@
   <string name="settings_theme_mode_system">Follow system</string>
   <string name="settings_theme_mode_light">Light</string>
   <string name="settings_theme_mode_dark">Dark</string>
+  <string name="settings_top_bar_blur">Top bar blur</string>
+  <string name="settings_floating_bottom_bar">Floating bottom bar</string>
   <string name="settings_app_icon_style">App icon style</string>
   <string name="settings_app_icon_style_summary">Changes the launcher icon; combined with the background color</string>
   <string name="settings_app_icon_style_classic">Classic</string>
@@ -435,6 +437,12 @@
   <!-- Hide recent tasks -->
   <string name="feature_hide_recent_tasks_off_desc">The app card is visible in the recent tasks overview.</string>
   <string name="feature_hide_recent_tasks_on_desc">The app card is hidden from the recent tasks overview for a cleaner multitasking view. May reduce background keep-alive capability.</string>
+
+  <!-- Main UI appearance and gestures -->
+  <string name="feature_settings_top_bar_blur_off_desc">The settings top bar uses a solid background.</string>
+  <string name="feature_settings_top_bar_blur_on_desc">Blurs the background behind the settings top bar when the system supports RuntimeShader. Unsupported devices fall back to a solid background.</string>
+  <string name="feature_settings_floating_bottom_bar_off_desc">The settings home uses the standard docked bottom navigation bar.</string>
+  <string name="feature_settings_floating_bottom_bar_on_desc">The settings home bottom navigation bar becomes a floating capsule with spacing from the screen edges.</string>
 
   <!-- Duck media on record -->
   <string name="feature_duck_media_on_record_off_desc">The app does not ask other apps to lower their volume or pause during recording, so media audio may be picked up by the microphone.</string>

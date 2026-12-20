@@ -89,5 +89,6 @@
     <string name="section_audio_and_link">オーディオと外部連携</string>
     <string name="section_ui_settings">UI設定</string>
     <string name="section_main_ui">アプリ UI</string>
+    <string name="section_ui_features">インターフェース機能</string>
     <string name="section_keyboard_ui">キーボード UI</string>
 </resources>

@@ -73,6 +73,8 @@
   <string name="settings_theme_mode_system">跟随系统</string>
   <string name="settings_theme_mode_light">浅色</string>
   <string name="settings_theme_mode_dark">深色</string>
+  <string name="settings_top_bar_blur">顶栏模糊</string>
+  <string name="settings_floating_bottom_bar">悬浮底栏</string>
   <string name="settings_app_icon_style">应用图标样式</string>
   <string name="settings_app_icon_style_summary">更改桌面图标；与背景色设置组合生效</string>
   <string name="settings_app_icon_style_classic">经典</string>
@@ -433,6 +435,12 @@
   <!-- 隐藏任务卡片 -->
   <string name="feature_hide_recent_tasks_off_desc">应用卡片在最近任务列表中可见。</string>
   <string name="feature_hide_recent_tasks_on_desc">应用卡片在最近任务列表中隐藏，多任务界面更清爽。可能会降低后台保活能力。</string>
+
+  <!-- 主体界面外观与手势 -->
+  <string name="feature_settings_top_bar_blur_off_desc">设置页顶栏使用纯色背景。</string>
+  <string name="feature_settings_top_bar_blur_on_desc">在系统支持 RuntimeShader 时为设置页顶栏启用背景模糊；不支持的设备将回退为纯色背景。</string>
+  <string name="feature_settings_floating_bottom_bar_off_desc">设置首页底部导航栏保持常规贴底样式。</string>
+  <string name="feature_settings_floating_bottom_bar_on_desc">设置首页底部导航栏改为悬浮胶囊样式，与屏幕边缘留出间距。</string>
 
   <!-- 录音时音频避让 -->
   <string name="feature_duck_media_on_record_off_desc">录音时不主动请求其他应用降低音量或暂停播放，媒体声音可能会被麦克风录入。</string>

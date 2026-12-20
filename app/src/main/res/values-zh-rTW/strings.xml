@@ -73,6 +73,8 @@
   <string name="settings_theme_mode_system">跟隨系統</string>
   <string name="settings_theme_mode_light">淺色</string>
   <string name="settings_theme_mode_dark">深色</string>
+  <string name="settings_top_bar_blur">頂欄模糊</string>
+  <string name="settings_floating_bottom_bar">懸浮底欄</string>
   <string name="settings_app_icon_style">應用程式圖示樣式</string>
   <string name="settings_app_icon_style_summary">更改桌面圖示；與背景色設定組合生效</string>
   <string name="settings_app_icon_style_classic">經典</string>
@@ -433,6 +435,12 @@
   <!-- 隱藏任務卡片 -->
   <string name="feature_hide_recent_tasks_off_desc">應用程式卡片在最近任務清單中可見。</string>
   <string name="feature_hide_recent_tasks_on_desc">應用程式卡片在最近任務清單中隱藏，多工介面更清爽。可能會降低後臺保活能力。</string>
+
+  <!-- 主介面外觀與手勢 -->
+  <string name="feature_settings_top_bar_blur_off_desc">設定頁頂欄使用純色背景。</string>
+  <string name="feature_settings_top_bar_blur_on_desc">在系統支援 RuntimeShader 時為設定頁頂欄啟用背景模糊；不支援的裝置將回退為純色背景。</string>
+  <string name="feature_settings_floating_bottom_bar_off_desc">設定首頁底部導覽列維持一般貼底樣式。</string>
+  <string name="feature_settings_floating_bottom_bar_on_desc">設定首頁底部導覽列改為懸浮膠囊樣式，與螢幕邊緣留出間距。</string>
 
   <!-- 錄音時音訊避讓 -->
   <string name="feature_duck_media_on_record_off_desc">錄音時不主動要求其他應用程式降低音量或暫停播放，媒體聲音可能會被麥克風錄入。</string>

@@ -75,6 +75,8 @@
   <string name="settings_theme_mode_system">اتباع النظام</string>
   <string name="settings_theme_mode_light">فاتح</string>
   <string name="settings_theme_mode_dark">داكن</string>
+  <string name="settings_top_bar_blur">تمويه الشريط العلوي</string>
+  <string name="settings_floating_bottom_bar">شريط سفلي عائم</string>
   <string name="settings_app_icon_style">نمط أيقونة التطبيق</string>
   <string name="settings_app_icon_style_summary">يغيّر أيقونة سطح المكتب؛ يُطبَّق مع إعداد لون الخلفية</string>
   <string name="settings_app_icon_style_classic">كلاسيكي</string>
@@ -435,6 +437,12 @@
   <!-- Hide recent tasks -->
   <string name="feature_hide_recent_tasks_off_desc">بطاقة التطبيق ظاهرة في نظرة المهام الأخيرة.</string>
   <string name="feature_hide_recent_tasks_on_desc">تُخفى بطاقة التطبيق من المهام الأخيرة لواجهة أنظف. قد يقلّل من قدرة إبقاء التطبيق في الخلفية.</string>
+
+  <!-- مظهر واجهة التطبيق والإيماءات -->
+  <string name="feature_settings_top_bar_blur_off_desc">يستخدم الشريط العلوي في صفحات الإعدادات خلفية بلون موحد.</string>
+  <string name="feature_settings_top_bar_blur_on_desc">يميّه خلفية الشريط العلوي في صفحات الإعدادات عندما يدعم النظام RuntimeShader. تعود الأجهزة غير المدعومة إلى خلفية بلون موحد.</string>
+  <string name="feature_settings_floating_bottom_bar_off_desc">تستخدم الصفحة الرئيسية للإعدادات شريط التنقل السفلي الثابت المعتاد.</string>
+  <string name="feature_settings_floating_bottom_bar_on_desc">يتحول شريط التنقل السفلي في الصفحة الرئيسية للإعدادات إلى كبسولة عائمة مع ترك مسافة عن حواف الشاشة.</string>
 
   <!-- Duck media on record -->
   <string name="feature_duck_media_on_record_off_desc">لا يطلب التطبيق من التطبيقات الأخرى خفض الصوت أو الإيقاف أثناء التسجيل، فقد يلتقط الميكروفون صوت الوسائط.</string>

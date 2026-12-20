@@ -40,7 +40,8 @@
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <!-- Foxlet is entered only on Android 9+ ARM64; the host retains Android 8 support. -->
-    <uses-sdk tools:overrideLibrary="io.github.yinvoker.foxlet" />
+    <!-- miuix-blur declares minSdk 33 but all runtime use is gated by isRuntimeShaderSupported(). -->
+    <uses-sdk tools:overrideLibrary="io.github.yinvoker.foxlet,top.yukonga.miuix.kmp.blur" />
 
     <application
         android:name=".App"

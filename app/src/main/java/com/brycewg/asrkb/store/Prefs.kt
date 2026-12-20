@@ -6,6 +6,7 @@
 package com.brycewg.asrkb.store
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.LocaleList
 import android.util.Log
@@ -555,6 +556,29 @@ class Prefs(context: Context) {
                 }
             )
         }
+
+    // 设置页顶栏背景模糊（Android 13+ 且支持 RuntimeShader 时生效）
+    var settingsTopBarBlurEnabled: Boolean
+        get() = sp.getBoolean(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, value) }
+
+    // 设置首页底部导航栏悬浮胶囊样式
+    var settingsFloatingBottomBarEnabled: Boolean
+        get() = sp.getBoolean(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED, false)
+        set(value) = sp.edit { putBoolean(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED, value) }
+
+    internal fun observeSettingsAppearance(onChange: () -> Unit): () -> Unit = observeSettingsPreferences(
+        setOf(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED),
+        onChange
+    )
+
+    private fun observeSettingsPreferences(keys: Set<String>, onChange: () -> Unit): () -> Unit {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in keys) onChange()
+        }
+        sp.registerOnSharedPreferenceChangeListener(listener)
+        return { sp.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     // 应用图标背景色（预设 id，默认跟随系统取色）
     var appIconColor: String

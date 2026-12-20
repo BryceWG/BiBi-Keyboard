@@ -609,6 +609,57 @@ internal fun InputMainUiSettingsSection(
 }
 
 @Composable
+internal fun InputUiFeaturesSettingsSection(
+    uiMode: BibiUiMode,
+    prefs: Prefs,
+    uiState: InputSettingsUiState,
+    onRefreshState: () -> Unit,
+    onApplyExplainedSwitch: InputExplainedSwitchHandler
+) {
+    val itemCount = 2
+    InputSection(uiMode = uiMode, titleRes = R.string.section_ui_features) {
+        InputExplainedSwitch(
+            id = "settings_top_bar_blur",
+            titleRes = R.string.settings_top_bar_blur,
+            checked = uiState.topBarBlur,
+            onToggle = { target ->
+                onApplyExplainedSwitch(
+                    uiState.topBarBlur,
+                    target,
+                    R.string.settings_top_bar_blur,
+                    R.string.feature_settings_top_bar_blur_off_desc,
+                    R.string.feature_settings_top_bar_blur_on_desc,
+                    "settings_top_bar_blur_explained",
+                    null,
+                    null
+                ) { prefs.settingsTopBarBlurEnabled = it }
+            },
+            index = 0,
+            count = itemCount
+        )
+        InputExplainedSwitch(
+            id = "settings_floating_bottom_bar",
+            titleRes = R.string.settings_floating_bottom_bar,
+            checked = uiState.floatingBottomBar,
+            onToggle = { target ->
+                onApplyExplainedSwitch(
+                    uiState.floatingBottomBar,
+                    target,
+                    R.string.settings_floating_bottom_bar,
+                    R.string.feature_settings_floating_bottom_bar_off_desc,
+                    R.string.feature_settings_floating_bottom_bar_on_desc,
+                    "settings_floating_bottom_bar_explained",
+                    null,
+                    null
+                ) { prefs.settingsFloatingBottomBarEnabled = it }
+            },
+            index = 1,
+            count = itemCount
+        )
+    }
+}
+
+@Composable
 internal fun InputKeyboardUiSettingsSection(
     uiMode: BibiUiMode,
     prefs: Prefs,

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -44,25 +45,36 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsBottomBarTab
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsFloatingBottomBar
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsPreference
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsRecordedContent
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
+import com.brycewg.asrkb.ui.settings.compose.components.rememberSettingsBackdrop
+import com.brycewg.asrkb.ui.settings.compose.components.settingsTopBarBlur
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsAppearance
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
+import com.brycewg.asrkb.ui.settings.compose.core.rememberSettingsAppearance
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsSection
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun SettingsHomeScaffold(
@@ -73,13 +85,30 @@ internal fun SettingsHomeScaffold(
     content: @Composable (PaddingValues, Modifier) -> Unit
 ) {
     val hapticTap = LocalSettingsHapticTap.current
+    val appearance = rememberSettingsAppearance()
+    val backdrop = rememberSettingsBackdrop(appearance.needsPageBackdrop)
     val selectTabWithHaptic = { index: Int ->
         hapticTap()
         onSelectTab(index)
     }
     when (uiMode) {
-        BibiUiMode.Material -> MaterialHomeScaffold(tabs, selectedTab, selectTabWithHaptic, content)
-        BibiUiMode.Miuix -> MiuixHomeScaffold(tabs, selectedTab, selectTabWithHaptic, content)
+        BibiUiMode.Material -> MaterialHomeScaffold(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            onSelectTab = selectTabWithHaptic,
+            appearance = appearance,
+            backdrop = backdrop,
+            content = content
+        )
+
+        BibiUiMode.Miuix -> MiuixHomeScaffold(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            onSelectTab = selectTabWithHaptic,
+            appearance = appearance,
+            backdrop = backdrop,
+            content = content
+        )
     }
 }
 
@@ -89,72 +118,116 @@ private fun MaterialHomeScaffold(
     tabs: List<SettingsHomeTab>,
     selectedTab: Int,
     onSelectTab: (Int) -> Unit,
+    appearance: SettingsAppearance,
+    backdrop: LayerBackdrop?,
     content: @Composable (PaddingValues, Modifier) -> Unit
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val topBarBlur = appearance.effectiveTopBarBlur && backdrop != null
+    val containerColor = MaterialTheme.colorScheme.background
+    val topBarColor = MaterialTheme.colorScheme.surface
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = containerColor,
         topBar = {
             TopAppBar(
+                modifier = if (topBarBlur) {
+                    Modifier.settingsTopBarBlur(
+                        backdrop = backdrop,
+                        enabled = true,
+                        surfaceColor = topBarColor
+                    )
+                } else {
+                    Modifier
+                },
                 title = { Text(stringResource(R.string.settings_title)) },
                 windowInsets = TopAppBarDefaults.windowInsets,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(
-                        SettingsLayoutMetrics.BottomBarElevation
-                    )
+                    containerColor = if (topBarBlur) Color.Transparent else topBarColor,
+                    scrolledContainerColor = if (topBarBlur) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.surfaceColorAtElevation(
+                            SettingsLayoutMetrics.BottomBarElevation
+                        )
+                    }
                 ),
                 scrollBehavior = scrollBehavior
             )
         },
         bottomBar = {
-            val bottomBarInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
-                WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-            )
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(
-                    topStart = SettingsLayoutMetrics.BottomBarTopCorner,
-                    topEnd = SettingsLayoutMetrics.BottomBarTopCorner
-                ),
-                color = MaterialTheme.colorScheme.surfaceColorAtElevation(
-                    SettingsLayoutMetrics.BottomBarElevation
-                ),
-                tonalElevation = SettingsLayoutMetrics.BottomBarElevation
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = SettingsLayoutMetrics.BottomBarMinHeight)
-                        .windowInsetsPadding(bottomBarInsets),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+            if (appearance.floatingBottomBarEnabled) {
+                SettingsFloatingBottomBar(
+                    uiMode = BibiUiMode.Material,
+                    tabs = tabs.map { tab ->
+                        SettingsBottomBarTab(
+                            titleRes = tab.titleRes,
+                            icon = tab.materialUnselectedIcon,
+                            selectedIcon = tab.materialSelectedIcon
+                        )
+                    },
+                    selectedIndex = selectedTab,
+                    onSelect = onSelectTab,
+                    backdrop = backdrop
+                )
+            } else {
+                val bottomBarInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
+                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(
+                        topStart = SettingsLayoutMetrics.BottomBarTopCorner,
+                        topEnd = SettingsLayoutMetrics.BottomBarTopCorner
+                    ),
+                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(
+                        SettingsLayoutMetrics.BottomBarElevation
+                    ),
+                    tonalElevation = SettingsLayoutMetrics.BottomBarElevation
                 ) {
-                    tabs.forEachIndexed { index, tab ->
-                        val selected = selectedTab == index
-                        NavigationBarItem(
-                            modifier = Modifier.weight(1f),
-                            selected = selected,
-                            onClick = { if (!selected) onSelectTab(index) },
-                            icon = {
-                                Icon(
-                                    if (selected) tab.materialSelectedIcon else tab.materialUnselectedIcon,
-                                    contentDescription = stringResource(tab.titleRes)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(tab.titleRes),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SettingsLayoutMetrics.BottomBarMinHeight)
+                            .windowInsetsPadding(bottomBarInsets),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        tabs.forEachIndexed { index, tab ->
+                            val selected = selectedTab == index
+                            CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                                NavigationBarItem(
+                                    modifier = Modifier.weight(1f),
+                                    selected = selected,
+                                    onClick = { if (!selected) onSelectTab(index) },
+                                    icon = {
+                                        Icon(
+                                            if (selected) tab.materialSelectedIcon else tab.materialUnselectedIcon,
+                                            contentDescription = stringResource(tab.titleRes)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(tab.titleRes),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 )
                             }
-                        )
+                        }
                     }
                 }
             }
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        content = { innerPadding -> content(innerPadding, Modifier) }
+        content = { innerPadding ->
+            SettingsRecordedContent(
+                backdrop = backdrop,
+                backgroundColor = containerColor
+            ) {
+                content(innerPadding, Modifier)
+            }
+        }
     )
 }
 
@@ -163,25 +236,56 @@ private fun MiuixHomeScaffold(
     tabs: List<SettingsHomeTab>,
     selectedTab: Int,
     onSelectTab: (Int) -> Unit,
+    appearance: SettingsAppearance,
+    backdrop: LayerBackdrop?,
     content: @Composable (PaddingValues, Modifier) -> Unit
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val topBarBlur = appearance.effectiveTopBarBlur && backdrop != null
+    val containerColor = MiuixTheme.colorScheme.surface
+    val topBarColor = MiuixTheme.colorScheme.surface
     MiuixScaffold(
+        containerColor = containerColor,
         topBar = {
             SmallTopAppBar(
                 title = stringResource(R.string.settings_title),
+                modifier = if (topBarBlur) {
+                    Modifier.settingsTopBarBlur(
+                        backdrop = backdrop,
+                        enabled = true,
+                        surfaceColor = topBarColor
+                    )
+                } else {
+                    Modifier
+                },
+                color = if (topBarBlur) Color.Transparent else topBarColor,
                 scrollBehavior = scrollBehavior
             )
         },
         bottomBar = {
-            MiuixNavigationBar {
-                tabs.forEachIndexed { index, tab ->
-                    MiuixNavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { if (selectedTab != index) onSelectTab(index) },
-                        icon = tab.miuixIcon,
-                        label = stringResource(tab.titleRes)
-                    )
+            if (appearance.floatingBottomBarEnabled) {
+                SettingsFloatingBottomBar(
+                    uiMode = BibiUiMode.Miuix,
+                    tabs = tabs.map { tab ->
+                        SettingsBottomBarTab(
+                            titleRes = tab.titleRes,
+                            icon = tab.miuixIcon
+                        )
+                    },
+                    selectedIndex = selectedTab,
+                    onSelect = onSelectTab,
+                    backdrop = backdrop
+                )
+            } else {
+                MiuixNavigationBar {
+                    tabs.forEachIndexed { index, tab ->
+                        MiuixNavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { if (selectedTab != index) onSelectTab(index) },
+                            icon = tab.miuixIcon,
+                            label = stringResource(tab.titleRes)
+                        )
+                    }
                 }
             }
         },
@@ -189,10 +293,15 @@ private fun MiuixHomeScaffold(
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal),
         content = { innerPadding ->
-            content(
-                innerPadding,
-                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-            )
+            SettingsRecordedContent(
+                backdrop = backdrop,
+                backgroundColor = containerColor
+            ) {
+                content(
+                    innerPadding,
+                    Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                )
+            }
         }
     )
 }
