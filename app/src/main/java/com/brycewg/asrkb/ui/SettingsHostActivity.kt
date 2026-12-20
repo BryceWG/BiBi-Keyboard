@@ -42,6 +42,7 @@ import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsRoute
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsTheme
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
+import com.brycewg.asrkb.ui.settings.compose.core.ProvideAppUiScale
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsActionController
 import com.brycewg.asrkb.ui.settings.compose.screens.SettingsRootScreen
 import com.brycewg.asrkb.ui.settings.compose.state.SettingsEntryEffectsCoordinator
@@ -148,22 +149,25 @@ class SettingsHostActivity : BaseActivity() {
                 uiMode = uiState.uiMode,
                 themeMode = uiState.themeMode
             ) {
-                val hasUpdateAvailable by remember {
-                    derivedStateOf { updateCoordinator.uiState.value is SettingsUpdateUiState.UpdateAvailable }
-                }
-                CompositionLocalProvider(LocalSettingsHapticTap provides actionController::hapticTap) {
-                    SettingsRootScreen(
-                        uiState = uiState,
-                        hasUpdateAvailable = hasUpdateAvailable,
-                        onSelectTab = viewModel::selectHomeTab,
-                        onPushRoute = viewModel::push,
-                        onOpenRoute = viewModel::openRoute,
-                        onPopRoute = viewModel::pop,
-                        onSetUiMode = viewModel::setUiMode,
-                        onSetThemeMode = viewModel::setThemeMode,
-                        actions = actionController
-                    )
-                    settingsOverlayHosts(uiMode = uiState.uiMode)
+                ProvideAppUiScale(uiState.pageScale) {
+                    val hasUpdateAvailable by remember {
+                        derivedStateOf { updateCoordinator.uiState.value is SettingsUpdateUiState.UpdateAvailable }
+                    }
+                    CompositionLocalProvider(LocalSettingsHapticTap provides actionController::hapticTap) {
+                        SettingsRootScreen(
+                            uiState = uiState,
+                            hasUpdateAvailable = hasUpdateAvailable,
+                            onSelectTab = viewModel::selectHomeTab,
+                            onPushRoute = viewModel::push,
+                            onOpenRoute = viewModel::openRoute,
+                            onPopRoute = viewModel::pop,
+                            onSetUiMode = viewModel::setUiMode,
+                            onSetThemeMode = viewModel::setThemeMode,
+                            onSetPageScale = viewModel::setPageScale,
+                            actions = actionController
+                        )
+                        settingsOverlayHosts(uiMode = uiState.uiMode)
+                    }
                 }
             }
         }

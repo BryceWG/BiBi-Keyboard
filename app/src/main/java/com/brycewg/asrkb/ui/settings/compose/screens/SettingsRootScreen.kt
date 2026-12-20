@@ -51,6 +51,7 @@ fun SettingsRootScreen(
     onPopRoute: () -> Boolean,
     onSetUiMode: (BibiUiMode) -> Unit,
     onSetThemeMode: (String) -> Unit,
+    onSetPageScale: (Float) -> Unit,
     actions: SettingsActionController
 ) {
     val canHandleBack = uiState.backStack.size > 1 || uiState.selectedHomeTab != 0
@@ -125,6 +126,7 @@ fun SettingsRootScreen(
                             onPopRoute = onPopRoute,
                             onSetUiMode = onSetUiMode,
                             onSetThemeMode = onSetThemeMode,
+                            onSetPageScale = onSetPageScale,
                             actions = actions
                         )
                     }
@@ -157,6 +159,7 @@ private fun SettingsRouteContent(
     onPopRoute: () -> Boolean,
     onSetUiMode: (BibiUiMode) -> Unit,
     onSetThemeMode: (String) -> Unit,
+    onSetPageScale: (Float) -> Unit,
     actions: SettingsActionController
 ) {
     when (route) {
@@ -204,7 +207,8 @@ private fun SettingsRouteContent(
             onBack = { onPopRoute() },
             onOpenKeyboardLayout = { onPushRoute(BibiSettingsRoute.KeyboardLayout) },
             onSetUiMode = onSetUiMode,
-            onSetThemeMode = onSetThemeMode
+            onSetThemeMode = onSetThemeMode,
+            onSetPageScale = onSetPageScale
         )
 
         BibiSettingsRoute.KeyboardLayout -> KeyboardLayoutEditorScreen(

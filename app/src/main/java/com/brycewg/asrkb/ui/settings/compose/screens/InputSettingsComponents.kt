@@ -126,9 +126,12 @@ internal fun InputSliderPreference(
     steps: Int,
     uiMode: BibiUiMode,
     showKeyPoints: Boolean = steps in 1..10,
+    keyPoints: List<Float> = emptyList(),
+    magnetThreshold: Float = 0f,
     highlightId: String? = null,
     index: Int = 0,
     count: Int = 1,
+    onClick: (() -> Unit)? = null,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -140,9 +143,12 @@ internal fun InputSliderPreference(
         valueRange = valueRange,
         steps = steps,
         showKeyPoints = showKeyPoints,
+        keyPoints = keyPoints,
+        magnetThreshold = magnetThreshold,
         highlightId = highlightId,
         index = index,
         count = count,
+        onClick = onClick,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished
     )

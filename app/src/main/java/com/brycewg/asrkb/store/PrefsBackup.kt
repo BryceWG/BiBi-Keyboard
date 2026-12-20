@@ -88,6 +88,7 @@ internal object PrefsBackup {
         o.put(KEY_SETTINGS_THEME_MODE, settingsThemeMode)
         o.put(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED, settingsTopBarBlurEnabled)
         o.put(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED, settingsFloatingBottomBarEnabled)
+        o.put(KEY_SETTINGS_PAGE_SCALE, settingsPageScale.toDouble())
         o.put(KEY_APP_ICON_COLOR, appIconColor)
         o.put(KEY_APP_ICON_STYLE, appIconStyle)
         o.put(KEY_AUTO_UPDATE_CHECK_ENABLED, autoUpdateCheckEnabled)
@@ -438,6 +439,7 @@ internal object PrefsBackup {
             optString(KEY_SETTINGS_THEME_MODE)?.let { settingsThemeMode = it }
             optBool(KEY_SETTINGS_TOP_BAR_BLUR_ENABLED)?.let { settingsTopBarBlurEnabled = it }
             optBool(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED)?.let { settingsFloatingBottomBarEnabled = it }
+            optFloat(KEY_SETTINGS_PAGE_SCALE)?.takeIf(Float::isFinite)?.let { settingsPageScale = it }
             optString(KEY_APP_ICON_COLOR)?.let { appIconColor = it }
             optString(KEY_APP_ICON_STYLE)?.let { appIconStyle = it }
             optBool(KEY_AUTO_UPDATE_CHECK_ENABLED)?.let { autoUpdateCheckEnabled = it }

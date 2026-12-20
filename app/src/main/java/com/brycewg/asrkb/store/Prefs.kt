@@ -572,6 +572,11 @@ class Prefs(context: Context) {
         onChange
     )
 
+    internal fun observeSettingsPageScale(onChange: () -> Unit): () -> Unit = observeSettingsPreferences(
+        setOf(KEY_SETTINGS_PAGE_SCALE),
+        onChange
+    )
+
     private fun observeSettingsPreferences(keys: Set<String>, onChange: () -> Unit): () -> Unit {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key in keys) onChange()
@@ -579,6 +584,19 @@ class Prefs(context: Context) {
         sp.registerOnSharedPreferenceChangeListener(listener)
         return { sp.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+
+    // 全局界面缩放比例（0.8f - 1.2f，默认 1.0f）
+    var settingsPageScale: Float
+        get() = sp.getFloat(KEY_SETTINGS_PAGE_SCALE, DEFAULT_SETTINGS_PAGE_SCALE).coerceIn(
+            SETTINGS_PAGE_SCALE_MIN,
+            SETTINGS_PAGE_SCALE_MAX
+        )
+        set(value) = sp.edit {
+            putFloat(
+                KEY_SETTINGS_PAGE_SCALE,
+                value.coerceIn(SETTINGS_PAGE_SCALE_MIN, SETTINGS_PAGE_SCALE_MAX)
+            )
+        }
 
     // 应用图标背景色（预设 id，默认跟随系统取色）
     var appIconColor: String
@@ -2508,6 +2526,9 @@ class Prefs(context: Context) {
         const val APP_ICON_STYLE_CLASSIC = "classic"
         const val SETTINGS_THEME_MODE_LIGHT = "light"
         const val SETTINGS_THEME_MODE_DARK = "dark"
+        const val SETTINGS_PAGE_SCALE_MIN = 0.8f
+        const val SETTINGS_PAGE_SCALE_MAX = 1.2f
+        const val DEFAULT_SETTINGS_PAGE_SCALE = 1.0f
         const val DEFAULT_KEEP_ALIVE_NOTIFICATION_CLICK_ROUTE = "history"
 
         // 输入/点击触觉反馈等级（兼容旧开关）

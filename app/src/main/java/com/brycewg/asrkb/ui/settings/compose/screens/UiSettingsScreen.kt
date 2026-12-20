@@ -31,7 +31,8 @@ fun UiSettingsScreen(
     onBack: () -> Unit,
     onOpenKeyboardLayout: () -> Unit,
     onSetUiMode: (BibiUiMode) -> Unit,
-    onSetThemeMode: (String) -> Unit
+    onSetThemeMode: (String) -> Unit,
+    onSetPageScale: (Float) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { Prefs(context) }
@@ -112,6 +113,7 @@ fun UiSettingsScreen(
                     uiMode = uiMode,
                     prefs = prefs,
                     uiState = uiState,
+                    onSetPageScale = onSetPageScale,
                     onRefreshState = ::refreshState,
                     onApplyExplainedSwitch = ::applyExplainedSwitch
                 )

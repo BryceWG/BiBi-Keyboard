@@ -75,6 +75,10 @@
   <string name="settings_theme_mode_dark">深色</string>
   <string name="settings_top_bar_blur">頂欄模糊</string>
   <string name="settings_floating_bottom_bar">懸浮底欄</string>
+  <string name="settings_page_scale">介面縮放</string>
+  <string name="settings_page_scale_value">%d%%</string>
+  <string name="settings_page_scale_dialog_label">縮放百分比</string>
+  <string name="settings_page_scale_range">範圍：80%–120%</string>
   <string name="settings_app_icon_style">應用程式圖示樣式</string>
   <string name="settings_app_icon_style_summary">更改桌面圖示；與背景色設定組合生效</string>
   <string name="settings_app_icon_style_classic">經典</string>

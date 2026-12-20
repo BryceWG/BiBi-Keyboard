@@ -77,6 +77,10 @@
   <string name="settings_theme_mode_dark">Dark</string>
   <string name="settings_top_bar_blur">Top bar blur</string>
   <string name="settings_floating_bottom_bar">Floating bottom bar</string>
+  <string name="settings_page_scale">UI scale</string>
+  <string name="settings_page_scale_value">%d%%</string>
+  <string name="settings_page_scale_dialog_label">Scale (%)</string>
+  <string name="settings_page_scale_range">Range: 80%–120%</string>
   <string name="settings_app_icon_style">App icon style</string>
   <string name="settings_app_icon_style_summary">Changes the launcher icon; combined with the background color</string>
   <string name="settings_app_icon_style_classic">Classic</string>

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 data class SettingsHostUiState(
     val uiMode: BibiUiMode = BibiUiMode.Miuix,
     val themeMode: String = "system",
+    val pageScale: Float = Prefs.DEFAULT_SETTINGS_PAGE_SCALE,
     val selectedHomeTab: Int = 0,
     val highlightTargetId: String? = null,
     val backStack: List<BibiSettingsRoute> = listOf(BibiSettingsRoute.Home)
@@ -34,12 +35,22 @@ class SettingsHostViewModel(
     private val _uiState = MutableStateFlow(
         SettingsHostUiState(
             uiMode = BibiUiMode.fromId(prefs.settingsUiMode),
-            themeMode = prefs.settingsThemeMode
+            themeMode = prefs.settingsThemeMode,
+            pageScale = prefs.settingsPageScale
         ).let { state ->
             if (initialRoute == null) state else state.openedFromOutside(initialRoute)
         }
     )
     val uiState: StateFlow<SettingsHostUiState> = _uiState.asStateFlow()
+
+    private val stopObservingPageScale = prefs.observeSettingsPageScale {
+        _uiState.update { it.copy(pageScale = prefs.settingsPageScale) }
+    }
+
+    override fun onCleared() {
+        stopObservingPageScale()
+        super.onCleared()
+    }
 
     fun setUiMode(mode: BibiUiMode) {
         prefs.settingsUiMode = mode.id
@@ -51,6 +62,10 @@ class SettingsHostViewModel(
         prefs.settingsThemeMode = mode
         _uiState.update { it.copy(themeMode = prefs.settingsThemeMode) }
         refreshInputSurfaces()
+    }
+
+    fun setPageScale(scale: Float) {
+        prefs.settingsPageScale = scale
     }
 
     fun selectHomeTab(index: Int) {

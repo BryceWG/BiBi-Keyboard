@@ -176,6 +176,14 @@ object SettingsSearchIndex {
             "底栏",
             "导航栏"
         )
+        item(
+            R.string.settings_page_scale,
+            R.string.section_ui_features,
+            "scale",
+            "dpi",
+            "缩放",
+            "比例"
+        )
         item(R.string.settings_theme_mode, R.string.section_main_ui)
         item(R.string.settings_app_icon_style, R.string.section_main_ui)
         item(R.string.settings_app_icon_color, R.string.section_main_ui)

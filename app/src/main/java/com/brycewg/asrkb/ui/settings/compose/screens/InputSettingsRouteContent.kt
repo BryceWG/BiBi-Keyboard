@@ -34,6 +34,7 @@ import com.brycewg.asrkb.ui.settings.compose.core.SettingsActionController
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
+import kotlin.math.roundToInt
 
 internal typealias InputExplainedSwitchHandler = (
     current: Boolean,
@@ -613,10 +614,29 @@ internal fun InputUiFeaturesSettingsSection(
     uiMode: BibiUiMode,
     prefs: Prefs,
     uiState: InputSettingsUiState,
+    onSetPageScale: (Float) -> Unit,
     onRefreshState: () -> Unit,
     onApplyExplainedSwitch: InputExplainedSwitchHandler
 ) {
-    val itemCount = 2
+    val context = LocalContext.current
+    val itemCount = 3
+    val minScalePercent = Prefs.SETTINGS_PAGE_SCALE_MIN * 100f
+    val maxScalePercent = Prefs.SETTINGS_PAGE_SCALE_MAX * 100f
+    var showScaleDialog by remember { mutableStateOf(false) }
+    if (showScaleDialog) {
+        UiScaleDialog(
+            uiMode = uiMode,
+            initialPercent = (uiState.pageScale * 100f)
+                .roundToInt()
+                .coerceIn(minScalePercent.toInt(), maxScalePercent.toInt()),
+            onDismiss = { showScaleDialog = false },
+            onConfirm = { percent ->
+                showScaleDialog = false
+                onSetPageScale(percent / 100f)
+                onRefreshState()
+            }
+        )
+    }
     InputSection(uiMode = uiMode, titleRes = R.string.section_ui_features) {
         InputExplainedSwitch(
             id = "settings_top_bar_blur",
@@ -656,8 +676,36 @@ internal fun InputUiFeaturesSettingsSection(
             index = 1,
             count = itemCount
         )
+        InputSliderPreference(
+            titleRes = R.string.settings_page_scale,
+            valueLabel = { value ->
+                context.getString(
+                    R.string.settings_page_scale_value,
+                    value.roundToInt().coerceIn(minScalePercent.toInt(), maxScalePercent.toInt())
+                )
+            },
+            value = uiState.pageScale * 100f,
+            valueRange = minScalePercent..maxScalePercent,
+            steps = 0,
+            showKeyPoints = true,
+            keyPoints = PAGE_SCALE_SNAP_POINTS_PERCENT,
+            magnetThreshold = PAGE_SCALE_SNAP_THRESHOLD_PERCENT,
+            uiMode = uiMode,
+            highlightId = "settings_page_scale",
+            index = 2,
+            count = itemCount,
+            onClick = { showScaleDialog = true },
+            onValueChange = {},
+            onValueChangeFinished = { value ->
+                onSetPageScale((value / 100f).coerceIn(Prefs.SETTINGS_PAGE_SCALE_MIN, Prefs.SETTINGS_PAGE_SCALE_MAX))
+                onRefreshState()
+            }
+        )
     }
 }
+
+private val PAGE_SCALE_SNAP_POINTS_PERCENT = listOf(80f, 90f, 100f, 110f, 120f)
+private const val PAGE_SCALE_SNAP_THRESHOLD_PERCENT = 1f
 
 @Composable
 internal fun InputKeyboardUiSettingsSection(

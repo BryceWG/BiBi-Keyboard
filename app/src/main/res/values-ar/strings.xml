@@ -77,6 +77,10 @@
   <string name="settings_theme_mode_dark">داكن</string>
   <string name="settings_top_bar_blur">تمويه الشريط العلوي</string>
   <string name="settings_floating_bottom_bar">شريط سفلي عائم</string>
+  <string name="settings_page_scale">مقياس الواجهة</string>
+  <string name="settings_page_scale_value">%d%%</string>
+  <string name="settings_page_scale_dialog_label">نسبة المقياس (%)</string>
+  <string name="settings_page_scale_range">النطاق: 80%–120%</string>
   <string name="settings_app_icon_style">نمط أيقونة التطبيق</string>
   <string name="settings_app_icon_style_summary">يغيّر أيقونة سطح المكتب؛ يُطبَّق مع إعداد لون الخلفية</string>
   <string name="settings_app_icon_style_classic">كلاسيكي</string>

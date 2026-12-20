@@ -9,6 +9,7 @@
 
 package com.brycewg.asrkb.ui.settings.compose.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -41,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
+import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
+import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -54,6 +58,8 @@ internal fun SettingsSliderPreference(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     showKeyPoints: Boolean = steps in 1..10,
+    keyPoints: List<Float> = emptyList(),
+    magnetThreshold: Float = 0f,
     startLabel: String? = null,
     endLabel: String? = null,
     highlightId: String? = null,
@@ -61,6 +67,7 @@ internal fun SettingsSliderPreference(
     count: Int = 1,
     topPadding: Dp? = null,
     bottomPadding: Dp? = null,
+    onClick: (() -> Unit)? = null,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -89,10 +96,19 @@ internal fun SettingsSliderPreference(
     }
     val displayLabel = valueLabel(sliderValue)
     val sliderA11yModifier = Modifier.semantics { stateDescription = displayLabel }
+    val clickModifier = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clickable(role = Role.Button) {
+            hapticTap()
+            onClick()
+        }
+    }
     val itemBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(clickModifier)
                 .padding(
                     top = topPadding ?: if (index <= 0) {
                         SettingsLayoutMetrics.ComponentSpacing
@@ -117,7 +133,7 @@ internal fun SettingsSliderPreference(
                     value = sliderValue,
                     onValueChange = { next ->
                         isEditing = true
-                        sliderValue = next
+                        sliderValue = snapSliderValue(next, keyPoints, magnetThreshold)
                     },
                     onValueChangeFinished = finishWithHaptic,
                     valueRange = valueRange,
@@ -139,7 +155,7 @@ internal fun SettingsSliderPreference(
                 BibiUiMode.Miuix -> MiuixSlider(
                     value = sliderValue,
                     onValueChange = { next ->
-                        // Miuix 0.9.1 无障碍 setProgress 只回调 onValueChange，不回调
+                        // Miuix 无障碍 setProgress 只回调 onValueChange，不回调
                         // onValueChangeFinished。手指拖动时指针已按下，仍只预览；
                         // 无指针则视为无障碍调整，立即提交并清掉编辑状态。
                         if (miuixPointerPressed.value) {
@@ -153,7 +169,18 @@ internal fun SettingsSliderPreference(
                     onValueChangeFinished = finishWithHaptic,
                     valueRange = valueRange,
                     steps = steps,
-                    showKeyPoints = showKeyPoints,
+                    showKeyPoints = showKeyPoints || keyPoints.isNotEmpty(),
+                    keyPoints = keyPoints.takeIf { it.isNotEmpty() },
+                    magnetThreshold = if (keyPoints.isEmpty()) {
+                        0f
+                    } else {
+                        magnetThreshold / (valueRange.endInclusive - valueRange.start)
+                    },
+                    hapticEffect = if (keyPoints.isEmpty()) {
+                        MiuixSliderDefaults.DefaultHapticEffect
+                    } else {
+                        MiuixSliderDefaults.SliderHapticEffect.Step
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SettingsLayoutMetrics.SliderHorizontalPadding)
@@ -189,6 +216,24 @@ internal fun SettingsSliderPreference(
     } else {
         SettingsHighlightContainer(entryId = highlightId, uiMode = uiMode, content = content)
     }
+}
+
+private fun snapSliderValue(
+    value: Float,
+    keyPoints: List<Float>,
+    magnetThreshold: Float
+): Float {
+    if (keyPoints.isEmpty() || magnetThreshold <= 0f) return value
+    var nearest = value
+    var nearestDistance = magnetThreshold
+    keyPoints.forEach { point ->
+        val distance = abs(value - point)
+        if (distance <= nearestDistance) {
+            nearest = point
+            nearestDistance = distance
+        }
+    }
+    return nearest
 }
 
 @Composable
@@ -235,7 +280,7 @@ private fun SettingsSliderScaleLabels(
 }
 
 @Composable
-internal fun SettingsControlLabel(
+private fun SettingsControlLabel(
     uiMode: BibiUiMode,
     title: String,
     value: String

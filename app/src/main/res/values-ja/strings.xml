@@ -76,6 +76,10 @@
   <string name="settings_theme_mode_dark">ダーク</string>
   <string name="settings_top_bar_blur">トップバーのぼかし</string>
   <string name="settings_floating_bottom_bar">フローティングボトムバー</string>
+  <string name="settings_page_scale">画面スケール</string>
+  <string name="settings_page_scale_value">%d%%</string>
+  <string name="settings_page_scale_dialog_label">倍率（%）</string>
+  <string name="settings_page_scale_range">範囲：80%–120%</string>
   <string name="settings_app_icon_style">アプリアイコンのスタイル</string>
   <string name="settings_app_icon_style_summary">ランチャーアイコンを変更します。背景色の設定と組み合わせて適用されます。</string>
   <string name="settings_app_icon_style_classic">クラシック</string>
