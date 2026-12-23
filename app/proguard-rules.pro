@@ -66,13 +66,14 @@
 
 # Sherpa-ONNX JNI
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepnames class com.k2fsa.sherpa.onnx.**
 -keepclasseswithmembernames class * {
     native <methods>;
 }
 
-# DashScope SDK
--keep class com.alibaba.dashscope.** { *; }
--dontwarn com.alibaba.dashscope.**
+# QuickJS JNI：所需 keep 已由 io.github.dokar3:quickjs-kt-android AAR 的
+# consumer proguard.txt 提供（QuickJs、QuickJsException、MemoryUsage、
+# binding.JsProperty/JsFunction/JsObject 与 kotlin.UByteArray），此处不重复。
 
 # Lombok
 -dontwarn lombok.**
@@ -106,3 +107,10 @@
 
 # RootService 由独立 root 进程按类名构造。
 -keep class com.brycewg.asrkb.ui.floating.RootKeepAliveService { public <init>(); }
+
+# 后台热词同步入口当前尚无直接调用点，保留入口与结果类型避免被 R8 整体裁剪。
+-keep class com.brycewg.asrkb.asr.plugin.PluginHotwordSyncRunner { *; }
+-keep class com.brycewg.asrkb.asr.plugin.PluginHotwordSyncRunner$* { *; }
+-keep class com.brycewg.asrkb.asr.plugin.PluginHotwordSyncOutcome { *; }
+-keep class com.brycewg.asrkb.asr.plugin.PluginHotwordSyncOutcome$* { *; }
+-keep class com.brycewg.asrkb.asr.plugin.HotwordSyncScope { *; }

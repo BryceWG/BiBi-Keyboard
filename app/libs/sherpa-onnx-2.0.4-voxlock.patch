@@ -1,12 +1,14 @@
-sherpa-onnx v2.0.3 (38016c6e0622e90bf417c35e8b47e0eb805af417)
+sherpa-onnx 543a4ad07775f3bfc20ff17610848a23c19eba9f
+Contains #4535 (Cohere Transcribe 2.0 Nano feature fixes), including #4481 and #4493.
 
 Reuse saved VoxLock enrollment tensors across sessions. Flush still drains
 the tail and resets the signal and recurrent state.
 
-Apply with git apply from the v2.0.3 source root. Build sherpa-onnx-jni and
-sherpa-onnx-c-api using the upstream Android shared library configuration
-for arm64-v8a, armeabi-v7a, x86 and x86_64. This AAR replaces those two
-libraries per ABI with binaries built using NDK r29.
+Apply with `git apply` from the source root. Build `sherpa-onnx-jni` and
+`sherpa-onnx-c-api` using the Android shared library configuration for
+arm64-v8a, armeabi-v7a, x86 and x86_64, then replace those two libraries
+per ABI in the official v2.0.4 AAR with binaries built using NDK
+29.0.14206865. See `sherpa-onnx-2.0.4-cohere2-voxlock.md` for the full receipt.
 
 --- a/sherpa-onnx/csrc/online-speech-denoiser-voxlock-impl.h
 +++ b/sherpa-onnx/csrc/online-speech-denoiser-voxlock-impl.h
