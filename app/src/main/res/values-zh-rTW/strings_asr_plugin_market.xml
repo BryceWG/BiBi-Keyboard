@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asr_plugin_market_title">外掛市場</string>
+    <string name="asr_plugin_market_refresh">重新整理</string>
+    <string name="asr_plugin_market_refreshing">正在重新整理市場…</string>
+    <string name="asr_plugin_market_manage_sources">管理市場來源</string>
+    <string name="asr_plugin_market_sources_title">市場來源</string>
+    <string name="asr_plugin_market_sources_builtin">內建</string>
+    <string name="asr_plugin_market_sources_delete">刪除市場來源</string>
+    <string name="asr_plugin_market_sources_add_title">新增自訂市場</string>
+    <string name="asr_plugin_market_sources_name_label">來源名稱（選填）</string>
+    <string name="asr_plugin_market_sources_url_label">市場索引 HTTPS 網址</string>
+    <string name="asr_plugin_market_sources_url_placeholder">https://example.com/market-index.json</string>
+    <string name="asr_plugin_market_sources_add">新增市場來源</string>
+    <string name="asr_plugin_market_sources_error_invalid_url">請輸入有效的 HTTPS 網址（不含憑證或片段）。</string>
+    <string name="asr_plugin_market_sources_error_duplicate_url">此外掛市場來源已存在。</string>
+    <string name="asr_plugin_market_sources_error_invalid_name">來源名稱無效。</string>
+    <string name="asr_plugin_market_sources_error_builtin_immutable">官方市場來源無法刪除，但可以停用。</string>
+    <string name="asr_plugin_market_sources_error_not_found">此市場來源已不存在。</string>
+    <string name="asr_plugin_market_sources_error_write_failed">無法儲存市場來源。</string>
+    <string name="asr_plugin_market_no_enabled_sources">沒有啟用的市場來源。</string>
+    <string name="asr_plugin_market_no_enabled_sources_hint">請啟用一個市場來源，或新增自訂 HTTPS 市場後瀏覽外掛。</string>
+    <string name="asr_plugin_market_search_placeholder">搜尋外掛</string>
+    <string name="asr_plugin_market_filter_all">全部</string>
+    <string name="asr_plugin_market_filter_online">線上</string>
+    <string name="asr_plugin_market_filter_local">本機</string>
+    <string name="asr_plugin_market_filter_not_installed">未安裝</string>
+    <string name="asr_plugin_market_filter_updatable">可更新</string>
+    <string name="asr_plugin_market_loading">正在載入市場…</string>
+    <string name="asr_plugin_market_load_failed">無法載入外掛市場。</string>
+    <string name="asr_plugin_market_error_network">網路不可用，或無法下載市場索引。</string>
+    <string name="asr_plugin_market_error_too_large">市場索引檔案過大。</string>
+    <string name="asr_plugin_market_error_invalid_index">市場索引格式無效或版本不受支援。</string>
+    <string name="asr_plugin_market_retry">重試</string>
+    <string name="asr_plugin_market_empty">此市場暫時沒有外掛。</string>
+    <string name="asr_plugin_market_no_matches">沒有符合目前搜尋或篩選條件的外掛。</string>
+    <string name="asr_plugin_market_from_cache">正在顯示快取的市場資料</string>
+    <string name="asr_plugin_market_action_install">安裝</string>
+    <string name="asr_plugin_market_action_update">更新</string>
+    <string name="asr_plugin_market_action_installed">已安裝</string>
+    <string name="asr_plugin_market_action_requires_app_update">需更新應用程式</string>
+    <string name="asr_plugin_market_meta">v%1$s · %2$s</string>
+    <string name="asr_plugin_market_author">作者：%1$s</string>
+    <string name="asr_plugin_market_error_hash_mismatch">外掛完整性驗證失敗：下載內容與市場校驗碼不一致。</string>
+    <string name="asr_plugin_market_error_download_failed">無法下載外掛指令碼。</string>
+    <string name="asr_plugin_market_error_provider_mismatch">下載的指令碼與目前市場項目不一致。</string>
+</resources>

@@ -73,7 +73,8 @@ internal data class SettingsChoiceItem(
     val title: String,
     val originalIndex: Int,
     val tags: List<SettingsChoiceTag> = emptyList(),
-    val recommended: Boolean = false
+    val recommended: Boolean = false,
+    val leadingIcon: (@Composable (BibiUiMode) -> Unit)? = null
 )
 
 internal data class SettingsChoiceGroup(
@@ -331,7 +332,9 @@ internal fun SettingsChoiceItemRow(
                         )
                     },
                     overlineContent = null,
-                    leadingContent = null,
+                    leadingContent = item.leadingIcon?.let { leadingIcon ->
+                        { leadingIcon(BibiUiMode.Material) }
+                    },
                     colors = ListItemDefaults.colors(
                         containerColor = Color.Transparent,
                         supportingColor = MaterialTheme.colorScheme.outline
@@ -346,6 +349,9 @@ internal fun SettingsChoiceItemRow(
             BasicComponent(
                 modifier = Modifier.semantics { this.selected = selected },
                 insideMargin = miuixInsideMargin,
+                startAction = item.leadingIcon?.let { leadingIcon ->
+                    { leadingIcon(BibiUiMode.Miuix) }
+                },
                 onClick = onClick,
                 role = Role.RadioButton,
                 endActions = { MiuixRadioButton(selected = selected, onClick = null) },
@@ -362,6 +368,9 @@ internal fun SettingsChoiceItemRow(
                 selected = selected,
                 onClick = onClick,
                 radioButtonLocation = RadioButtonLocation.End,
+                startAction = item.leadingIcon?.let { leadingIcon ->
+                    { leadingIcon(BibiUiMode.Miuix) }
+                },
                 bottomAction = item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
                     { ChoiceTags(tags = tags) }
                 }

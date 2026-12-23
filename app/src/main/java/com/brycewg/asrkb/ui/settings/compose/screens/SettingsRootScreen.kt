@@ -232,6 +232,7 @@ private fun SettingsRouteContent(
         BibiSettingsRoute.AsrProviderManager -> AsrProviderManagerScreen(
             uiMode = uiState.uiMode,
             onBack = { onPopRoute() },
+            onOpenPluginMarket = { onPushRoute(BibiSettingsRoute.AsrPluginMarket) },
             onOpenPluginEditor = { mode, sourceProviderId ->
                 onPushRoute(
                     BibiSettingsRoute.AsrPluginEditor(
@@ -248,6 +249,11 @@ private fun SettingsRouteContent(
             mode = route.mode,
             sourceProviderId = route.sourceProviderId,
             requestId = route.requestId,
+            onBack = { onPopRoute() }
+        )
+
+        BibiSettingsRoute.AsrPluginMarket -> AsrPluginMarketScreen(
+            uiMode = uiState.uiMode,
             onBack = { onPopRoute() }
         )
 

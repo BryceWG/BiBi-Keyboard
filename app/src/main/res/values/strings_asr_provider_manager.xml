@@ -96,6 +96,10 @@
     <string name="asr_provider_manager_hide_confirm_message">Hiding %1$s (%2$s) will also turn off backup recognition. Continue?</string>
     <string name="asr_provider_manager_hide_confirm_action">Hide and turn off backup</string>
     <string name="asr_provider_manager_more_actions">More actions</string>
+    <string name="asr_provider_manager_refresh_icon_cache">Refresh icon cache</string>
+    <string name="asr_provider_manager_icon_cache_refreshed">Icon cache refreshed.</string>
+    <string name="asr_provider_manager_plugin_market">Plugin market</string>
+    <string name="asr_provider_manager_plugin_market_summary">Browse and install plugins from official and custom sources</string>
     <string name="asr_provider_manager_add">Add</string>
     <string name="asr_provider_manager_add_title">Add plugin</string>
     <string name="asr_provider_manager_new_batch_template">New from batch template</string>

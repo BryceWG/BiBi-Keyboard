@@ -8,6 +8,8 @@ import com.brycewg.asrkb.asr.AsrVendorRegistry
 import com.brycewg.asrkb.asr.PcmBatchRecognizer
 import com.brycewg.asrkb.asr.StreamingAsrEngine
 
+private const val SILICONFLOW_FREE_ICON_ASSET = "icons/siliconflow.webp"
+
 internal class NativeProvider(
     override val descriptor: ProviderDescriptor,
     private val vendor: AsrVendor
@@ -37,6 +39,7 @@ internal class NativeProvider(
                 source = ProviderSource.NATIVE_BUILTIN,
                 configUi = ProviderConfigUi.NativeScreen(screenKey = SILICONFLOW_FREE_SCREEN_KEY),
                 displayName = LocalizedText.fromStringRes(R.string.vendor_sf_free),
+                icon = PluginIconSpec(bundledLightAsset = SILICONFLOW_FREE_ICON_ASSET),
                 pickerOrder = SILICONFLOW_FREE_PICKER_ORDER,
                 id = ProviderId.SILICONFLOW_FREE,
                 legacyIds = emptySet()

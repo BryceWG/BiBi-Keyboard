@@ -12,6 +12,7 @@ import com.brycewg.asrkb.asr.provider.DEFAULT_NATIVE_VOICE_EDIT_MAX_SOURCE_BYTES
 import com.brycewg.asrkb.asr.provider.HotwordSyncSpec
 import com.brycewg.asrkb.asr.provider.LocalizedText
 import com.brycewg.asrkb.asr.provider.NativeVoiceEditSpec
+import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderAudioFormat
 import com.brycewg.asrkb.asr.provider.ProviderCapability
 import com.brycewg.asrkb.asr.provider.ProviderDisplayTag
@@ -42,6 +43,7 @@ private const val MANIFEST_EXTRACTION_FILENAME = "plugin_manifest_bootstrap.js"
 private const val MANIFEST_EVALUATION_TIMEOUT_MILLIS = 500L
 private const val MANIFEST_STREAM_FRAME_MIN_MS = 40
 private const val MANIFEST_STREAM_FRAME_MAX_MS = 500
+private const val MAX_PLUGIN_ICON_URL_LENGTH = 2048
 
 private val STRICT_JSON = Json { isLenient = false }
 
@@ -247,6 +249,10 @@ private fun decodeManifestObject(obj: JsonObject): AsrPluginManifest {
     val description = obj["description"]?.let {
         decodeLocalizedText(it, childPath(root, "description"), requireVisible = false)
     }
+    val iconPath = childPath(root, "icon")
+    val icon = obj["icon"]?.let { element ->
+        decodePluginIcon(element, iconPath)
+    }
     val author = obj["author"]?.let { decodeString(it, childPath(root, "author"), allowBlank = true) }
     val homepage = obj["homepage"]?.let { decodeString(it, childPath(root, "homepage"), allowBlank = true) }
     val updateUrl = obj["updateUrl"]?.let { element ->
@@ -390,6 +396,7 @@ private fun decodeManifestObject(obj: JsonObject): AsrPluginManifest {
         legacyIds = legacyIds,
         name = name,
         description = description,
+        icon = icon,
         author = author,
         homepage = homepage,
         updateUrl = updateUrl,
@@ -794,6 +801,36 @@ private fun validateDefaultValue(type: ConfigFieldType, value: ConfigValue, path
     if (!valid) {
         failManifest(path, "does not match the field type '${type.name.lowercase()}'")
     }
+}
+
+private fun decodePluginIcon(element: JsonElement, path: String): PluginIconSpec {
+    if (element is JsonObject) {
+        val lightPath = childPath(path, "light")
+        val lightUrl = decodePluginIconUrl(
+            decodeString(element.required("light", lightPath), lightPath),
+            lightPath
+        )
+        val darkPath = childPath(path, "dark")
+        val darkUrl = element["dark"]?.let { darkElement ->
+            decodePluginIconUrl(decodeString(darkElement, darkPath), darkPath)
+        }
+        return PluginIconSpec(lightUrl = lightUrl, darkUrl = darkUrl)
+    }
+    val lightUrl = decodePluginIconUrl(decodeString(element, path), path)
+    return PluginIconSpec(lightUrl = lightUrl)
+}
+
+private fun decodePluginIconUrl(raw: String, path: String): String {
+    if (raw.length > MAX_PLUGIN_ICON_URL_LENGTH) {
+        failManifest(path, "must be at most $MAX_PLUGIN_ICON_URL_LENGTH characters")
+    }
+    if (raw != raw.trim()) {
+        failManifest(path, "must not contain surrounding whitespace")
+    }
+    if (pluginScriptDownloadUrl(raw) == null) {
+        failManifest(path, "must be a valid HTTPS URL without credentials or fragment")
+    }
+    return raw
 }
 
 private fun decodeNativeVoiceEdit(

@@ -6,6 +6,7 @@ import android.util.Log
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
 import com.brycewg.asrkb.asr.provider.LocalizedText
+import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.asr.provider.ProviderSource
 import com.brycewg.asrkb.plugin.core.writeBytesAtomically
@@ -597,15 +598,78 @@ internal class PluginScriptRepository(
         )
         val sha = normalizeSha256(shaElement)
             ?: failRepository(PluginScriptRepositoryError.INVALID_BUILTIN_INDEX, "Built-in plugin entry #$index sha256 is invalid")
+        val bundledIcon = obj["bundledIcon"]?.let { element ->
+            decodeBundledIcon(element, index)
+        }
+        val effectiveManifest = mergeBundledIcon(manifest, bundledIcon)
         return PluginVersionRecord(
-            providerId = manifest.id,
+            providerId = effectiveManifest.id,
             source = ProviderSource.JS_BUILTIN,
-            version = manifest.version,
+            version = effectiveManifest.version,
             scriptRef = script,
             scriptSha256 = sha,
-            manifest = manifest,
+            manifest = effectiveManifest,
             manifestJson = manifestElement,
-            updateUrl = manifest.updateUrl?.let(::pluginScriptDownloadUrl)
+            updateUrl = effectiveManifest.updateUrl?.let(::pluginScriptDownloadUrl)
+        )
+    }
+
+    private fun decodeBundledIcon(element: JsonElement, index: Int): PluginIconSpec {
+        val obj = element as? JsonObject
+            ?: failRepository(
+                PluginScriptRepositoryError.INVALID_BUILTIN_INDEX,
+                "Built-in plugin entry #$index bundledIcon must be an object"
+            )
+        val light = obj.requireStringField(
+            key = "light",
+            code = PluginScriptRepositoryError.INVALID_BUILTIN_INDEX,
+            message = "Built-in plugin entry #$index bundledIcon requires a light asset"
+        )
+        validateBundledIconAssetPath(light, index, "light")
+        val dark = if (obj.containsKey("dark")) {
+            val value = obj.requireStringField(
+                key = "dark",
+                code = PluginScriptRepositoryError.INVALID_BUILTIN_INDEX,
+                message = "Built-in plugin entry #$index bundledIcon dark asset must be a string"
+            )
+            validateBundledIconAssetPath(value, index, "dark")
+            value
+        } else {
+            null
+        }
+        return PluginIconSpec(
+            bundledLightAsset = light,
+            bundledDarkAsset = dark
+        )
+    }
+
+    private fun validateBundledIconAssetPath(pathValue: String, index: Int, field: String) {
+        val segments = pathValue.split('/')
+        if (pathValue.isBlank() ||
+            segments.size < 2 ||
+            segments.first() != "icons" ||
+            segments.any { !isSafeRelativeAssetSegment(it) }
+        ) {
+            failRepository(
+                PluginScriptRepositoryError.INVALID_BUILTIN_INDEX,
+                "Built-in plugin entry #$index bundledIcon.$field must be a safe relative path under icons/"
+            )
+        }
+    }
+
+    private fun mergeBundledIcon(
+        manifest: AsrPluginManifest,
+        bundled: PluginIconSpec?
+    ): AsrPluginManifest {
+        if (bundled == null) return manifest
+        val remote = manifest.icon
+        return manifest.copy(
+            icon = PluginIconSpec(
+                lightUrl = remote?.lightUrl,
+                darkUrl = remote?.darkUrl,
+                bundledLightAsset = bundled.bundledLightAsset,
+                bundledDarkAsset = bundled.bundledDarkAsset
+            )
         )
     }
 

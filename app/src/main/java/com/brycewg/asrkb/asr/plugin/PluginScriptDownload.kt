@@ -21,6 +21,8 @@ internal fun pluginScriptDownloadUrl(value: String): HttpUrl? = value.trim()
 
 internal class PluginDownloadTooLargeException : IOException()
 
+internal class PluginScriptHashMismatchException : IOException()
+
 internal object PluginScriptDownload {
     private val client = OkHttpClient.Builder()
         .followRedirects(false)
@@ -30,6 +32,18 @@ internal object PluginScriptDownload {
 
     suspend fun read(url: HttpUrl): String = readBytes(Request.Builder().url(url).build())
         .decodeToString(throwOnInvalidSequence = true)
+
+    /**
+     * Downloads a plugin script and rejects content whose SHA-256 differs from [expectedSha256]
+     * before any manifest parsing or repository write can happen.
+     */
+    suspend fun readVerified(url: HttpUrl, expectedSha256: String): String {
+        val bytes = readBytes(Request.Builder().url(url).build())
+        if (sha256Hex(bytes) != expectedSha256) {
+            throw PluginScriptHashMismatchException()
+        }
+        return bytes.decodeToString(throwOnInvalidSequence = true)
+    }
 
     private suspend fun readBytes(request: Request): ByteArray = suspendCancellableCoroutine { continuation ->
         val call = client.newCall(request)

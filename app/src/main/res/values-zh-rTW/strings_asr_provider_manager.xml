@@ -96,6 +96,10 @@
     <string name="asr_provider_manager_hide_confirm_message">隱藏 %1$s（%2$s）將同時關閉備用辨識，是否繼續？</string>
     <string name="asr_provider_manager_hide_confirm_action">隱藏並關閉備用</string>
     <string name="asr_provider_manager_more_actions">更多操作</string>
+    <string name="asr_provider_manager_refresh_icon_cache">重新整理圖示快取</string>
+    <string name="asr_provider_manager_icon_cache_refreshed">圖示快取已重新整理。</string>
+    <string name="asr_provider_manager_plugin_market">外掛市場</string>
+    <string name="asr_provider_manager_plugin_market_summary">瀏覽並安裝官方及自訂市場外掛</string>
     <string name="asr_provider_manager_add">新增</string>
     <string name="asr_provider_manager_add_title">新增外掛</string>
     <string name="asr_provider_manager_new_batch_template">從批次處理範本新增</string>

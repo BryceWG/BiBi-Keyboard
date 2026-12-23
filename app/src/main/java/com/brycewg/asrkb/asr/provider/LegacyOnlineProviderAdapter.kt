@@ -155,6 +155,7 @@ internal fun AsrVendorDescriptor.toProviderDescriptor(
     source: ProviderSource,
     configUi: ProviderConfigUi,
     displayName: LocalizedText? = null,
+    icon: PluginIconSpec? = null,
     pickerOrder: Int? = null,
     id: ProviderId? = null,
     legacyIds: Set<String>? = null
@@ -164,6 +165,7 @@ internal fun AsrVendorDescriptor.toProviderDescriptor(
         id = resolvedId,
         legacyIds = legacyIds ?: this.legacyIds,
         displayName = displayName ?: LocalizedText.fromStringRes(displayNameResId),
+        icon = icon,
         version = LEGACY_PROVIDER_VERSION,
         source = source,
         hasBuiltinBaseline = false,

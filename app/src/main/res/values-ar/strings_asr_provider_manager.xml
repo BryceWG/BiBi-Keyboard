@@ -96,6 +96,10 @@
     <string name="asr_provider_manager_hide_confirm_message">سيؤدي إخفاء %1$s (%2$s) إلى إيقاف التعرّف الاحتياطي أيضًا. هل تريد المتابعة؟</string>
     <string name="asr_provider_manager_hide_confirm_action">إخفاء وإيقاف النسخ الاحتياطي</string>
     <string name="asr_provider_manager_more_actions">مزيد من الإجراءات</string>
+    <string name="asr_provider_manager_refresh_icon_cache">تحديث ذاكرة الأيقونات المؤقتة</string>
+    <string name="asr_provider_manager_icon_cache_refreshed">تم تحديث ذاكرة الأيقونات المؤقتة.</string>
+    <string name="asr_provider_manager_plugin_market">سوق الإضافات</string>
+    <string name="asr_provider_manager_plugin_market_summary">تصفح الإضافات وثبّتها من المصادر الرسمية والمخصصة</string>
     <string name="asr_provider_manager_add">إضافة</string>
     <string name="asr_provider_manager_add_title">إضافة إضافة</string>
     <string name="asr_provider_manager_new_batch_template">إنشاء من قالب الدفعات</string>

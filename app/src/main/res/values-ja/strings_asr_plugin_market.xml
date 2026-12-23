@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asr_plugin_market_title">プラグインマーケット</string>
+    <string name="asr_plugin_market_refresh">更新</string>
+    <string name="asr_plugin_market_refreshing">マーケットを更新中…</string>
+    <string name="asr_plugin_market_manage_sources">マーケットソースを管理</string>
+    <string name="asr_plugin_market_sources_title">マーケットソース</string>
+    <string name="asr_plugin_market_sources_builtin">組み込み</string>
+    <string name="asr_plugin_market_sources_delete">ソースを削除</string>
+    <string name="asr_plugin_market_sources_add_title">カスタムマーケットを追加</string>
+    <string name="asr_plugin_market_sources_name_label">ソース名（任意）</string>
+    <string name="asr_plugin_market_sources_url_label">マーケットインデックス HTTPS URL</string>
+    <string name="asr_plugin_market_sources_url_placeholder">https://example.com/market-index.json</string>
+    <string name="asr_plugin_market_sources_add">マーケットソースを追加</string>
+    <string name="asr_plugin_market_sources_error_invalid_url">認証情報やフラグメントを含まない有効な HTTPS URL を入力してください。</string>
+    <string name="asr_plugin_market_sources_error_duplicate_url">このマーケットソースはすでに追加されています。</string>
+    <string name="asr_plugin_market_sources_error_invalid_name">ソース名が無効です。</string>
+    <string name="asr_plugin_market_sources_error_builtin_immutable">公式マーケットソースは削除できませんが、無効化はできます。</string>
+    <string name="asr_plugin_market_sources_error_not_found">そのマーケットソースは存在しません。</string>
+    <string name="asr_plugin_market_sources_error_write_failed">マーケットソースを保存できませんでした。</string>
+    <string name="asr_plugin_market_no_enabled_sources">有効なマーケットソースがありません。</string>
+    <string name="asr_plugin_market_no_enabled_sources_hint">ソースを有効にするか、カスタム HTTPS マーケットを追加してプラグインを参照してください。</string>
+    <string name="asr_plugin_market_search_placeholder">プラグインを検索</string>
+    <string name="asr_plugin_market_filter_all">すべて</string>
+    <string name="asr_plugin_market_filter_online">オンライン</string>
+    <string name="asr_plugin_market_filter_local">ローカル</string>
+    <string name="asr_plugin_market_filter_not_installed">未インストール</string>
+    <string name="asr_plugin_market_filter_updatable">更新あり</string>
+    <string name="asr_plugin_market_loading">マーケットを読み込み中…</string>
+    <string name="asr_plugin_market_load_failed">プラグインマーケットを読み込めませんでした。</string>
+    <string name="asr_plugin_market_error_network">ネットワークを利用できないか、マーケットインデックスを取得できませんでした。</string>
+    <string name="asr_plugin_market_error_too_large">マーケットインデックスが大きすぎます。</string>
+    <string name="asr_plugin_market_error_invalid_index">マーケットインデックスが無効か、未対応のスキーマです。</string>
+    <string name="asr_plugin_market_retry">再試行</string>
+    <string name="asr_plugin_market_empty">このマーケットにはまだプラグインがありません。</string>
+    <string name="asr_plugin_market_no_matches">現在の検索やフィルターに一致するプラグインはありません。</string>
+    <string name="asr_plugin_market_from_cache">キャッシュされたマーケットデータを表示中</string>
+    <string name="asr_plugin_market_action_install">インストール</string>
+    <string name="asr_plugin_market_action_update">更新</string>
+    <string name="asr_plugin_market_action_installed">インストール済み</string>
+    <string name="asr_plugin_market_action_requires_app_update">アプリを更新</string>
+    <string name="asr_plugin_market_meta">v%1$s · %2$s</string>
+    <string name="asr_plugin_market_author">作成者：%1$s</string>
+    <string name="asr_plugin_market_error_hash_mismatch">プラグインの整合性検証に失敗しました。ダウンロード内容がマーケットのチェックサムと一致しません。</string>
+    <string name="asr_plugin_market_error_download_failed">プラグインスクリプトをダウンロードできませんでした。</string>
+    <string name="asr_plugin_market_error_provider_mismatch">ダウンロードしたスクリプトがこのマーケット項目と一致しません。</string>
+</resources>

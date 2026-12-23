@@ -28,6 +28,7 @@ import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.plugin.sensitiveCredentialFieldKeys
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.LocalizedText
+import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderCapability
 import com.brycewg.asrkb.asr.provider.ProviderDescriptor
 import com.brycewg.asrkb.asr.provider.ProviderId
@@ -108,6 +109,7 @@ internal data class AsrProviderManagerItem(
     val providerId: ProviderId,
     val displayName: LocalizedText,
     val description: LocalizedText?,
+    val icon: PluginIconSpec? = null,
     val version: String,
     val source: ProviderSource,
     val origin: AsrProviderManagerOrigin,
@@ -424,7 +426,7 @@ internal class AsrProviderManagerViewModel(
                 }
             }
             val installed = replacing ?: existingPlugin
-            val pendingInstall = candidate.toPendingInstall(updateUrl?.host, installed)
+            val pendingInstall = candidate.toProviderManagerPendingInstall(updateUrl?.host, installed)
             pendingCandidate = PendingPluginInstall(
                 candidate = candidate,
                 updateUrl = updateUrl,
@@ -776,25 +778,6 @@ internal class AsrProviderManagerViewModel(
         )
     }
 
-    private fun PluginInstallCandidate.toPendingInstall(
-        downloadHost: String?,
-        installed: PluginScriptEntry?
-    ): AsrProviderManagerPendingInstall = AsrProviderManagerPendingInstall(
-        providerId = providerId,
-        displayName = manifest.name,
-        version = version,
-        allowedDomains = manifest.allowedDomains,
-        allowUserConfiguredEndpointHost = manifest.allowUserConfiguredEndpointHost,
-        downloadHost = downloadHost,
-        installedVersion = installed?.version,
-        previousAllowedDomains = installed?.manifest?.allowedDomains.orEmpty(),
-        previousAllowUserConfiguredEndpointHost = installed?.manifest?.allowUserConfiguredEndpointHost == true,
-        credentialFieldKeys = manifest.sensitiveCredentialFieldKeys(),
-        previousCredentialFieldKeys = installed?.manifest?.sensitiveCredentialFieldKeys().orEmpty(),
-        previousUpdateUrl = previousUpdateUrl ?: installed?.updateUrl,
-        declaredUpdateUrl = declaredUpdateUrl
-    )
-
     private fun readScriptSourceFromUri(context: Context, uri: Uri): ImportSourceResult {
         val input = context.contentResolver.openInputStream(uri) ?: return ImportSourceResult.Failed
         return input.use { stream ->
@@ -903,6 +886,7 @@ internal class AsrProviderManagerViewModel(
                 providerId = id,
                 displayName = displayName,
                 description = description,
+                icon = icon,
                 version = version,
                 source = source,
                 origin = originFor(source, hasBuiltinBaseline),
@@ -945,6 +929,7 @@ internal class AsrProviderManagerViewModel(
                 providerId = providerId,
                 displayName = manifest.name,
                 description = manifest.description,
+                icon = manifest.icon ?: descriptor?.icon,
                 version = version,
                 source = source,
                 origin = originFor(source, hasBaseline),
@@ -984,6 +969,25 @@ internal class AsrProviderManagerViewModel(
         }
     }
 }
+
+internal fun PluginInstallCandidate.toProviderManagerPendingInstall(
+    downloadHost: String?,
+    installed: PluginScriptEntry?
+): AsrProviderManagerPendingInstall = AsrProviderManagerPendingInstall(
+    providerId = providerId,
+    displayName = manifest.name,
+    version = version,
+    allowedDomains = manifest.allowedDomains,
+    allowUserConfiguredEndpointHost = manifest.allowUserConfiguredEndpointHost,
+    downloadHost = downloadHost,
+    installedVersion = installed?.version,
+    previousAllowedDomains = installed?.manifest?.allowedDomains.orEmpty(),
+    previousAllowUserConfiguredEndpointHost = installed?.manifest?.allowUserConfiguredEndpointHost == true,
+    credentialFieldKeys = manifest.sensitiveCredentialFieldKeys(),
+    previousCredentialFieldKeys = installed?.manifest?.sensitiveCredentialFieldKeys().orEmpty(),
+    previousUpdateUrl = previousUpdateUrl ?: installed?.updateUrl,
+    declaredUpdateUrl = declaredUpdateUrl
+)
 
 internal object PluginInstallErrorUiMapper {
     fun isProviderConflict(code: PluginScriptRepositoryError): Boolean = when (code) {

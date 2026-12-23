@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asr_plugin_market_title">Plugin market</string>
+    <string name="asr_plugin_market_refresh">Refresh</string>
+    <string name="asr_plugin_market_refreshing">Refreshing market…</string>
+    <string name="asr_plugin_market_manage_sources">Manage market sources</string>
+    <string name="asr_plugin_market_sources_title">Market sources</string>
+    <string name="asr_plugin_market_sources_builtin">Built-in</string>
+    <string name="asr_plugin_market_sources_delete">Delete source</string>
+    <string name="asr_plugin_market_sources_add_title">Add custom market</string>
+    <string name="asr_plugin_market_sources_name_label">Source name (optional)</string>
+    <string name="asr_plugin_market_sources_url_label">Market index HTTPS URL</string>
+    <string name="asr_plugin_market_sources_url_placeholder">https://example.com/market-index.json</string>
+    <string name="asr_plugin_market_sources_add">Add market source</string>
+    <string name="asr_plugin_market_sources_error_invalid_url">Enter a valid HTTPS URL without credentials or a fragment.</string>
+    <string name="asr_plugin_market_sources_error_duplicate_url">This market source has already been added.</string>
+    <string name="asr_plugin_market_sources_error_invalid_name">The source name is invalid.</string>
+    <string name="asr_plugin_market_sources_error_builtin_immutable">The official market source can’t be deleted, but it can be disabled.</string>
+    <string name="asr_plugin_market_sources_error_not_found">That market source no longer exists.</string>
+    <string name="asr_plugin_market_sources_error_write_failed">Couldn’t save market sources.</string>
+    <string name="asr_plugin_market_no_enabled_sources">No market sources are enabled.</string>
+    <string name="asr_plugin_market_no_enabled_sources_hint">Enable a source or add a custom HTTPS market to browse plugins.</string>
+    <string name="asr_plugin_market_search_placeholder">Search plugins</string>
+    <string name="asr_plugin_market_filter_all">All</string>
+    <string name="asr_plugin_market_filter_online">Online</string>
+    <string name="asr_plugin_market_filter_local">Local</string>
+    <string name="asr_plugin_market_filter_not_installed">Not installed</string>
+    <string name="asr_plugin_market_filter_updatable">Updates</string>
+    <string name="asr_plugin_market_loading">Loading market…</string>
+    <string name="asr_plugin_market_load_failed">Couldn’t load the plugin market.</string>
+    <string name="asr_plugin_market_error_network">Network unavailable or the market index couldn’t be downloaded.</string>
+    <string name="asr_plugin_market_error_too_large">The market index is too large.</string>
+    <string name="asr_plugin_market_error_invalid_index">The market index is invalid or uses an unsupported schema.</string>
+    <string name="asr_plugin_market_retry">Retry</string>
+    <string name="asr_plugin_market_empty">This market has no plugins yet.</string>
+    <string name="asr_plugin_market_no_matches">No plugins match the current search or filter.</string>
+    <string name="asr_plugin_market_from_cache">Showing cached market data</string>
+    <string name="asr_plugin_market_action_install">Install</string>
+    <string name="asr_plugin_market_action_update">Update</string>
+    <string name="asr_plugin_market_action_installed">Installed</string>
+    <string name="asr_plugin_market_action_requires_app_update">Update app</string>
+    <string name="asr_plugin_market_meta">v%1$s · %2$s</string>
+    <string name="asr_plugin_market_author">By %1$s</string>
+    <string name="asr_plugin_market_error_hash_mismatch">Plugin integrity verification failed. The download doesn’t match the market checksum.</string>
+    <string name="asr_plugin_market_error_download_failed">Couldn’t download the plugin script.</string>
+    <string name="asr_plugin_market_error_provider_mismatch">The downloaded script doesn’t match this marketplace entry.</string>
+</resources>

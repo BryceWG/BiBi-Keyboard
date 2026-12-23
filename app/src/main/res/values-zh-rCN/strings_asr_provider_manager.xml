@@ -96,6 +96,10 @@
     <string name="asr_provider_manager_hide_confirm_message">隐藏 %1$s（%2$s）将同时关闭备用识别，是否继续？</string>
     <string name="asr_provider_manager_hide_confirm_action">隐藏并关闭备用</string>
     <string name="asr_provider_manager_more_actions">更多操作</string>
+    <string name="asr_provider_manager_refresh_icon_cache">刷新图标缓存</string>
+    <string name="asr_provider_manager_icon_cache_refreshed">图标缓存已刷新。</string>
+    <string name="asr_provider_manager_plugin_market">插件市场</string>
+    <string name="asr_provider_manager_plugin_market_summary">浏览并安装官方及自定义市场插件</string>
     <string name="asr_provider_manager_add">添加</string>
     <string name="asr_provider_manager_add_title">添加插件</string>
     <string name="asr_provider_manager_new_batch_template">从批处理模板新建</string>

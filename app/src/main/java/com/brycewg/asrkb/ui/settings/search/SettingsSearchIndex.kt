@@ -318,6 +318,15 @@ object SettingsSearchIndex {
             "插件",
             "供应商管理"
         )
+        add(
+            DeclarativeEntry(
+                titleRes = R.string.asr_plugin_market_title,
+                screenTitleRes = R.string.title_asr_settings,
+                route = BibiSettingsRoute.AsrPluginMarket,
+                sectionTitleRes = R.string.asr_provider_manager_section,
+                keywords = listOf("plugin", "plugins", "market", "插件", "插件市场", "市场")
+            )
+        )
         item(R.string.label_asr_vendor, R.string.label_asr_vendor, "recommendation", "language", "推荐", "语言", "星标")
         item(
             R.string.local_model_section_title,

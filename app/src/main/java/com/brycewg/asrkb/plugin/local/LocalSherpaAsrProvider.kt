@@ -466,6 +466,7 @@ internal fun AsrPluginManifest.toLocalProviderDescriptor(
         legacyIds = legacyIds.mapTo(linkedSetOf()) { it.value },
         displayName = name,
         description = description,
+        icon = icon,
         version = version,
         source = source,
         hasBuiltinBaseline = hasBuiltinBaseline,

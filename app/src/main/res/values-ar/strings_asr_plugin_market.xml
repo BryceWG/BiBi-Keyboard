@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asr_plugin_market_title">سوق الإضافات</string>
+    <string name="asr_plugin_market_refresh">تحديث</string>
+    <string name="asr_plugin_market_refreshing">جارٍ تحديث السوق…</string>
+    <string name="asr_plugin_market_manage_sources">إدارة مصادر السوق</string>
+    <string name="asr_plugin_market_sources_title">مصادر السوق</string>
+    <string name="asr_plugin_market_sources_builtin">مدمج</string>
+    <string name="asr_plugin_market_sources_delete">حذف المصدر</string>
+    <string name="asr_plugin_market_sources_add_title">إضافة سوق مخصص</string>
+    <string name="asr_plugin_market_sources_name_label">اسم المصدر (اختياري)</string>
+    <string name="asr_plugin_market_sources_url_label">عنوان URL لـ HTTPS لفهرس السوق</string>
+    <string name="asr_plugin_market_sources_url_placeholder">https://example.com/market-index.json</string>
+    <string name="asr_plugin_market_sources_add">إضافة مصدر سوق</string>
+    <string name="asr_plugin_market_sources_error_invalid_url">أدخل عنوان URL صالحًا بصيغة HTTPS بدون بيانات اعتماد أو جزء.</string>
+    <string name="asr_plugin_market_sources_error_duplicate_url">تمت إضافة مصدر السوق هذا بالفعل.</string>
+    <string name="asr_plugin_market_sources_error_invalid_name">اسم المصدر غير صالح.</string>
+    <string name="asr_plugin_market_sources_error_builtin_immutable">لا يمكن حذف مصدر السوق الرسمي، لكن يمكن تعطيله.</string>
+    <string name="asr_plugin_market_sources_error_not_found">مصدر السوق هذا لم يعد موجودًا.</string>
+    <string name="asr_plugin_market_sources_error_write_failed">تعذر حفظ مصادر السوق.</string>
+    <string name="asr_plugin_market_no_enabled_sources">لا توجد مصادر سوق مفعّلة.</string>
+    <string name="asr_plugin_market_no_enabled_sources_hint">فعّل مصدرًا أو أضف سوق HTTPS مخصصًا لتصفح الإضافات.</string>
+    <string name="asr_plugin_market_search_placeholder">البحث في الإضافات</string>
+    <string name="asr_plugin_market_filter_all">الكل</string>
+    <string name="asr_plugin_market_filter_online">عبر الإنترنت</string>
+    <string name="asr_plugin_market_filter_local">محلي</string>
+    <string name="asr_plugin_market_filter_not_installed">غير مثبت</string>
+    <string name="asr_plugin_market_filter_updatable">تحديثات</string>
+    <string name="asr_plugin_market_loading">جارٍ تحميل السوق…</string>
+    <string name="asr_plugin_market_load_failed">تعذر تحميل سوق الإضافات.</string>
+    <string name="asr_plugin_market_error_network">الشبكة غير متاحة أو تعذر تنزيل فهرس السوق.</string>
+    <string name="asr_plugin_market_error_too_large">فهرس السوق كبير جدًا.</string>
+    <string name="asr_plugin_market_error_invalid_index">فهرس السوق غير صالح أو يستخدم مخططًا غير مدعوم.</string>
+    <string name="asr_plugin_market_retry">إعادة المحاولة</string>
+    <string name="asr_plugin_market_empty">لا يحتوي هذا السوق على إضافات بعد.</string>
+    <string name="asr_plugin_market_no_matches">لا توجد إضافات تطابق البحث أو عامل التصفية الحالي.</string>
+    <string name="asr_plugin_market_from_cache">يعرض بيانات السوق المخزنة مؤقتًا</string>
+    <string name="asr_plugin_market_action_install">تثبيت</string>
+    <string name="asr_plugin_market_action_update">تحديث</string>
+    <string name="asr_plugin_market_action_installed">مثبت</string>
+    <string name="asr_plugin_market_action_requires_app_update">حدّث التطبيق</string>
+    <string name="asr_plugin_market_meta">v%1$s · %2$s</string>
+    <string name="asr_plugin_market_author">بواسطة %1$s</string>
+    <string name="asr_plugin_market_error_hash_mismatch">فشل التحقق من سلامة الإضافة. المحتوى المنزّل لا يطابق المجموع الاختباري للسوق.</string>
+    <string name="asr_plugin_market_error_download_failed">تعذر تنزيل نص الإضافة البرمجي.</string>
+    <string name="asr_plugin_market_error_provider_mismatch">النص البرمجي المنزّل لا يطابق هذا العنصر في السوق.</string>
+</resources>

@@ -157,6 +157,12 @@ class SettingsHostViewModel(
                     route
                 )
 
+                BibiSettingsRoute.AsrPluginMarket -> listOf(
+                    BibiSettingsRoute.Home,
+                    BibiSettingsRoute.Asr,
+                    route
+                )
+
                 else -> listOf(BibiSettingsRoute.Home, route)
             }
         )
@@ -181,6 +187,7 @@ class SettingsHostViewModel(
         BibiSettingsRoute.Asr,
         BibiSettingsRoute.AsrProviderManager,
         is BibiSettingsRoute.AsrPluginEditor,
+        BibiSettingsRoute.AsrPluginMarket,
         BibiSettingsRoute.Ai,
         BibiSettingsRoute.Translation,
         BibiSettingsRoute.PromptSelection,

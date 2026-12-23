@@ -63,6 +63,10 @@ sealed interface BibiSettingsRoute {
         override val id: String = "asr_plugin_editor"
     }
 
+    data object AsrPluginMarket : BibiSettingsRoute {
+        override val id: String = "asr_plugin_market"
+    }
+
     data object Translation : BibiSettingsRoute {
         override val id: String = "translation"
     }
@@ -124,6 +128,7 @@ sealed interface BibiSettingsRoute {
             FloatingMenuEditor.id -> FloatingMenuEditor
             Asr.id -> Asr
             AsrProviderManager.id -> AsrProviderManager
+            AsrPluginMarket.id -> AsrPluginMarket
             Ai.id -> Ai
             Translation.id -> Translation
             PromptSelection.id -> PromptSelection

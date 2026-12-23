@@ -7,6 +7,7 @@ import com.brycewg.asrkb.asr.provider.ConfigValue
 import com.brycewg.asrkb.asr.provider.HotwordSyncSpec
 import com.brycewg.asrkb.asr.provider.LocalizedText
 import com.brycewg.asrkb.asr.provider.NativeVoiceEditSpec
+import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderAudioFormat
 import com.brycewg.asrkb.asr.provider.ProviderCapability
 import com.brycewg.asrkb.asr.provider.ProviderDisplayTag
@@ -128,6 +129,7 @@ internal data class AsrPluginManifest(
     val legacyIds: List<ProviderId> = emptyList(),
     val name: LocalizedText,
     val description: LocalizedText? = null,
+    val icon: PluginIconSpec? = null,
     val author: String? = null,
     val homepage: String? = null,
     val updateUrl: String? = null,

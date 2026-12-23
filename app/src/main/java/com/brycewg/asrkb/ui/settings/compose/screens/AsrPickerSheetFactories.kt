@@ -7,6 +7,7 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AsrVendorRecommendations
@@ -16,6 +17,7 @@ import com.brycewg.asrkb.asr.isAsrVendorConfigured
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.ConfigFieldSpec
 import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderConfigStore
 import com.brycewg.asrkb.asr.provider.ProviderConfigUi
 import com.brycewg.asrkb.asr.provider.ProviderDescriptor
@@ -29,6 +31,7 @@ import com.brycewg.asrkb.plugin.local.localSherpaModelStatus
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.AsrVendorTag
 import com.brycewg.asrkb.ui.AsrVendorUi
+import com.brycewg.asrkb.ui.settings.compose.components.ProviderIconBadge
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceGroup
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceItem
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheetState
@@ -117,6 +120,8 @@ internal fun sfPaidAsrModelChoiceSheetState(
 private data class ProviderChoiceCandidate(
     val providerId: ProviderId,
     val title: String,
+    val icon: PluginIconSpec?,
+    val isLocal: Boolean,
     val tags: List<SettingsChoiceTag>,
     val recommended: Boolean,
     val configured: Boolean
@@ -186,7 +191,15 @@ private fun asrProviderChoiceSheetState(
             title = candidate.title,
             originalIndex = index,
             recommended = candidate.recommended,
-            tags = candidate.tags
+            tags = candidate.tags,
+            leadingIcon = { mode ->
+                ProviderIconBadge(
+                    uiMode = mode,
+                    icon = candidate.icon,
+                    isLocal = candidate.isLocal,
+                    size = 32.dp
+                )
+            }
         )
     }
     fun groupItems(configured: Boolean): List<SettingsChoiceItem> {
@@ -237,6 +250,8 @@ private fun providerChoiceCandidates(
                         providerId = descriptor.id,
                         title = descriptor.displayName.resolveLocalizedText(context)
                             .ifBlank { descriptor.id.value },
+                        icon = descriptor.icon,
+                        isLocal = descriptor.isLocalSherpaProvider,
                         tags = AsrVendorUi.tags(descriptor).toChoiceTags(context),
                         recommended = isProviderRecommended(
                             descriptor.id,
@@ -260,6 +275,8 @@ private fun providerChoiceCandidates(
                         providerId = descriptor.id,
                         title = descriptor.displayName.resolveLocalizedText(context)
                             .ifBlank { AsrVendorUi.name(context, vendor) },
+                        icon = descriptor.icon,
+                        isLocal = descriptor.isLocalSherpaProvider,
                         tags = AsrVendorUi.tags(descriptor).toChoiceTags(context),
                         recommended = isProviderRecommended(descriptor.id, true, recommendedVendors),
                         configured = configured

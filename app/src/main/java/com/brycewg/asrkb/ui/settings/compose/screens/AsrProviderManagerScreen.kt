@@ -8,6 +8,7 @@
 package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -25,15 +26,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +88,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AsrVendorRecommendations
+import com.brycewg.asrkb.asr.plugin.PluginIconCache
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.Prefs
@@ -90,6 +96,7 @@ import com.brycewg.asrkb.store.parseProviderIdOrNull
 import com.brycewg.asrkb.ui.AsrRecommendationLanguages
 import com.brycewg.asrkb.ui.settings.compose.components.AsrRecommendationStar
 import com.brycewg.asrkb.ui.settings.compose.components.ChoiceTags
+import com.brycewg.asrkb.ui.settings.compose.components.ProviderIconBadge
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceGroup
@@ -114,6 +121,7 @@ import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.state.rememberAsrRecommendationLanguageState
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
@@ -153,6 +161,7 @@ private enum class ProviderManagerFilter {
 internal fun AsrProviderManagerScreen(
     uiMode: BibiUiMode,
     onBack: () -> Unit,
+    onOpenPluginMarket: () -> Unit,
     onOpenPluginEditor: (AsrPluginEditorMode, ProviderId?) -> Unit
 ) {
     val context = LocalContext.current
@@ -177,6 +186,7 @@ internal fun AsrProviderManagerScreen(
     var confirmAction by remember { mutableStateOf<AsrProviderManagerConfirmAction?>(null) }
     var blockedDelete by remember { mutableStateOf<AsrProviderManagerDeleteBlock?>(null) }
     var activeFilter by rememberSaveable { mutableStateOf(ProviderManagerFilter.ALL) }
+    val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(registryRevision, languageState.selectedTag) {
@@ -347,6 +357,17 @@ internal fun AsrProviderManagerScreen(
         }
     }
 
+    fun refreshIconCache(item: AsrProviderManagerItem) {
+        coroutineScope.launch {
+            PluginIconCache.refreshIcon(context, item.icon)
+            Toast.makeText(
+                context,
+                R.string.asr_provider_manager_icon_cache_refreshed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     SettingsDetailScaffold(
         uiMode = uiMode,
         titleRes = R.string.asr_provider_manager_title,
@@ -427,6 +448,12 @@ internal fun AsrProviderManagerScreen(
                         ProviderManagerFilter.LOCAL -> state.userPlugins.filter { it.isLocal }
                         ProviderManagerFilter.ENABLED -> state.userPlugins.filter { it.providerId !in state.hiddenProviderIds }
                     }
+                    item("plugin_market_entry") {
+                        ProviderManagerMarketEntry(
+                            uiMode = uiMode,
+                            onClick = onOpenPluginMarket
+                        )
+                    }
                     item("filters") {
                         ProviderManagerFilterRow(
                             uiMode = uiMode,
@@ -459,6 +486,7 @@ internal fun AsrProviderManagerScreen(
                                 onExport = ::requestExport,
                                 onRestore = { confirmAction = AsrProviderManagerConfirmAction.Restore(it) },
                                 onDelete = ::requestDelete,
+                                onRefreshIcon = ::refreshIconCache,
                                 onToggleHidden = { viewModel.toggleProviderHidden(it.providerId) }
                             )
                         }
@@ -488,6 +516,7 @@ internal fun AsrProviderManagerScreen(
                                 onExport = ::requestExport,
                                 onRestore = { confirmAction = AsrProviderManagerConfirmAction.Restore(it) },
                                 onDelete = ::requestDelete,
+                                onRefreshIcon = ::refreshIconCache,
                                 onToggleHidden = { viewModel.toggleProviderHidden(it.providerId) }
                             )
                         }
@@ -521,6 +550,7 @@ internal fun AsrProviderManagerScreen(
                                 onExport = ::requestExport,
                                 onRestore = { confirmAction = AsrProviderManagerConfirmAction.Restore(it) },
                                 onDelete = ::requestDelete,
+                                onRefreshIcon = ::refreshIconCache,
                                 onToggleHidden = { viewModel.toggleProviderHidden(it.providerId) }
                             )
                         }
@@ -1117,6 +1147,113 @@ private fun ProviderManagerLoadFailed(
 }
 
 @Composable
+private fun ProviderManagerMarketEntry(
+    uiMode: BibiUiMode,
+    onClick: () -> Unit
+) {
+    val hapticTap = LocalSettingsHapticTap.current
+    val title = stringResource(R.string.asr_provider_manager_plugin_market)
+    val summary = stringResource(R.string.asr_provider_manager_plugin_market_summary)
+    val click = {
+        hapticTap()
+        onClick()
+    }
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            when (uiMode) {
+                BibiUiMode.Material -> Icon(
+                    imageVector = Icons.Rounded.Storefront,
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                BibiUiMode.Miuix -> MiuixIcon(
+                    imageVector = Icons.Rounded.Storefront,
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp),
+                    tint = MiuixTheme.colorScheme.primary
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                when (uiMode) {
+                    BibiUiMode.Material -> Text(
+                        text = title,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    BibiUiMode.Miuix -> MiuixText(
+                        text = title,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MiuixTheme.textStyles.body1
+                    )
+                }
+                when (uiMode) {
+                    BibiUiMode.Material -> Text(
+                        text = summary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    BibiUiMode.Miuix -> MiuixText(
+                        text = summary,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.footnote1
+                    )
+                }
+            }
+            when (uiMode) {
+                BibiUiMode.Material -> Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                BibiUiMode.Miuix -> MiuixIcon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
+        }
+    }
+    when (uiMode) {
+        BibiUiMode.Material -> Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = click),
+            shape = RoundedCornerShape(SettingsLayoutMetrics.MaterialSectionShape),
+            color = MaterialTheme.colorScheme.surfaceColorAtElevation(
+                SettingsLayoutMetrics.MaterialSectionElevation
+            ),
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ) {
+            content()
+        }
+
+        BibiUiMode.Miuix -> MiuixCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = click)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun ProviderManagerToolbarAction(
     uiMode: BibiUiMode,
     icon: ImageVector,
@@ -1160,6 +1297,7 @@ private fun ProviderManagerGroupSection(
     onExport: (AsrProviderManagerItem) -> Unit,
     onRestore: (AsrProviderManagerItem) -> Unit,
     onDelete: (AsrProviderManagerItem) -> Unit,
+    onRefreshIcon: (AsrProviderManagerItem) -> Unit,
     onToggleHidden: (AsrProviderManagerItem) -> Unit
 ) {
     val drag = remember(items) { ProviderManagerRowReorder() }
@@ -1289,6 +1427,7 @@ private fun ProviderManagerGroupSection(
                             onExport = { onExport(item) },
                             onRestore = { onRestore(item) },
                             onDelete = { onDelete(item) },
+                            onRefreshIcon = { onRefreshIcon(item) },
                             onToggleHidden = { onToggleHidden(item) }
                         )
                         if (index < items.lastIndex) {
@@ -1358,6 +1497,7 @@ private fun ProviderManagerRow(
     onExport: () -> Unit,
     onRestore: () -> Unit,
     onDelete: () -> Unit,
+    onRefreshIcon: () -> Unit,
     onToggleHidden: () -> Unit
 ) {
     val name = item.displayName.resolveLocalizedText().ifBlank { item.providerId.value }
@@ -1370,7 +1510,8 @@ private fun ProviderManagerRow(
     val canExport = item.isJsPlugin
     val canRestore = item.origin == AsrProviderManagerOrigin.BUILTIN_USER_VERSION
     val canDelete = item.origin == AsrProviderManagerOrigin.USER_INSTALLED
-    val hasActions = canEdit || canClone || canExport || canRestore || canDelete
+    val canRefreshIcon = item.icon?.let { it.lightUrl != null || it.darkUrl != null } == true
+    val hasActions = canEdit || canClone || canExport || canRestore || canDelete || canRefreshIcon
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1378,7 +1519,7 @@ private fun ProviderManagerRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .weight(1f)
                 .then(detailsModifier)
@@ -1387,76 +1528,87 @@ private fun ProviderManagerRow(
                     top = ProviderManagerRowVerticalPadding,
                     bottom = ProviderManagerRowVerticalPadding
                 ),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ProviderIconBadge(
+                uiMode = uiMode,
+                icon = item.icon,
+                isLocal = item.isLocal
+            )
+            Column(
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                ProviderNameText(
-                    uiMode = uiMode,
-                    text = name
-                )
-                if (isRecommended) {
-                    AsrRecommendationStar(uiMode)
-                }
-                if (isPrimary) {
-                    ProviderManagerBadge(
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ProviderNameText(
                         uiMode = uiMode,
-                        text = stringResource(R.string.asr_provider_manager_badge_primary),
-                        style = ProviderManagerBadgeStyle.PRIMARY
+                        text = name
                     )
-                }
-                if (isEnabledBackup) {
-                    ProviderManagerBadge(
-                        uiMode = uiMode,
-                        text = stringResource(R.string.asr_provider_manager_badge_backup),
-                        style = ProviderManagerBadgeStyle.BACKUP
-                    )
-                }
-                if (item.origin == AsrProviderManagerOrigin.BUILTIN_USER_VERSION) {
-                    ProviderManagerBadge(
-                        uiMode = uiMode,
-                        text = stringResource(R.string.asr_provider_manager_badge_user_version),
-                        style = ProviderManagerBadgeStyle.NEUTRAL
-                    )
-                }
-                if (item.isLocal && item.localSupported == false) {
-                    ProviderManagerBadge(
-                        uiMode = uiMode,
-                        text = stringResource(R.string.asr_provider_manager_badge_update_app),
-                        style = ProviderManagerBadgeStyle.NEUTRAL
-                    )
-                }
-            }
-            if (item.tags.isNotEmpty()) {
-                ChoiceTags(item.tags.toChoiceTags(LocalContext.current))
-            }
-            ProviderRowSecondaryText(
-                uiMode = uiMode,
-                text = stringResource(R.string.asr_provider_manager_meta, item.version, item.providerId.value),
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (item.isLocal) {
-                val localMeta = when {
-                    item.localSupported == false ->
-                        stringResource(R.string.error_local_sherpa_unsupported)
-                    item.localModelReady == true && item.localModelSizeMb != null ->
-                        stringResource(
-                            R.string.asr_provider_manager_local_meta_downloaded,
-                            item.localModelSizeMb
+                    if (isRecommended) {
+                        AsrRecommendationStar(uiMode)
+                    }
+                    if (isPrimary) {
+                        ProviderManagerBadge(
+                            uiMode = uiMode,
+                            text = stringResource(R.string.asr_provider_manager_badge_primary),
+                            style = ProviderManagerBadgeStyle.PRIMARY
                         )
-                    item.localModelReady == true ->
-                        stringResource(R.string.local_model_status_ready)
-                    else ->
-                        stringResource(R.string.asr_provider_manager_local_meta_not_downloaded)
+                    }
+                    if (isEnabledBackup) {
+                        ProviderManagerBadge(
+                            uiMode = uiMode,
+                            text = stringResource(R.string.asr_provider_manager_badge_backup),
+                            style = ProviderManagerBadgeStyle.BACKUP
+                        )
+                    }
+                    if (item.origin == AsrProviderManagerOrigin.BUILTIN_USER_VERSION) {
+                        ProviderManagerBadge(
+                            uiMode = uiMode,
+                            text = stringResource(R.string.asr_provider_manager_badge_user_version),
+                            style = ProviderManagerBadgeStyle.NEUTRAL
+                        )
+                    }
+                    if (item.isLocal && item.localSupported == false) {
+                        ProviderManagerBadge(
+                            uiMode = uiMode,
+                            text = stringResource(R.string.asr_provider_manager_badge_update_app),
+                            style = ProviderManagerBadgeStyle.NEUTRAL
+                        )
+                    }
+                }
+                if (item.tags.isNotEmpty()) {
+                    ChoiceTags(item.tags.toChoiceTags(LocalContext.current))
                 }
                 ProviderRowSecondaryText(
                     uiMode = uiMode,
-                    text = localMeta,
+                    text = stringResource(R.string.asr_provider_manager_meta, item.version, item.providerId.value),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (item.isLocal) {
+                    val localMeta = when {
+                        item.localSupported == false ->
+                            stringResource(R.string.error_local_sherpa_unsupported)
+                        item.localModelReady == true && item.localModelSizeMb != null ->
+                            stringResource(
+                                R.string.asr_provider_manager_local_meta_downloaded,
+                                item.localModelSizeMb
+                            )
+                        item.localModelReady == true ->
+                            stringResource(R.string.local_model_status_ready)
+                        else ->
+                            stringResource(R.string.asr_provider_manager_local_meta_not_downloaded)
+                    }
+                    ProviderRowSecondaryText(
+                        uiMode = uiMode,
+                        text = localMeta,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
         if (hasActions) {
@@ -1468,11 +1620,13 @@ private fun ProviderManagerRow(
                 canExport = canExport,
                 canRestore = canRestore,
                 canDelete = canDelete,
+                canRefreshIcon = canRefreshIcon,
                 onEdit = onEdit,
                 onClone = onClone,
                 onExport = onExport,
                 onRestore = onRestore,
-                onDelete = onDelete
+                onDelete = onDelete,
+                onRefreshIcon = onRefreshIcon
             )
         }
         ProviderVisibilitySwitch(
@@ -1591,11 +1745,13 @@ private fun ProviderManagerRowActions(
     canExport: Boolean,
     canRestore: Boolean,
     canDelete: Boolean,
+    canRefreshIcon: Boolean,
     onEdit: () -> Unit,
     onClone: () -> Unit,
     onExport: () -> Unit,
     onRestore: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRefreshIcon: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val hapticTap = LocalSettingsHapticTap.current
@@ -1605,6 +1761,7 @@ private fun ProviderManagerRowActions(
     val exportLabel = stringResource(R.string.asr_provider_manager_export)
     val restoreLabel = stringResource(R.string.asr_provider_manager_restore_builtin)
     val deleteLabel = stringResource(R.string.asr_provider_manager_delete)
+    val refreshIconLabel = stringResource(R.string.asr_provider_manager_refresh_icon_cache)
     val openMenu = {
         if (enabled) {
             hapticTap()
@@ -1668,6 +1825,16 @@ private fun ProviderManagerRowActions(
                         }
                     )
                 }
+                if (canRefreshIcon) {
+                    DropdownMenuItem(
+                        text = { Text(refreshIconLabel) },
+                        onClick = {
+                            hapticTap()
+                            expanded = false
+                            onRefreshIcon()
+                        }
+                    )
+                }
                 if (canRestore) {
                     DropdownMenuItem(
                         text = { Text(restoreLabel) },
@@ -1727,6 +1894,19 @@ private fun ProviderManagerRowActions(
                                     hapticTap()
                                     expanded = false
                                     onExport()
+                                }
+                            )
+                        )
+                    }
+                    if (canRefreshIcon) {
+                        add(
+                            DropdownItem(
+                                text = refreshIconLabel,
+                                selected = false,
+                                onClick = {
+                                    hapticTap()
+                                    expanded = false
+                                    onRefreshIcon()
                                 }
                             )
                         )

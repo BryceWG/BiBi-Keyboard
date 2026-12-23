@@ -40,6 +40,11 @@ internal object SherpaCapabilityProbe {
         LocalSherpaEngine.OFFLINE_SHERPA -> isOfflineFamilySupported(spec)
     }
 
+    fun isSherpaClassAvailable(className: String): Boolean {
+        if (className.isBlank()) return false
+        return isClassAvailable(className)
+    }
+
     private fun isOfflineFamilySupported(spec: LocalSherpaSpec): Boolean {
         if (!isOfflineRecognizerAvailable()) return false
         if (!isClassAvailable(spec.familyConfigClass)) return false

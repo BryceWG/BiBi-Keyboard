@@ -96,6 +96,10 @@
     <string name="asr_provider_manager_hide_confirm_message">%1$s（%2$s）を非表示にすると、バックアップ認識もオフになります。続行しますか？</string>
     <string name="asr_provider_manager_hide_confirm_action">非表示にしてバックアップをオフ</string>
     <string name="asr_provider_manager_more_actions">その他の操作</string>
+    <string name="asr_provider_manager_refresh_icon_cache">アイコンキャッシュを更新</string>
+    <string name="asr_provider_manager_icon_cache_refreshed">アイコンキャッシュを更新しました。</string>
+    <string name="asr_provider_manager_plugin_market">プラグインマーケット</string>
+    <string name="asr_provider_manager_plugin_market_summary">公式およびカスタムソースからプラグインを閲覧・インストール</string>
     <string name="asr_provider_manager_add">追加</string>
     <string name="asr_provider_manager_add_title">プラグインを追加</string>
     <string name="asr_provider_manager_new_batch_template">バッチテンプレートから新規作成</string>
