@@ -255,6 +255,9 @@
           "custom"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/cohere.webp"
       }
     },
     {
@@ -935,6 +938,9 @@
           "accurate"
         ],
         "version": "1.3.0"
+      },
+      "bundledIcon": {
+        "light": "icons/qwen.webp"
       }
     },
     {
@@ -1010,6 +1016,9 @@
           "non_streaming"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/deepseek.webp"
       }
     },
     {
@@ -1255,6 +1264,10 @@
           "non_streaming"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/elevenlabs-light.webp",
+        "dark": "icons/elevenlabs-dark.webp"
       }
     },
     {
@@ -1530,6 +1543,9 @@
           "pseudo_streaming"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/firered_asr.webp"
       }
     },
     {
@@ -1951,6 +1967,9 @@
           "local"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/qwen.webp"
       }
     },
     {
@@ -2475,6 +2494,9 @@
           "custom"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/gemini.webp"
       }
     },
     {
@@ -3122,6 +3144,10 @@
           "custom"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/mimo-light.webp",
+        "dark": "icons/mimo-dark.webp"
       }
     },
     {
@@ -3520,6 +3546,10 @@
           "custom"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/openai-light.webp",
+        "dark": "icons/openai-dark.webp"
       }
     },
     {
@@ -3634,6 +3664,9 @@
           "custom"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/openrouter.webp"
       }
     },
     {
@@ -3965,6 +3998,9 @@
           "local"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/nvidia.webp"
       }
     },
     {
@@ -4354,6 +4390,9 @@
           "local"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/qwen.webp"
       }
     },
     {
@@ -4753,6 +4792,9 @@
           "pseudo_streaming"
         ],
         "version": "1.0.0"
+      },
+      "bundledIcon": {
+        "light": "icons/modelscope.webp"
       }
     },
     {
@@ -4895,6 +4937,9 @@
           "custom"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/siliconflow.webp"
       }
     },
     {
@@ -5240,6 +5285,9 @@
           "accurate"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/soniox.webp"
       }
     },
     {
@@ -5586,6 +5634,9 @@
           "accurate"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/stepfun.webp"
       }
     },
     {
@@ -6166,6 +6217,9 @@
           "accurate"
         ],
         "version": "1.2.0"
+      },
+      "bundledIcon": {
+        "light": "icons/tencentcloud.webp"
       }
     },
     {
@@ -6714,6 +6768,9 @@
           "accurate"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/doubao.webp"
       }
     },
     {
@@ -7074,6 +7131,9 @@
           "chinese_dialect"
         ],
         "version": "1.1.0"
+      },
+      "bundledIcon": {
+        "light": "icons/zhipu.webp"
       }
     }
   ]

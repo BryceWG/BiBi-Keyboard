@@ -8,10 +8,11 @@ single-file script and one extracted manifest per plugin. This script verifies t
 index's paths, manifest contract, and SHA-256 digests, stages the complete desired
 `assets/plugins/` state into a temporary directory, re-validates the staged
 `manifest-lock.json`, and only then updates the Gradle asset directory. APK scripts
-use stable `scripts/<id>.bibi-asr.js` paths. Each file is replaced atomically,
-with the lock written last. Afterward, cleanup removes only obsolete script files
-referenced by the previous lock, including scripts with version or digest suffixes.
-Cleanup stays within a real `scripts/` directory and leaves unrelated assets untouched.
+use stable `scripts/<id>.bibi-asr.js` paths and bundled icons use `icons/<file>.webp`
+paths. Each file is replaced atomically, with the lock written last. Afterward,
+cleanup removes only obsolete script/icon files referenced by the previous lock,
+including scripts with version or digest suffixes. Cleanup stays within real
+`scripts/` and `icons/` directories and leaves unrelated assets untouched.
 
 Official online distribution and signature verification are out of scope for this
 local trusted build path.
@@ -26,7 +27,7 @@ import re
 import stat
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -41,6 +42,7 @@ LOCK_FILENAME = "manifest-lock.json"
 LOCK_SCHEMA_VERSION = 1
 PLUGIN_API_VERSION = 1
 PLUGIN_SOURCE_MAX_BYTES = 2 * 1024 * 1024
+PLUGIN_ICON_URL_MAX_LENGTH = 2048
 
 PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
 SEMVER_RE = re.compile(
@@ -189,6 +191,8 @@ class DistPlugin:
     script_rel: str
     script_bytes: bytes
     script_sha256: str
+    bundled_icon: dict[str, str] | None = None
+    bundled_icon_bytes: dict[str, bytes] = field(default_factory=dict)
 
 
 def sha256_hex(data: bytes) -> str:
@@ -280,6 +284,42 @@ def validate_plugin_id(value: Any, path: str) -> str:
     if PLUGIN_ID_RE.fullmatch(plugin_id) is None:
         _fail(path, "must match the provider id format")
     return plugin_id
+
+
+def _validate_icon_url(value: Any, path: str) -> str:
+    message = "must be a valid HTTPS icon URL without credentials or fragment"
+    if type(value) is not str:
+        _fail(path, "must be a string")
+    if len(value) > PLUGIN_ICON_URL_MAX_LENGTH:
+        _fail(path, f"{message} (maximum {PLUGIN_ICON_URL_MAX_LENGTH} characters)")
+    if value == "" or value.strip() != value or any(ch.isspace() for ch in value):
+        _fail(path, message)
+    try:
+        parsed = urlsplit(value)
+        host = parsed.hostname
+    except ValueError:
+        _fail(path, message)
+    if parsed.scheme.lower() != "https" or not host:
+        _fail(path, message)
+    if parsed.username not in (None, "") or parsed.password not in (None, ""):
+        _fail(path, message)
+    if parsed.fragment or "#" in value:
+        _fail(path, message)
+    return value
+
+
+def _validate_icon(value: Any, path: str) -> None:
+    if type(value) is str:
+        _validate_icon_url(value, path)
+        return
+    if not _is_plain_dict(value):
+        _fail(path, "must be a string or an object with light/dark URLs")
+    for key in value:
+        if key not in ("light", "dark"):
+            _fail(f"{path}.{key}", "is not a supported icon field")
+    _validate_icon_url(_required(value, "light", f"{path}.light"), f"{path}.light")
+    if "dark" in value:
+        _validate_icon_url(value["dark"], f"{path}.dark")
 
 
 def _validate_localized(value: Any, path: str, require_visible: bool) -> None:
@@ -674,6 +714,8 @@ def validate_manifest(manifest: Any, label: str = "manifest") -> tuple[str, str]
             _fail(update_url_path, "must be a valid HTTPS plugin script URL without credentials or fragment")
         if parsed_update_url.fragment:
             _fail(update_url_path, "must be a valid HTTPS plugin script URL without credentials or fragment")
+    if "icon" in manifest:
+        _validate_icon(manifest["icon"], f"{root}.icon")
     version = _expect_string(
         _required(manifest, "version", f"{root}.version"), f"{root}.version"
     )
@@ -1172,6 +1214,50 @@ def _safe_relative_parts(rel: Any, label: str) -> tuple[str, ...]:
     return parts
 
 
+def _validate_bundled_icon(value: Any, path: str) -> dict[str, str]:
+    if not _is_plain_dict(value):
+        _fail(path, "must be a JSON object")
+    for key in value:
+        if key not in ("light", "dark"):
+            _fail(f"{path}.{key}", "is not a supported bundled icon field")
+    if "light" not in value:
+        _fail(f"{path}.light", "is required")
+    normalized: dict[str, str] = {}
+    for tone in ("light", "dark"):
+        if tone not in value:
+            continue
+        rel = value[tone]
+        if type(rel) is not str:
+            _fail(f"{path}.{tone}", "must be a string")
+        try:
+            parts = _safe_relative_parts(rel, f"{path}.{tone}")
+        except SyncError as error:
+            raise SyncError(f"{path}.{tone}: must be a safe path under icons/ ending with .webp") from error
+        if len(parts) != 2 or parts[0] != "icons" or not parts[1].endswith(".webp"):
+            _fail(f"{path}.{tone}", "must be a safe path under icons/ ending with .webp")
+        normalized[tone] = rel
+    return normalized
+
+
+def _previous_generated_icon_rel(icon_rel: Any) -> str | None:
+    try:
+        parts = _safe_relative_parts(icon_rel, "previous lock bundledIcon")
+    except SyncError:
+        return None
+    if len(parts) != 2 or parts[0] != "icons" or not parts[1].endswith(".webp"):
+        return None
+    return f"icons/{parts[1]}"
+
+
+def _read_icon_bytes(path: Path, label: str) -> bytes:
+    if not path.is_file():
+        raise SyncError(f"{label}: file is missing")
+    data = path.read_bytes()
+    if len(data) == 0:
+        raise SyncError(f"{label}: icon must not be empty")
+    return data
+
+
 def _resolve_under(root: Path, rel: str, label: str) -> Path:
     parts = _safe_relative_parts(rel, label)
     candidate = root.joinpath(*parts)
@@ -1300,6 +1386,19 @@ def load_dist_plugins(dist_dir: Path) -> list[DistPlugin]:
                 f"{label}.version: '{version}' does not match manifest.version "
                 f"'{manifest_version}'"
             )
+        bundled_icon: dict[str, str] | None = None
+        bundled_icon_bytes: dict[str, bytes] = {}
+        if "bundledIcon" in entry:
+            bundled_icon = _validate_bundled_icon(
+                entry["bundledIcon"], f"{label}.bundledIcon"
+            )
+            for tone, icon_rel in bundled_icon.items():
+                icon_path = _resolve_under(
+                    dist_dir, icon_rel, f"{label}.bundledIcon.{tone}"
+                )
+                bundled_icon_bytes[icon_rel] = _read_icon_bytes(
+                    icon_path, f"{label}.bundledIcon.{tone}"
+                )
         result.append(
             DistPlugin(
                 plugin_id=plugin_id,
@@ -1308,6 +1407,8 @@ def load_dist_plugins(dist_dir: Path) -> list[DistPlugin]:
                 script_rel=script_rel,
                 script_bytes=script_bytes,
                 script_sha256=actual_script_sha,
+                bundled_icon=bundled_icon,
+                bundled_icon_bytes=bundled_icon_bytes,
             )
         )
     result.sort(key=lambda item: item.plugin_id)
@@ -1334,15 +1435,16 @@ def previous_generated_script_parts(script_rel: Any) -> tuple[str, str] | None:
 def build_lock(plugins: list[DistPlugin]) -> bytes:
     lock_entries = []
     for plugin in plugins:
-        lock_entries.append(
-            {
-                "id": plugin.plugin_id,
-                "version": plugin.version,
-                "script": builtin_script_rel(plugin.plugin_id),
-                "sha256": plugin.script_sha256,
-                "manifest": plugin.manifest,
-            }
-        )
+        entry: dict[str, Any] = {
+            "id": plugin.plugin_id,
+            "version": plugin.version,
+            "script": builtin_script_rel(plugin.plugin_id),
+            "sha256": plugin.script_sha256,
+            "manifest": plugin.manifest,
+        }
+        if plugin.bundled_icon is not None:
+            entry["bundledIcon"] = plugin.bundled_icon
+        lock_entries.append(entry)
     return dump_json(
         {
             "schemaVersion": LOCK_SCHEMA_VERSION,
@@ -1408,6 +1510,15 @@ def validate_lock_tree(root_dir: Path, label: str) -> list[tuple[str, str, str]]
             raise SyncError(
                 f"{entry_path}.sha256: digest mismatch (lock {sha}, actual {actual_sha})"
             )
+        if "bundledIcon" in entry:
+            bundled_icon = _validate_bundled_icon(
+                entry["bundledIcon"], f"{entry_path}.bundledIcon"
+            )
+            for tone, icon_rel in bundled_icon.items():
+                icon_path = _resolve_under(
+                    root_dir, icon_rel, f"{entry_path}.bundledIcon.{tone}"
+                )
+                _read_icon_bytes(icon_path, f"{entry_path}.bundledIcon.{tone}")
         summary.append((manifest_id, manifest_version, actual_sha))
     validate_alias_ownership(manifests)
     return summary
@@ -1415,15 +1526,26 @@ def validate_lock_tree(root_dir: Path, label: str) -> list[tuple[str, str, str]]
 
 def stage_builtin_plugins(
     plugins: list[DistPlugin], staging_root: Path
-) -> tuple[bytes, dict[str, bytes]]:
+) -> tuple[bytes, dict[str, bytes], dict[str, bytes]]:
     lock_bytes = build_lock(plugins)
     staged_scripts: dict[str, bytes] = {}
+    staged_icons: dict[str, bytes] = {}
     scripts_dir = staging_root / "scripts"
     scripts_dir.mkdir(parents=True, exist_ok=True)
     for plugin in plugins:
         script_rel = builtin_script_rel(plugin.plugin_id)
         staged_scripts[script_rel] = plugin.script_bytes
         (staging_root / script_rel).write_bytes(plugin.script_bytes)
+        for icon_rel, icon_bytes in plugin.bundled_icon_bytes.items():
+            existing = staged_icons.get(icon_rel)
+            if existing is not None and existing != icon_bytes:
+                raise SyncError(f"staging: conflicting icon bytes for '{icon_rel}'")
+            staged_icons[icon_rel] = icon_bytes
+    if staged_icons:
+        icons_dir = staging_root / "icons"
+        icons_dir.mkdir(parents=True, exist_ok=True)
+        for icon_rel, icon_bytes in sorted(staged_icons.items()):
+            (staging_root / icon_rel).write_bytes(icon_bytes)
     (staging_root / LOCK_FILENAME).write_bytes(lock_bytes)
     # Re-read and fully validate the staged tree before the target is touched.
     summary = validate_lock_tree(staging_root, "staging")
@@ -1432,7 +1554,7 @@ def stage_builtin_plugins(
     ]
     if summary != expected_summary:
         raise SyncError("staging validation mismatch")
-    return lock_bytes, staged_scripts
+    return lock_bytes, staged_scripts, staged_icons
 
 
 def read_previous_scripts(target_root: Path) -> set[str]:
@@ -1457,6 +1579,37 @@ def read_previous_scripts(target_root: Path) -> set[str]:
         print(
             f"sync_builtin_plugins: warning: cannot inspect previous {LOCK_FILENAME} "
             f"for stale cleanup ({error})",
+            file=sys.stderr,
+        )
+        return set()
+
+
+def read_previous_icons(target_root: Path) -> set[str]:
+    lock_path = target_root / LOCK_FILENAME
+    if not lock_path.exists():
+        return set()
+    try:
+        lock = parse_json_strict(lock_path.read_bytes(), str(lock_path))
+        if not _is_plain_dict(lock) or type(lock.get("plugins")) is not list:
+            raise SyncError("unsupported previous lock shape")
+        icons: set[str] = set()
+        for entry in lock["plugins"]:
+            if not _is_plain_dict(entry):
+                continue
+            bundled_icon = entry.get("bundledIcon")
+            if not _is_plain_dict(bundled_icon):
+                continue
+            for tone in ("light", "dark"):
+                if tone not in bundled_icon:
+                    continue
+                rel = _previous_generated_icon_rel(bundled_icon[tone])
+                if rel is not None:
+                    icons.add(rel)
+        return icons
+    except (OSError, SyncError) as error:
+        print(
+            f"sync_builtin_plugins: warning: cannot inspect previous {LOCK_FILENAME} "
+            f"for stale icon cleanup ({error})",
             file=sys.stderr,
         )
         return set()
@@ -1488,6 +1641,7 @@ def check_target(
     target_root: Path,
     lock_bytes: bytes,
     staged_scripts: dict[str, bytes],
+    staged_icons: dict[str, bytes],
 ) -> bool:
     up_to_date = True
     if target_root.is_symlink():
@@ -1519,6 +1673,28 @@ def check_target(
             if path.is_file() or path.is_symlink():
                 print(f"stale generated file: {display_path(path)}")
                 up_to_date = False
+    icons_dir = target_root / "icons"
+    icons_dir_unsafe = icons_dir.is_symlink()
+    if icons_dir_unsafe:
+        print(f"out of date: icons directory is a symbolic link: {display_path(icons_dir)}")
+        up_to_date = False
+    previous_icons = read_previous_icons(target_root)
+    desired_icons = set(staged_icons.keys())
+    for icon_rel, expected_bytes in staged_icons.items():
+        path = target_root.joinpath(*PurePosixPath(icon_rel).parts)
+        if icons_dir_unsafe or (
+            path.is_symlink()
+            or not path.is_file()
+            or path.read_bytes() != expected_bytes
+        ):
+            print(f"out of date: {display_path(path)}")
+            up_to_date = False
+    if not icons_dir_unsafe:
+        for stale_rel in sorted(previous_icons - desired_icons):
+            path = target_root.joinpath(*PurePosixPath(stale_rel).parts)
+            if path.is_file() or path.is_symlink():
+                print(f"stale generated file: {display_path(path)}")
+                up_to_date = False
     return up_to_date
 
 
@@ -1526,6 +1702,7 @@ def apply_target(
     target_root: Path,
     lock_bytes: bytes,
     staged_scripts: dict[str, bytes],
+    staged_icons: dict[str, bytes],
 ) -> list[str]:
     if target_root.is_symlink():
         raise SyncError(f"target directory must not be a symbolic link: {target_root}")
@@ -1538,11 +1715,19 @@ def apply_target(
     if scripts_dir.exists() and not scripts_dir.is_dir():
         raise SyncError(f"target scripts path is not a directory: {scripts_dir}")
     scripts_dir.mkdir(parents=True, exist_ok=True)
+    icons_dir = target_root / "icons"
+    if icons_dir.is_symlink():
+        raise SyncError(f"target icons directory must not be a symbolic link: {icons_dir}")
+    if icons_dir.exists() and not icons_dir.is_dir():
+        raise SyncError(f"target icons path is not a directory: {icons_dir}")
+    if staged_icons or icons_dir.exists():
+        icons_dir.mkdir(parents=True, exist_ok=True)
 
     lock_path = target_root / LOCK_FILENAME
     if lock_path.is_symlink():
         raise SyncError(f"target lock must not be a symbolic link: {lock_path}")
     previous_scripts = read_previous_scripts(target_root)
+    previous_icons = read_previous_icons(target_root)
     for script_rel, data in sorted(staged_scripts.items()):
         target_path = target_root.joinpath(*PurePosixPath(script_rel).parts)
         if target_path.is_symlink():
@@ -1550,58 +1735,108 @@ def apply_target(
         if target_path.is_file() and target_path.read_bytes() == data:
             continue
         atomic_write(target_path, data)
+    for icon_rel, data in sorted(staged_icons.items()):
+        target_path = target_root.joinpath(*PurePosixPath(icon_rel).parts)
+        if target_path.is_symlink():
+            raise SyncError(f"target icon file must not be a symbolic link: {target_path}")
+        if target_path.is_file() and target_path.read_bytes() == data:
+            continue
+        atomic_write(target_path, data)
 
     if not lock_path.is_file() or lock_path.read_bytes() != lock_bytes:
         atomic_write(lock_path, lock_bytes)
 
-    # The new lock is committed; remove only exact generated script files that the
-    # previous lock referenced, strictly within the real scripts/ directory.
-    desired_scripts = set(staged_scripts.keys())
+    # The new lock is committed; remove only exact generated files that the
+    # previous lock referenced, strictly within real scripts/ and icons/ directories.
     removed: list[str] = []
-    stale_rels = sorted(previous_scripts - desired_scripts)
-    if stale_rels:
+    stale_script_rels = sorted(previous_scripts - set(staged_scripts.keys()))
+    if stale_script_rels:
         if scripts_dir.is_symlink():
             print(
                 "sync_builtin_plugins: warning: leaving stale scripts untouched because "
                 f"scripts directory is a symbolic link: {display_path(scripts_dir)}",
                 file=sys.stderr,
             )
-            return removed
-        for stale_rel in stale_rels:
-            parts = previous_generated_script_parts(stale_rel)
-            if parts is None:
-                continue
-            stale_path = scripts_dir / parts[1]
-            try:
-                file_stat = os.lstat(stale_path)
-            except FileNotFoundError:
-                continue
-            except OSError as error:
-                print(
-                    f"sync_builtin_plugins: warning: cannot inspect stale script "
-                    f"{display_path(stale_path)} ({error})",
-                    file=sys.stderr,
-                )
-                continue
-            if stat.S_ISLNK(file_stat.st_mode):
-                print(
-                    "sync_builtin_plugins: warning: leaving symbolic link untouched: "
-                    f"{display_path(stale_path)}",
-                    file=sys.stderr,
-                )
-                continue
-            if not stat.S_ISREG(file_stat.st_mode):
-                continue
-            try:
-                stale_path.unlink()
-            except OSError as error:
-                print(
-                    f"sync_builtin_plugins: warning: cannot remove stale script "
-                    f"{display_path(stale_path)} ({error})",
-                    file=sys.stderr,
-                )
-                continue
-            removed.append(stale_rel)
+        else:
+            for stale_rel in stale_script_rels:
+                parts = previous_generated_script_parts(stale_rel)
+                if parts is None:
+                    continue
+                stale_path = scripts_dir / parts[1]
+                try:
+                    file_stat = os.lstat(stale_path)
+                except FileNotFoundError:
+                    continue
+                except OSError as error:
+                    print(
+                        f"sync_builtin_plugins: warning: cannot inspect stale script "
+                        f"{display_path(stale_path)} ({error})",
+                        file=sys.stderr,
+                    )
+                    continue
+                if stat.S_ISLNK(file_stat.st_mode):
+                    print(
+                        "sync_builtin_plugins: warning: leaving symbolic link untouched: "
+                        f"{display_path(stale_path)}",
+                        file=sys.stderr,
+                    )
+                    continue
+                if not stat.S_ISREG(file_stat.st_mode):
+                    continue
+                try:
+                    stale_path.unlink()
+                except OSError as error:
+                    print(
+                        f"sync_builtin_plugins: warning: cannot remove stale script "
+                        f"{display_path(stale_path)} ({error})",
+                        file=sys.stderr,
+                    )
+                    continue
+                removed.append(stale_rel)
+    stale_icon_rels = sorted(previous_icons - set(staged_icons.keys()))
+    if stale_icon_rels:
+        if icons_dir.is_symlink():
+            print(
+                "sync_builtin_plugins: warning: leaving stale icons untouched because "
+                f"icons directory is a symbolic link: {display_path(icons_dir)}",
+                file=sys.stderr,
+            )
+        else:
+            for stale_rel in stale_icon_rels:
+                rel = _previous_generated_icon_rel(stale_rel)
+                if rel is None:
+                    continue
+                stale_path = icons_dir / PurePosixPath(rel).name
+                try:
+                    file_stat = os.lstat(stale_path)
+                except FileNotFoundError:
+                    continue
+                except OSError as error:
+                    print(
+                        f"sync_builtin_plugins: warning: cannot inspect stale icon "
+                        f"{display_path(stale_path)} ({error})",
+                        file=sys.stderr,
+                    )
+                    continue
+                if stat.S_ISLNK(file_stat.st_mode):
+                    print(
+                        "sync_builtin_plugins: warning: leaving symbolic link untouched: "
+                        f"{display_path(stale_path)}",
+                        file=sys.stderr,
+                    )
+                    continue
+                if not stat.S_ISREG(file_stat.st_mode):
+                    continue
+                try:
+                    stale_path.unlink()
+                except OSError as error:
+                    print(
+                        f"sync_builtin_plugins: warning: cannot remove stale icon "
+                        f"{display_path(stale_path)} ({error})",
+                        file=sys.stderr,
+                    )
+                    continue
+                removed.append(rel)
     return removed
 
 
@@ -1638,17 +1873,19 @@ def main() -> int:
     plugins = load_dist_plugins(dist_dir)
     with tempfile.TemporaryDirectory(prefix="bibi-builtin-plugins-sync-") as temp:
         staging_root = Path(temp)
-        lock_bytes, staged_scripts = stage_builtin_plugins(plugins, staging_root)
+        lock_bytes, staged_scripts, staged_icons = stage_builtin_plugins(
+            plugins, staging_root
+        )
         if args.check:
-            if check_target(target_dir, lock_bytes, staged_scripts):
+            if check_target(target_dir, lock_bytes, staged_scripts, staged_icons):
                 print(
                     f"Built-in plugin assets are up to date: {len(plugins)} plugin(s), "
-                    f"{len(staged_scripts)} script(s)"
+                    f"{len(staged_scripts)} script(s), {len(staged_icons)} icon(s)"
                 )
                 return 0
             print("Built-in plugin assets are out of date; run the sync script without --check.")
             return 1
-        removed = apply_target(target_dir, lock_bytes, staged_scripts)
+        removed = apply_target(target_dir, lock_bytes, staged_scripts, staged_icons)
         validate_lock_tree(target_dir, "target")
     print(
         f"Synced {len(plugins)} built-in plugin(s) from {display_path(dist_dir)} to "
@@ -1663,10 +1900,10 @@ def main() -> int:
         )
     print(
         f"Lock: {display_path(target_dir / LOCK_FILENAME)} ({len(plugins)} plugin(s), "
-        f"{len(staged_scripts)} script(s))"
+        f"{len(staged_scripts)} script(s), {len(staged_icons)} icon(s))"
     )
     if removed:
-        print(f"Removed {len(removed)} stale generated script(s): {', '.join(removed)}")
+        print(f"Removed {len(removed)} stale generated file(s): {', '.join(removed)}")
     return 0
 
 
