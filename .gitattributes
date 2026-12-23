@@ -1,3 +1,6 @@
 # Ensure Gradle wrapper script uses LF so it works on Linux/macOS (avoids `/bin/sh^M`).
 gradlew text eol=lf
 
+# Built-in ASR plugin assets are SHA-256 locked in manifest-lock.json; never rewrite EOL on checkout.
+app/src/main/assets/plugins/** -text
+
