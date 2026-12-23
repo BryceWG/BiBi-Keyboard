@@ -2145,6 +2145,12 @@
             <intent-filter>
                 <action android:name="com.fxliang.foxy.debug.plugin.VOICE_INPUT" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="wanxiang.pinyin.ime.plugin.VOICE_INPUT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="wanxiang.pinyin.ime.debug.plugin.VOICE_INPUT" />
+            </intent-filter>
         </service>
 
         <activity
