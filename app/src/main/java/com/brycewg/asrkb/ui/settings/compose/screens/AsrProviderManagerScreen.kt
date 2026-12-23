@@ -603,7 +603,10 @@ internal fun AsrProviderManagerScreen(
             uiMode = uiMode,
             item = item,
             onDismiss = { details = null },
-            onCheckUpdate = { checkPluginUpdate(item) }
+            onCheckUpdate = {
+                details = null
+                checkPluginUpdate(item)
+            }
         )
     }
 
@@ -681,18 +684,19 @@ internal fun AsrProviderManagerScreen(
         )
     }
 
-    operationState.busy?.let { busy ->
+    val progressState = operationState.busy?.let { busy ->
         val checkingAll = busy == AsrProviderManagerBusyOperation.CHECKING_ALL_UPDATES
-        SettingsProgressDialog(
-            state = SettingsProgressDialogState(
-                message = stringResource(busy.messageRes()),
-                cancelText = if (checkingAll) stringResource(R.string.btn_cancel) else null,
-                onCancel = if (checkingAll) viewModel::cancelCheckAllUpdates else null
-            ),
-            uiMode = uiMode,
-            onDismiss = {}
+        SettingsProgressDialogState(
+            message = stringResource(busy.messageRes()),
+            cancelText = if (checkingAll) stringResource(R.string.btn_cancel) else null,
+            onCancel = if (checkingAll) viewModel::cancelCheckAllUpdates else null
         )
     }
+    SettingsProgressDialog(
+        state = progressState,
+        uiMode = uiMode,
+        onDismiss = {}
+    )
 }
 
 @Composable
@@ -959,7 +963,7 @@ private fun ProviderManagerDetailsDialog(
             add(
                 SettingsDialogAction(
                     text = stringResource(android.R.string.ok),
-                    onClick = onDismiss,
+                    onClick = {},
                     primary = false
                 )
             )
@@ -974,7 +978,7 @@ private fun ProviderManagerDetailsDialog(
             add(
                 SettingsDialogAction(
                     text = stringResource(android.R.string.ok),
-                    onClick = onDismiss,
+                    onClick = {},
                     primary = true
                 )
             )

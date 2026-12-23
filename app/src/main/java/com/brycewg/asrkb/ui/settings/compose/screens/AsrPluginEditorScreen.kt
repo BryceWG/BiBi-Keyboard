@@ -298,15 +298,16 @@ internal fun AsrPluginEditorScreen(
         )
     }
 
-    state.busy?.let { busy ->
-        SettingsProgressDialog(
-            state = SettingsProgressDialogState(
-                message = stringResource(busy.messageRes)
-            ),
-            uiMode = uiMode,
-            onDismiss = {}
+    val progressState = state.busy?.let { busy ->
+        SettingsProgressDialogState(
+            message = stringResource(busy.messageRes)
         )
     }
+    SettingsProgressDialog(
+        state = progressState,
+        uiMode = uiMode,
+        onDismiss = {}
+    )
 
     if (trialSheetRequestId != 0L) {
         ProviderEditorTrialSheet(

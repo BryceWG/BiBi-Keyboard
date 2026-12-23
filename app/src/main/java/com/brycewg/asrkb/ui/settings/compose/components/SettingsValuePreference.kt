@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme as MaterialTheme
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
+import com.brycewg.asrkb.ui.settings.compose.core.settingsSegmentedItemShape
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference as MiuixArrowPreference
@@ -58,35 +60,41 @@ internal fun SettingsValuePreference(
         }
     }
     when (uiMode) {
-        BibiUiMode.Material -> SettingsMaterialItemSurface(
-            index = index,
-            count = count,
-            modifier = modifier.clickable(role = Role.Button, onClick = clickWithHaptic)
-        ) {
-            val materialTrailingContent: (@Composable () -> Unit)? =
-                if (trailingActionIcon != null && trailingClickWithHaptic != null) {
-                    {
-                        MaterialIconButton(onClick = trailingClickWithHaptic) {
-                            MaterialIcon(
-                                imageVector = trailingActionIcon,
-                                contentDescription = trailingActionContentDescriptionRes?.let { stringResource(it) },
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+        BibiUiMode.Material -> {
+            val shape = settingsSegmentedItemShape(index, count)
+            SettingsMaterialItemSurface(
+                index = index,
+                count = count,
+                shape = shape,
+                modifier = modifier
+                    .clip(shape)
+                    .clickable(role = Role.Button, onClick = clickWithHaptic)
+            ) {
+                val materialTrailingContent: (@Composable () -> Unit)? =
+                    if (trailingActionIcon != null && trailingClickWithHaptic != null) {
+                        {
+                            MaterialIconButton(onClick = trailingClickWithHaptic) {
+                                MaterialIcon(
+                                    imageVector = trailingActionIcon,
+                                    contentDescription = trailingActionContentDescriptionRes?.let { stringResource(it) },
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
+                    } else {
+                        null
                     }
-                } else {
-                    null
-                }
-            MaterialListItem(
-                modifier = Modifier
-                    .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
-                    .padding(horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment),
-                headlineContent = { MaterialText(stringResource(titleRes)) },
-                supportingContent = { MaterialText(value) },
-                trailingContent = materialTrailingContent,
-                colors = MaterialListItemDefaults.colors(containerColor = Color.Transparent)
-            )
+                MaterialListItem(
+                    modifier = Modifier
+                        .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
+                        .padding(horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment),
+                    headlineContent = { MaterialText(stringResource(titleRes)) },
+                    supportingContent = { MaterialText(value) },
+                    trailingContent = materialTrailingContent,
+                    colors = MaterialListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+            }
         }
 
         BibiUiMode.Miuix -> MiuixArrowPreference(

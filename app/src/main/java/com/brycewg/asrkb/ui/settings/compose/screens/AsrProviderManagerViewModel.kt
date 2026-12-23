@@ -475,7 +475,10 @@ internal class AsrProviderManagerViewModel(
     }
 
     fun confirmPendingInstall() {
-        val pending = pendingCandidate ?: return
+        val pending = pendingCandidate ?: run {
+            _operationState.update { it.copy(pendingInstall = null) }
+            return
+        }
         if (!startOperation(AsrProviderManagerBusyOperation.INSTALLING)) return
         viewModelScope.launch {
             val installed = try {

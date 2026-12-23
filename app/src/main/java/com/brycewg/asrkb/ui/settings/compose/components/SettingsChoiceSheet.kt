@@ -10,6 +10,7 @@ package com.brycewg.asrkb.ui.settings.compose.components
 
 import androidx.annotation.ColorRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -321,36 +322,41 @@ internal fun SettingsChoiceItemRow(
                     onClick = onClick
                 )
             ) { itemModifier ->
-                Row(
+                Column(
                     modifier = itemModifier
                         .fillMaxWidth()
                         .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    item.leadingIcon?.let { leadingIcon ->
-                        leadingIcon(BibiUiMode.Material)
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
-                            CompositionLocalProvider(
-                                LocalContentColor provides MaterialTheme.colorScheme.onSurface
-                            ) {
-                                ChoiceTitle(item = item, uiMode = uiMode, selected = selected)
+                        item.leadingIcon?.let { leadingIcon ->
+                            leadingIcon(BibiUiMode.Material)
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
+                                CompositionLocalProvider(
+                                    LocalContentColor provides MaterialTheme.colorScheme.onSurface
+                                ) {
+                                    ChoiceTitle(item = item, uiMode = uiMode, selected = selected)
+                                }
                             }
                         }
-                        item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
-                            ChoiceTags(tags = tags)
-                        }
+                        RadioButton(
+                            selected = selected,
+                            onClick = null
+                        )
                     }
-                    RadioButton(
-                        selected = selected,
-                        onClick = null
-                    )
+                    item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
+                        ChoiceTags(
+                            tags = tags,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }

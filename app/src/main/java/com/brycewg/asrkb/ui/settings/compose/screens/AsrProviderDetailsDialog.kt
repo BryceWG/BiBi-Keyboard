@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,8 +73,16 @@ internal fun ProviderDetailsDialog(
     onDismiss: () -> Unit
 ) {
     val exit = rememberSettingsDialogExitController(model.key)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     val wrappedActions = actions.map { action ->
-        action.copy(onClick = { exit.dismiss(action.onClick) })
+        action.copy(
+            onClick = {
+                exit.dismiss {
+                    currentOnDismiss()
+                    action.onClick()
+                }
+            }
+        )
     }
     val content: @Composable (Modifier) -> Unit = { modifier ->
         ProviderDetailsDialogContent(
@@ -94,7 +104,7 @@ internal fun ProviderDetailsDialog(
             MaterialSettingsDialogExitEffect(show = exit.show, onFinished = exit::finish)
             MaterialSettingsAlertDialog(
                 title = dialogTitle,
-                onDismissRequest = { exit.dismiss(onDismiss) },
+                onDismissRequest = { exit.dismiss { currentOnDismiss() } },
                 modifier = Modifier.graphicsLayer(alpha = alpha),
                 maxWidth = 420.dp,
                 text = { content(Modifier) },
@@ -110,7 +120,7 @@ internal fun ProviderDetailsDialog(
 
         BibiUiMode.Miuix -> OverlayDialog(
             show = exit.show,
-            onDismissRequest = { exit.dismiss(onDismiss) },
+            onDismissRequest = { exit.dismiss { currentOnDismiss() } },
             onDismissFinished = exit::finish,
             insideMargin = DpSize(0.dp, SettingsLayoutMetrics.ComponentSpacing)
         ) {

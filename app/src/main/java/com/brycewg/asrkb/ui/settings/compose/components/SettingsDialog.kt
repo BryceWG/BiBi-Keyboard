@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,10 +140,13 @@ internal fun SettingsProgressDialog(
     uiMode: BibiUiMode,
     onDismiss: () -> Unit
 ) {
-    val visibleState = state ?: return
     when (uiMode) {
-        BibiUiMode.Material -> MaterialProgressDialog(visibleState, onDismiss)
-        BibiUiMode.Miuix -> MiuixProgressDialog(visibleState, onDismiss)
+        BibiUiMode.Material -> {
+            val visibleState = state ?: return
+            MaterialProgressDialog(visibleState, onDismiss)
+        }
+
+        BibiUiMode.Miuix -> MiuixProgressDialog(state, onDismiss)
     }
 }
 
@@ -465,19 +469,31 @@ private fun MaterialProgressDialog(
 
 @Composable
 private fun MiuixProgressDialog(
-    state: SettingsProgressDialogState,
+    state: SettingsProgressDialogState?,
     onDismiss: () -> Unit
 ) {
+    var lastState by remember { mutableStateOf<SettingsProgressDialogState?>(null) }
+    if (state != null) {
+        lastState = state
+    }
+    val currentState by rememberUpdatedState(state)
+    val renderState = state ?: lastState
     OverlayDialog(
-        show = true,
+        show = state != null,
         onDismissRequest = null,
+        onDismissFinished = {
+            if (currentState == null) {
+                lastState = null
+            }
+        },
         insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
     ) {
+        val visibleState = renderState ?: return@OverlayDialog
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    bottom = if (state.cancelText == null) {
+                    bottom = if (visibleState.cancelText == null) {
                         0.dp
                     } else {
                         SettingsLayoutMetrics.DialogContentBottomPadding
@@ -490,18 +506,18 @@ private fun MiuixProgressDialog(
             )
             Spacer(modifier = Modifier.width(SettingsLayoutMetrics.DialogProgressMiuixSpacing))
             MiuixText(
-                text = state.message,
+                text = visibleState.message,
                 fontWeight = FontWeight.Medium
             )
         }
-        state.cancelText?.let { cancelText ->
+        visibleState.cancelText?.let { cancelText ->
             SettingsDialogActionRow(
                 uiMode = BibiUiMode.Miuix,
                 actions = listOf(
                     SettingsDialogAction(
                         text = cancelText,
                         onClick = {
-                            state.onCancel?.invoke() ?: onDismiss()
+                            visibleState.onCancel?.invoke() ?: onDismiss()
                         }
                     )
                 )

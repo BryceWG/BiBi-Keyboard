@@ -429,15 +429,16 @@ internal fun AsrPluginMarketScreen(
         )
     }
 
-    operationState.busy?.let { busy ->
-        SettingsProgressDialog(
-            state = SettingsProgressDialogState(
-                message = stringResource(busy.messageRes())
-            ),
-            uiMode = uiMode,
-            onDismiss = {}
+    val progressState = operationState.busy?.let { busy ->
+        SettingsProgressDialogState(
+            message = stringResource(busy.messageRes())
         )
     }
+    SettingsProgressDialog(
+        state = progressState,
+        uiMode = uiMode,
+        onDismiss = {}
+    )
 }
 
 @Composable
