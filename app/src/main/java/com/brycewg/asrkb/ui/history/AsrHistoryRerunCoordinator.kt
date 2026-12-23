@@ -8,13 +8,17 @@ import com.brycewg.asrkb.asr.AsrEngineInvocationMode
 import com.brycewg.asrkb.asr.AsrParallelEngineFactory
 import com.brycewg.asrkb.asr.AsrPushPcmEngineFactory
 import com.brycewg.asrkb.asr.AsrRecordedAudioRouteDecision
+import com.brycewg.asrkb.asr.AsrRecordedAudioRouteKind
 import com.brycewg.asrkb.asr.AsrRecordedAudioRouteResolver
 import com.brycewg.asrkb.asr.AsrTimeoutCalculator
-import com.brycewg.asrkb.asr.AsrVendor
-import com.brycewg.asrkb.asr.BackupAwareAsrEngine
 import com.brycewg.asrkb.asr.CancelableAsrEngine
 import com.brycewg.asrkb.asr.ExternalPcmConsumer
 import com.brycewg.asrkb.asr.StreamingAsrEngine
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
+import com.brycewg.asrkb.asr.provider.resolvedResultProviderIdOr
+import com.brycewg.asrkb.asr.providerModelOverrideFor
 import com.brycewg.asrkb.store.AsrHistoryAudioStore
 import com.brycewg.asrkb.store.AsrHistoryStore
 import com.brycewg.asrkb.store.AsrHistoryTimingDiagnostics
@@ -27,6 +31,7 @@ import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.store.getAsrRuntimeStatsSnapshotOrNull
 import com.brycewg.asrkb.util.AsrFinalFilters
 import com.brycewg.asrkb.util.TextSanitizer
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -46,19 +51,28 @@ internal class AsrHistoryRerunCoordinator(
     private val audioStore = AsrHistoryAudioStore(appContext)
 
     @Suppress("UNUSED_PARAMETER")
-    fun preflight(record: AsrHistoryStore.AsrHistoryRecord): AsrRecordedAudioRouteDecision {
+    suspend fun preflight(record: AsrHistoryStore.AsrHistoryRecord): AsrRecordedAudioRouteDecision {
         val localizedContext = LocaleHelper.wrap(appContext)
-        return AsrRecordedAudioRouteResolver.resolve(localizedContext, prefs)
+        return withContext(Dispatchers.IO) {
+            AsrRecordedAudioRouteResolver.resolve(localizedContext, prefs)
+        }
     }
 
-    suspend fun reRecognize(record: AsrHistoryStore.AsrHistoryRecord): AsrHistoryStore.AsrHistoryRecord {
+    suspend fun reRecognize(
+        record: AsrHistoryStore.AsrHistoryRecord,
+        fixedDecision: AsrRecordedAudioRouteDecision? = null
+    ): AsrHistoryStore.AsrHistoryRecord {
         val timingRecorder = AsrHistoryTimingRecorder(AsrHistoryTimingOrigin.RERECOGNITION)
         val localizedContext = LocaleHelper.wrap(appContext)
-        val decision = AsrRecordedAudioRouteResolver.resolve(localizedContext, prefs)
+        // 确认弹窗传入的固定决策优先；否则在读取音频前一次性解析路由并锁定 provider/模型/备选计划。
+        val decision = fixedDecision ?: withContext(Dispatchers.IO) {
+            AsrRecordedAudioRouteResolver.resolve(localizedContext, prefs)
+        }
         logDiag(
             "history_rerun_route_decided",
             mapOf(
-                "vendor" to decision.vendor.id,
+                "providerId" to decision.providerId.value,
+                "vendor" to (decision.vendor?.id ?: decision.providerId.value),
                 "currentModel" to decision.currentModelKey,
                 "kind" to decision.kind.name,
                 "fallbackModel" to decision.fallbackModelKey,
@@ -70,7 +84,8 @@ internal class AsrHistoryRerunCoordinator(
             logDiag(
                 "history_rerun_blocked",
                 mapOf(
-                    "vendor" to decision.vendor.id,
+                    "providerId" to decision.providerId.value,
+                    "vendor" to (decision.vendor?.id ?: decision.providerId.value),
                     "reason" to decision.reasonCode
                 )
             )
@@ -89,37 +104,19 @@ internal class AsrHistoryRerunCoordinator(
                 finalText.completeExceptionally(IllegalStateException(message))
             }
         }
-        val primary = prefs.asrVendor
         var engine: StreamingAsrEngine? = null
         try {
-            val runningEngine = AsrParallelEngineFactory().createOrNull(
+            val runningEngine = createEngine(
                 context = localizedContext,
-                scope = scope,
-                prefs = prefs,
                 listener = listener,
-                primaryVendor = primary,
-                backupVendor = prefs.backupAsrVendor,
-                externalPcmInput = true,
-                modePreferences = decision.modePreferences,
-                onPrimaryRequestDuration = { requestMs = it },
-                modelOverride = decision.modelOverride
-            ) ?: AsrPushPcmEngineFactory().createOrNull(
-                context = localizedContext,
-                scope = scope,
-                prefs = prefs,
-                listener = listener,
-                vendor = primary,
-                invocationMode = AsrEngineInvocationMode.PushPcm,
-                preferences = decision.modePreferences,
-                source = AsrEngineConstructionSource.App,
-                onRequestDuration = { requestMs = it },
-                modelOverride = decision.modelOverride
-            ) ?: error("engine_unavailable")
+                decision = decision
+            ) { ms -> requestMs = ms } ?: error("engine_unavailable")
             engine = runningEngine
             logDiag(
                 "history_rerun_started",
                 mapOf(
-                    "vendor" to decision.vendor.id,
+                    "providerId" to decision.providerId.value,
+                    "vendor" to (decision.vendor?.id ?: decision.providerId.value),
                     "kind" to decision.kind.name,
                     "fileModel" to (decision.fallbackModelKey ?: decision.currentModelKey),
                     "reason" to decision.reasonCode
@@ -134,25 +131,20 @@ internal class AsrHistoryRerunCoordinator(
             runningEngine.stop()
             timingRecorder.end(AsrHistoryTimingStage.AUDIO_INPUT)
             timingRecorder.begin(AsrHistoryTimingStage.RECOGNITION)
-            val raw = withTimeout(calculateRecognitionTimeoutMs(pcm.size, primary)) { finalText.await() }
+            val raw = withTimeout(calculateRecognitionTimeoutMs(pcm.size, decision)) { finalText.await() }
             if (raw.isBlank()) error("empty_result")
             timingRecorder.end(AsrHistoryTimingStage.RECOGNITION)
             timingRecorder.begin(AsrHistoryTimingStage.POSTPROCESS)
             val processed = processNormal(raw, timingRecorder)
             timingRecorder.end(AsrHistoryTimingStage.POSTPROCESS)
-            val actualVendor = when (runningEngine) {
-                is BackupAwareAsrEngine -> if (runningEngine.wasLastResultFromBackup()) {
-                    runningEngine.backupVendor
-                } else {
-                    runningEngine.primaryVendor
-                }
-                else -> primary
-            }
+            val actualProviderId = runningEngine
+                .resolvedResultProviderIdOr(decision.providerId.value)
+                .ifBlank { decision.providerId.value }
             timingRecorder.begin(AsrHistoryTimingStage.TEXT_DELIVERY)
             val updated = record.copy(
                 rawText = raw,
                 text = processed.text,
-                vendorId = actualVendor.id,
+                vendorId = actualProviderId,
                 procMs = requestMs,
                 aiProcessed = processed.aiUsed,
                 aiPostMs = processed.aiMs,
@@ -180,7 +172,8 @@ internal class AsrHistoryRerunCoordinator(
             logDiag(
                 "history_rerun_finished",
                 mapOf(
-                    "vendor" to actualVendor.id,
+                    "providerId" to actualProviderId,
+                    "vendor" to (decision.vendor?.id ?: actualProviderId),
                     "kind" to decision.kind.name,
                     "elapsedMs" to timingTrace.totalElapsedMs,
                     "reason" to decision.reasonCode
@@ -194,7 +187,8 @@ internal class AsrHistoryRerunCoordinator(
             logDiag(
                 "history_rerun_failed",
                 mapOf(
-                    "vendor" to decision.vendor.id,
+                    "providerId" to decision.providerId.value,
+                    "vendor" to (decision.vendor?.id ?: decision.providerId.value),
                     "kind" to decision.kind.name,
                     "elapsedMs" to timingRecorder.snapshot().totalElapsedMs,
                     "reason" to stableFailReason(t)
@@ -328,17 +322,77 @@ internal class AsrHistoryRerunCoordinator(
         }
     }
 
+    private fun createEngine(
+        context: Context,
+        listener: StreamingAsrEngine.Listener,
+        decision: AsrRecordedAudioRouteDecision,
+        onRequestDuration: (Long) -> Unit
+    ): StreamingAsrEngine? {
+        val forceBatch = decision.kind.requiresBatchReplay()
+        val plan = decision.parallelPlan
+        if (plan != null) {
+            AsrParallelEngineFactory().createOrNull(
+                plan = plan,
+                context = context,
+                scope = scope,
+                prefs = prefs,
+                listener = listener,
+                modePreferences = decision.modePreferences,
+                onPrimaryRequestDuration = onRequestDuration,
+                modelOverride = decision.modelOverride,
+                providerRequestSource = ProviderRequestSource.APP,
+                forceBatch = forceBatch
+            )?.let { return it }
+        }
+        return when (val primaryRoute = decision.primaryRoute) {
+            is AsrEntryRoute.Legacy -> AsrPushPcmEngineFactory().createOrNull(
+                context = context,
+                scope = scope,
+                prefs = prefs,
+                listener = listener,
+                vendor = primaryRoute.vendor,
+                invocationMode = AsrEngineInvocationMode.PushPcm,
+                preferences = decision.modePreferences,
+                source = AsrEngineConstructionSource.App,
+                onRequestDuration = onRequestDuration,
+                modelOverride = decision.modelOverride,
+                siliconFlowServiceModeOverride = primaryRoute.siliconFlowServiceMode
+            )
+            is AsrEntryRoute.JsProvider -> {
+                val provider = primaryRoute.provider ?: return null
+                val request = buildProviderEngineRequest(
+                    providerId = primaryRoute.providerId,
+                    context = context,
+                    scope = scope,
+                    listener = listener,
+                    source = ProviderRequestSource.APP,
+                    sessionId = UUID.randomUUID().toString(),
+                    onRequestDuration = onRequestDuration,
+                    modelOverride = decision.modelOverride.providerModelOverrideFor(primaryRoute.providerId),
+                    externalPcm = true,
+                    forceBatch = forceBatch
+                )
+                AsrPushPcmEngineFactory().createOrNull(request, provider)
+            }
+            is AsrEntryRoute.Unavailable -> null
+        }
+    }
+
     private fun calculateRecognitionTimeoutMs(
         pcmBytes: Int,
-        primaryVendor: AsrVendor
+        decision: AsrRecordedAudioRouteDecision
     ): Long {
         val audioMs = pcmBytes.toLong() * 1_000L / PCM_BYTES_PER_SECOND
         val segmentCount = (audioMs + SEGMENT_ESTIMATE_MS - 1L) / SEGMENT_ESTIMATE_MS
         val perSegmentMs = prefs.getAsrRuntimeStatsSnapshotOrNull(
-            vendor = primaryVendor,
+            vendorId = decision.providerId.value,
             targetAudioMs = SEGMENT_TIMEOUT_AUDIO_MS
         )?.p90RequestMs?.takeIf { it > 0L }
-            ?: AsrTimeoutCalculator.calculateTimeoutMs(SEGMENT_TIMEOUT_AUDIO_MS, primaryVendor)
+            ?: AsrTimeoutCalculator.calculateTimeoutMsForProvider(
+                SEGMENT_TIMEOUT_AUDIO_MS,
+                decision.vendor,
+                decision.providerId
+            )
         return maxOf(MIN_RECOGNITION_TIMEOUT_MS, segmentCount * perSegmentMs * SEGMENT_ATTEMPTS)
     }
 
@@ -372,7 +426,18 @@ internal class AsrHistoryRerunCoordinator(
             AsrRecordedAudioRouteResolver.REASON_UNSUPPORTED_XASR,
             AsrRecordedAudioRouteResolver.REASON_UNSUPPORTED_UNKNOWN_MODEL,
             AsrRecordedAudioRouteResolver.REASON_UNSUPPORTED_NO_FILE_FALLBACK,
-            AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_CREDENTIALS
+            AsrRecordedAudioRouteResolver.REASON_UNSUPPORTED_PROVIDER,
+            AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_CREDENTIALS,
+            AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_PROVIDER_MISSING,
+            AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_PROVIDER_INITIALIZING
         )
     }
+}
+
+private fun AsrRecordedAudioRouteKind.requiresBatchReplay(): Boolean = when (this) {
+    AsrRecordedAudioRouteKind.ReplayStream -> false
+    AsrRecordedAudioRouteKind.DirectFile,
+    AsrRecordedAudioRouteKind.MappedFallback -> true
+    AsrRecordedAudioRouteKind.Unsupported,
+    AsrRecordedAudioRouteKind.Unavailable -> true
 }

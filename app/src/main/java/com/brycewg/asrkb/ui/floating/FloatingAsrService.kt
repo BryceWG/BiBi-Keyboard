@@ -22,7 +22,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.LocaleHelper
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.ContinuousCaptureCoordinator
 import com.brycewg.asrkb.asr.ContinuousCaptureOwner
 import com.brycewg.asrkb.imebridge.ImeBridgeClient
@@ -624,25 +623,25 @@ class FloatingAsrService : Service() {
     private fun tryPreloadLocalAsrOnce() {
         if (localPreloadTriggered) return
 
-        val enabled = when (prefs.asrVendor) {
-            AsrVendor.SenseVoice -> prefs.svPreloadEnabled
-            AsrVendor.FunAsrNano -> prefs.fnPreloadEnabled
-            AsrVendor.Qwen3Asr -> prefs.qwPreloadEnabled
-            AsrVendor.Parakeet -> prefs.pkPreloadEnabled
-            AsrVendor.GigaAm -> prefs.gigaAmPreloadEnabled
-            AsrVendor.FireRedAsr -> prefs.frPreloadEnabled
-            AsrVendor.XAsr -> prefs.xAsrPreloadEnabled
-            else -> false
-        }
+        val providerId = prefs.primaryProviderId
+        val enabled = com.brycewg.asrkb.asr.isLocalAsrPreloadEnabled(
+            this@FloatingAsrService,
+            prefs,
+            providerId
+        )
         if (!enabled) return
-        if (com.brycewg.asrkb.asr.isLocalAsrPrepared(prefs)) {
+        if (com.brycewg.asrkb.asr.isLocalAsrPrepared(prefs, providerId)) {
             localPreloadTriggered = true
             return
         }
 
         localPreloadTriggered = true
         serviceScope.launch(Dispatchers.Default) {
-            com.brycewg.asrkb.asr.preloadLocalAsrIfConfigured(this@FloatingAsrService, prefs)
+            com.brycewg.asrkb.asr.preloadLocalAsrIfConfigured(
+                this@FloatingAsrService,
+                prefs,
+                providerId = providerId
+            )
         }
     }
 }

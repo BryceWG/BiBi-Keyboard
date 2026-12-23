@@ -15,19 +15,34 @@ import androidx.core.os.LocaleListCompat
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.VadDetector
 import com.brycewg.asrkb.asr.VoxLock
+import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.store.ApiLogStore
+import com.brycewg.asrkb.store.LegacyProviderConfigMigrator
+import com.brycewg.asrkb.store.LocalPluginPrefsMigrator
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.ui.PredictiveBackCompat
 import com.brycewg.asrkb.ui.floating.KeepAliveCoordinator
 import com.google.android.material.color.DynamicColors
 import java.io.File
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class App : Application() {
+    private val startupIoScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, throwable ->
+            Log.e("App", "Unhandled startup background coroutine failure", throwable)
+            try {
+                DebugLogManager.logError("app", "startup_io_unhandled_failure", throwable)
+            } catch (_: Throwable) {
+                // Diagnostics must never turn a startup IO error into a process crash.
+            }
+        }
+    )
+
     override fun onCreate() {
         super.onCreate()
         DebugLogManager.initialize(this)
@@ -98,37 +113,26 @@ class App : Application() {
             DebugLogManager.logWarning(this, "audio", "voxlock_preload_request_failed", t)
         }
 
-        // 清理已移除的 Zipformer 模型文件（仅执行一次）
+        // 应用启动后台 IO：一次性清理；配置迁移作为插件目录初始化的前置步骤在下方串行执行
         try {
             val prefs = Prefs(this)
             if (!prefs.zipformerCleanupDone) {
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    val externalBase = getExternalFilesDir(null)
-                    val bases = mutableListOf<File>()
-                    if (externalBase != null) bases.add(externalBase)
-                    if (externalBase == null || externalBase != filesDir) bases.add(filesDir)
-                    bases.forEach { base ->
-                        val zipformerDir = File(base, "zipformer")
-                        if (zipformerDir.exists()) {
-                            val deleted = zipformerDir.deleteRecursively()
-                            if (!deleted) {
-                                Log.w("App", "Failed to delete zipformer dir: ${zipformerDir.path}")
-                                DebugLogManager.logWarning(
-                                    this@App,
-                                    "storage",
-                                    "zipformer_cleanup_partial",
-                                    data = mapOf("path" to zipformerDir.path.takeLast(48))
-                                )
-                            }
-                        }
-                    }
-                    prefs.zipformerCleanupDone = true
-                    DebugLogManager.logBase(this@App, "storage", "zipformer_cleanup_done")
-                }
+                startupIoScope.launch { cleanupLegacyZipformerFiles(prefs) }
             }
         } catch (t: Throwable) {
-            Log.w("App", "Zipformer cleanup init failed", t)
-            DebugLogManager.logWarning(this, "storage", "zipformer_cleanup_init_failed", t)
+            Log.w("App", "Startup background IO init failed", t)
+            DebugLogManager.logWarning(this, "storage", "startup_io_init_failed", t)
+        }
+
+        // 后台加载已验证的 JS 插件元数据到统一注册表；先完成旧配置迁移再注册 provider，
+        // 期间目录保持 INITIALIZING，避免用未迁移的空配置创建会话。
+        try {
+            JsPluginProviderRegistrar.startStartupRegistration(this, startupIoScope) {
+                migrateLegacyProviderConfigs(Prefs(this@App))
+            }
+        } catch (t: Throwable) {
+            Log.w("App", "Failed to start JS plugin registry initialization", t)
+            DebugLogManager.logWarning(this, "asr", "js_plugin_registry_init_failed", t)
         }
 
         // 根据设置将任务从最近任务中排除/恢复
@@ -152,6 +156,77 @@ class App : Application() {
         } catch (t: Throwable) {
             Log.w("App", "Failed to register lifecycle callbacks", t)
             DebugLogManager.logWarning(this, "app", "lifecycle_callbacks_register_failed", t)
+        }
+    }
+
+    private fun migrateLegacyProviderConfigs(prefs: Prefs) {
+        val legacyPending = LegacyProviderConfigMigrator.hasPendingMigrations(prefs)
+        val localPluginPending = LocalPluginPrefsMigrator.hasPendingMigrations(prefs)
+        if (!legacyPending && !localPluginPending) return
+        try {
+            val legacyResult = if (legacyPending) {
+                LegacyProviderConfigMigrator.migrateIfNeeded(prefs)
+            } else {
+                null
+            }
+            val localResult = if (localPluginPending) {
+                LocalPluginPrefsMigrator.migrateIfNeeded(prefs)
+            } else {
+                null
+            }
+            DebugLogManager.logBase(
+                this,
+                "storage",
+                "provider_config_migration_done",
+                data = mapOf(
+                    "writtenCount" to (
+                        (legacyResult?.writtenProviderIds?.size ?: 0) +
+                            (localResult?.writtenProviderIds?.size ?: 0)
+                        ),
+                    "localWrittenCount" to (localResult?.writtenProviderIds?.size ?: 0),
+                    "primaryProviderId" to (
+                        localResult?.primaryProviderId?.value
+                            ?: legacyResult?.selection?.primaryProviderId?.value
+                        ),
+                    "backupProviderId" to (
+                        localResult?.backupProviderId?.value
+                            ?: legacyResult?.selection?.backupProviderId?.value
+                        )
+                )
+            )
+        } catch (t: Throwable) {
+            Log.w("App", "Failed to migrate legacy provider configs", t)
+            DebugLogManager.logWarning(this, "storage", "provider_config_migration_failed", t)
+            throw IllegalStateException("Legacy provider config migration failed", t)
+        }
+    }
+
+    private fun cleanupLegacyZipformerFiles(prefs: Prefs) {
+        try {
+            val externalBase = getExternalFilesDir(null)
+            val bases = mutableListOf<File>()
+            if (externalBase != null) bases.add(externalBase)
+            if (externalBase == null || externalBase != filesDir) bases.add(filesDir)
+            bases.forEach { base ->
+                val zipformerDir = File(base, "zipformer")
+                if (zipformerDir.exists()) {
+                    val deleted = zipformerDir.deleteRecursively()
+                    if (!deleted) {
+                        Log.w("App", "Failed to delete zipformer dir: ${zipformerDir.path}")
+                        DebugLogManager.logWarning(
+                            this@App,
+                            "storage",
+                            "zipformer_cleanup_partial",
+                            data = mapOf("path" to zipformerDir.path.takeLast(48))
+                        )
+                    }
+                }
+            }
+            prefs.zipformerCleanupDone = true
+            DebugLogManager.logBase(this@App, "storage", "zipformer_cleanup_done")
+        } catch (t: Throwable) {
+            Log.w("App", "Zipformer cleanup failed", t)
+            DebugLogManager.logWarning(this@App, "storage", "zipformer_cleanup_failed", t)
         }
     }
 

@@ -10,8 +10,10 @@ import com.brycewg.asrkb.store.debug.DebugLogManager
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,20 +53,49 @@ abstract class BaseFileAsrEngine(
     }
 
     private val running = AtomicBoolean(false)
+    private val attemptLock = Any()
+    private var attemptStartedNanos = 0L
+    private var attemptFinalRecorded = false
+    private val measuredRequestDurationNanos = AtomicLong(0L)
     private val chunkResults = createNonStreamingChunkResultCollector(
         context = context,
         listener = listener,
         onRequestDuration = onRequestDuration
     )
-    protected val listener: StreamingAsrEngine.Listener = chunkResults
+
+    // 在识别回调到达时先登记真实成功耗时，再转发给结果收口器，确保下游读取时已可见。
+    protected val listener: StreamingAsrEngine.Listener = object : StreamingAsrEngine.Listener {
+        override fun onFinal(text: String) {
+            recordAttemptSuccess()
+            chunkResults.onFinal(text)
+        }
+
+        override fun onError(message: String) {
+            chunkResults.onError(message)
+        }
+
+        override fun onPartial(text: String) {
+            chunkResults.onPartial(text)
+        }
+
+        override fun onStopped() {
+            chunkResults.onStopped()
+        }
+
+        override fun onAmplitude(amplitude: Float) {
+            chunkResults.onAmplitude(amplitude)
+        }
+    }
     protected val onRequestDuration: ((Long) -> Unit)? = if (progressiveChunkingEnabled) {
         { _ -> }
     } else {
         onRequestDuration
     }
     protected open val progressiveVendor: AsrVendor? = null
+    protected open val localProgressiveChunking: Boolean = false
+    internal open val progressiveLogContext: LocalAsrCallLogger.ProviderContext? = null
     internal val progressiveChunkWindow: NonStreamingChunkWindow
-        get() = NonStreamingChunkWindow.forLocalFile(progressiveVendor != null)
+        get() = NonStreamingChunkWindow.forLocalFile(progressiveVendor != null || localProgressiveChunking)
     protected val isProgressiveChunkDecode: Boolean
         get() = progressiveChunkDecode
 
@@ -121,6 +152,7 @@ abstract class BaseFileAsrEngine(
         discardOnStop = false
         capturePath = "pcm"
         AsrCallLatencyProbe.reset()
+        measuredRequestDurationNanos.set(0L)
         if (progressiveChunkingEnabled) {
             chunkResults.start()
             retrySourceStore?.closeAndDelete()
@@ -194,7 +226,7 @@ abstract class BaseFileAsrEngine(
                                         "encode_ms" to seg.audio.encodeElapsedMs
                                     )
                                 )
-                                recognizeEncoded(seg.audio)
+                                measureRecognizeAttempt { recognizeEncoded(seg.audio) }
                             }
                         }
                     } catch (t: kotlinx.coroutines.CancellationException) {
@@ -900,6 +932,7 @@ abstract class BaseFileAsrEngine(
                 Log.w(TAG, "retryLastSegment: session audio unavailable")
                 return@launch
             }
+            measuredRequestDurationNanos.set(0L)
             if (progressiveChunkingEnabled) {
                 chunkResults.start()
                 chunkResults.onStopped()
@@ -956,10 +989,11 @@ abstract class BaseFileAsrEngine(
             return
         }
         scope.launch(Dispatchers.IO) {
+            measuredRequestDurationNanos.set(0L)
             try {
                 when (segment) {
                     is RecordedSegment.Pcm -> recognizeWithVad(segment.pcm, segment.probabilities, progressive = true)
-                    is RecordedSegment.Encoded -> recognizeEncoded(segment.audio)
+                    is RecordedSegment.Encoded -> measureRecognizeAttempt { recognizeEncoded(segment.audio) }
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "retryLastSegment recognize failed", t)
@@ -983,7 +1017,9 @@ abstract class BaseFileAsrEngine(
     internal suspend fun recognizeWithVad(pcm: ByteArray, probabilities: VadProbabilities?, progressive: Boolean) {
         recognitionVadProbabilities = probabilities
         try {
-            if (progressive) recognizeProgressiveChunk(pcm) else recognize(pcm)
+            measureRecognizeAttempt {
+                if (progressive) recognizeProgressiveChunk(pcm) else recognize(pcm)
+            }
         } finally {
             recognitionVadProbabilities = null
         }
@@ -996,6 +1032,37 @@ abstract class BaseFileAsrEngine(
         } finally {
             progressiveChunkDecode = false
         }
+    }
+
+    private suspend fun measureRecognizeAttempt(block: suspend () -> Unit) {
+        synchronized(attemptLock) {
+            attemptStartedNanos = System.nanoTime()
+            attemptFinalRecorded = false
+        }
+        try {
+            block()
+        } finally {
+            synchronized(attemptLock) {
+                attemptStartedNanos = 0L
+                attemptFinalRecorded = false
+            }
+        }
+    }
+
+    private fun recordAttemptSuccess() {
+        val elapsedNanos = synchronized(attemptLock) {
+            val startedNanos = attemptStartedNanos
+            if (startedNanos == 0L || attemptFinalRecorded) return
+            attemptFinalRecorded = true
+            (System.nanoTime() - startedNanos).coerceAtLeast(0L)
+        }
+        measuredRequestDurationNanos.addAndGet(elapsedNanos)
+    }
+
+    internal fun measuredRequestDurationMs(): Long? {
+        val nanos = measuredRequestDurationNanos.get()
+        if (nanos <= 0L) return null
+        return TimeUnit.NANOSECONDS.toMillis(nanos).takeIf { it > 0L }
     }
 
     /** 段识别返回后的失败处置：首次失败调度 10s 重试，重试耗尽升级为会话级错误。 */
@@ -1046,6 +1113,7 @@ abstract class BaseFileAsrEngine(
 
     internal fun beginExternalProgressiveSession() {
         progressiveStoppedAtMs = 0L
+        measuredRequestDurationNanos.set(0L)
     }
 
     internal suspend fun finalizeProgressiveResult(text: String): String = try {
@@ -1067,25 +1135,38 @@ abstract class BaseFileAsrEngine(
     }
 
     internal fun logProgressiveSuccess(text: String, audioBytes: Int) {
-        val vendor = progressiveVendor ?: return
-        progressiveLog(vendor, audioBytes).successWithText(text)
+        progressiveLog(audioBytes)?.successWithText(text)
     }
 
     internal fun logProgressiveFailure(message: String, audioBytes: Int) {
-        val vendor = progressiveVendor ?: return
-        progressiveLog(vendor, audioBytes).failure(message)
+        progressiveLog(audioBytes)?.failure(message)
     }
 
     protected open suspend fun finalizeCombinedProgressiveText(text: String): String = text
 
-    private fun progressiveLog(vendor: AsrVendor, audioBytes: Int): LocalAsrCallLogger.Session = LocalAsrCallLogger.startInference(
-        prefs = prefs,
-        vendor = vendor,
-        source = "file",
-        audioBytes = audioBytes,
-        sampleRate = sampleRate,
-        startedMs = progressiveStoppedAtMs.takeIf { it > 0L } ?: SystemClock.uptimeMillis()
-    )
+    private fun progressiveLog(audioBytes: Int): LocalAsrCallLogger.Session? {
+        val startedAt = progressiveStoppedAtMs.takeIf { it > 0L } ?: SystemClock.uptimeMillis()
+        val vendor = progressiveVendor
+        if (vendor != null) {
+            return LocalAsrCallLogger.startInference(
+                prefs = prefs,
+                vendor = vendor,
+                source = "file",
+                audioBytes = audioBytes,
+                sampleRate = sampleRate,
+                startedMs = startedAt
+            )
+        }
+        val context = progressiveLogContext ?: return null
+        return LocalAsrCallLogger.startProviderInference(
+            prefs = prefs,
+            context = context,
+            source = "file",
+            audioBytes = audioBytes,
+            sampleRate = sampleRate,
+            startedMs = startedAt
+        )
+    }
 
     private fun segmentBytes(segment: RecordedSegment): Int = when (segment) {
         is RecordedSegment.Pcm -> segment.pcm.size

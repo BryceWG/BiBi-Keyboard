@@ -11,6 +11,20 @@ import android.util.Log
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.*
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
+import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
+import com.brycewg.asrkb.asr.provider.legacyVendorOrNull
+import com.brycewg.asrkb.asr.provider.localProviderIdOrNull
+import com.brycewg.asrkb.asr.provider.parseProviderIdOrNull
+import com.brycewg.asrkb.asr.provider.providerIdOrNull
+import com.brycewg.asrkb.asr.provider.recordVendorId
+import com.brycewg.asrkb.asr.provider.resolveBackupAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvePrimaryAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvedFinalRequestDurationMsOr
+import com.brycewg.asrkb.asr.provider.unavailableReasonOrNull
 import com.brycewg.asrkb.store.AsrHistoryAudioCapture
 import com.brycewg.asrkb.store.AsrHistoryAudioStore
 import com.brycewg.asrkb.store.AsrHistoryFailureRecorder
@@ -90,6 +104,8 @@ internal class ExternalSpeechSession(
     private var lastPostprocPreview: String? = null
     private var lastAsrPartial: String? = null
     private var vendor: AsrVendor? = null
+    private var activeRoute: AsrEntryRoute? = null
+    private var activeBackupRoute: AsrEntryRoute? = null
     private var processingStartUptimeMs: Long = 0L
     private var processingEndUptimeMs: Long = 0L
     private var localModelWaitStartUptimeMs: Long = 0L
@@ -161,8 +177,7 @@ internal class ExternalSpeechSession(
     }
 
     private fun markLocalModelProcessingStartIfNeeded() {
-        val vendorSnapshot = vendor ?: return
-        if (!isLocalAsrVendor(vendorSnapshot)) return
+        val providerId = activeRoute?.localProviderIdOrNull() ?: return
         if (localModelWaitStartUptimeMs != 0L) return
 
         val startMs = if (processingStartUptimeMs >
@@ -176,7 +191,7 @@ internal class ExternalSpeechSession(
         localModelReadyWaitMs.set(0L)
 
         // 已就绪：无需等待
-        if (isLocalAsrReady(prefs)) return
+        if (isLocalAsrReady(prefs, providerId)) return
 
         cancelLocalModelReadyWait()
         localModelReadyWaitJob = sessionScope.launch {
@@ -184,7 +199,8 @@ internal class ExternalSpeechSession(
                 awaitLocalAsrReady(
                     prefs,
                     pollIntervalMs = 10L,
-                    maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS
+                    maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS,
+                    providerId = providerId
                 )
             if (!ok) return@launch
             if (canceled) return@launch
@@ -233,45 +249,71 @@ internal class ExternalSpeechSession(
         return elapsed
     }
 
-    private fun resolveFinalVendorForRecord(): AsrVendor {
+    private fun resolveFinalVendorIdForRecord(): String {
         val e = engine
-        return when (e) {
-            is BackupAwareAsrEngine -> if (e.wasLastResultFromBackup()) e.backupVendor else e.primaryVendor
-            else -> vendor ?: try {
-                prefs.asrVendor
-            } catch (_: Throwable) {
-                AsrVendor.Volc
-            }
+        if (e is BackupAwareAsrEngine) {
+            val providerId = e.lastResultProviderId()
+            if (providerId.isNotBlank()) return providerId
         }
+        val routeForRecord = activeRoute
+        if (routeForRecord != null) return routeForRecord.recordVendorId()
+        return vendor?.id.orEmpty()
     }
 
     private fun scheduleProcessingTimeoutIfNeeded() {
         val audioMs = lastAudioMsForStats
         val backupEngine = engine as? BackupAwareAsrEngine
-        val primaryVendor = backupEngine?.primaryVendor ?: vendor
-        val backupVendor = backupEngine?.backupVendor
+        val primaryVendor = backupEngine?.primaryVendor ?: vendor ?: activeRoute?.legacyVendorOrNull()
+        val backupVendor = backupEngine?.backupVendor ?: activeBackupRoute?.legacyVendorOrNull()
+        val primaryVendorId = backupEngine?.primaryProviderId?.takeIf { it.isNotBlank() }
+            ?: activeRoute?.recordVendorId()?.takeIf { it.isNotBlank() }
+            ?: primaryVendor?.id
+        val backupVendorId = backupEngine?.backupProviderId?.takeIf { it.isNotBlank() }
+            ?: activeBackupRoute?.recordVendorId()?.takeIf { it.isNotBlank() }
+            ?: backupVendor?.id
+        val primaryStatsSnapshot = primaryVendorId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { prefs.getAsrRuntimeStatsSnapshotOrNull(it, audioMs) }
+        val backupStatsSnapshot = backupVendorId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { prefs.getAsrRuntimeStatsSnapshotOrNull(it, audioMs) }
+        val primaryProviderId = backupEngine?.primaryProviderId
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::parseProviderIdOrNull)
+            ?: activeRoute?.providerIdOrNull()
+        val backupProviderId = backupEngine?.backupProviderId
+            ?.takeIf { it.isNotBlank() }
+            ?.let(::parseProviderIdOrNull)
+            ?: activeBackupRoute?.providerIdOrNull()
         val timeoutMs = AsrTimeoutCalculator.calculateBackupAwareProcessingTimeoutMs(
             audioMs = audioMs,
             primaryVendor = primaryVendor,
-            primaryStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(primaryVendor, audioMs),
+            primaryStatsSnapshot = primaryStatsSnapshot,
             backupStrategy = backupEngine?.backupStrategy,
             backupVendor = backupVendor,
-            backupStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(backupVendor, audioMs),
+            backupStatsSnapshot = backupStatsSnapshot,
             sensitivityTier = safeBackupSensitivityTier(),
             primaryStreaming = backupEngine?.primaryStreamingForSwitchPlan ?: true,
             pendingRetryCount = (engine as? ProgressiveRetryStatusOwner)
                 ?.peekPendingRetryCount() ?: 0,
-            extraAiBudgetMs = promptSelectionSessionSlackMs(prefs)
+            extraAiBudgetMs = promptSelectionSessionSlackMs(prefs),
+            primaryProviderId = primaryProviderId,
+            backupProviderId = backupProviderId
         )
+        val localProviderId = activeRoute?.localProviderIdOrNull()
+            ?: primaryProviderId?.takeIf { isLocalAsrProvider(it) }
         synchronized(processingTimeoutLock) {
             if (processingTimeoutJob != null) return
             processingTimeoutJob = sessionScope.launch {
-                val shouldDeferForLocalModel =
-                    backupEngine == null && (vendor?.let { isLocalAsrVendor(it) } ?: false)
+                val shouldDeferForLocalModel = backupEngine == null && localProviderId != null
                 if (shouldDeferForLocalModel) {
                     // 本地模型：将超时计时起点推移到“模型加载完成”之后，避免首次加载期间误触发超时
                     val ok =
-                        awaitLocalAsrReady(prefs, maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS)
+                        awaitLocalAsrReady(
+                            prefs,
+                            maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS,
+                            providerId = localProviderId
+                        )
                     if (!ok) {
                         Log.w(
                             TAG,
@@ -298,7 +340,13 @@ internal class ExternalSpeechSession(
                 historyAudioCapture = null
                 (engine as? AudioFrameSinkOwner)?.audioFrameSink = null
                 try {
-                    engine?.stop()
+                    if (activeRoute is AsrEntryRoute.JsProvider ||
+                        activeBackupRoute is AsrEntryRoute.JsProvider
+                    ) {
+                        engine?.cancelSession()
+                    } else {
+                        engine?.stop()
+                    }
                 } catch (t: Throwable) {
                     Log.w(TAG, "Engine stop failed on processing timeout", t)
                 }
@@ -323,60 +371,192 @@ internal class ExternalSpeechSession(
 
     fun prepare(): Boolean {
         pushPcmInput = false
-        // 完全跟随应用内当前设置：供应商与是否流式均以 Prefs 为准
-        val primaryVendor = prefs.asrVendor
-        val backupVendor = prefs.backupAsrVendor
-        this.vendor = primaryVendor
-        engine = parallelEngineFactory.createOrNull(
-            context = context,
-            scope = CoroutineScope(sessionJob + Dispatchers.Main),
-            prefs = prefs,
-            listener = this,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = false,
-            onPrimaryRequestDuration = ::onRequestDuration,
-            onBackupRequestDuration = ::onRequestDuration
-        ) ?: directMicrophoneEngineFactory.createOrNull(
-            context = context,
-            scope = CoroutineScope(Dispatchers.Main),
-            prefs = prefs,
-            listener = this,
-            vendor = primaryVendor,
-            preferences = prefs.asrEngineModePreferencesSnapshot(),
-            source = AsrEngineConstructionSource.ExternalIntegration,
-            onRequestDuration = ::onRequestDuration
-        )
+        activeRoute = null
+        activeBackupRoute = null
+        engine = null
+        vendor = null
+        // 完全跟随应用内当前设置：主/备供应商由明确 ProviderId 决定
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        val backupRoute = resolveBackupAsrEntryRoute(prefs)
+        activeRoute = route
+        activeBackupRoute = backupRoute
+        when (route) {
+            is AsrEntryRoute.Legacy -> {
+                val primaryVendor = route.vendor
+                this.vendor = primaryVendor
+                val providerSessionId = UUID.randomUUID().toString()
+                engine = parallelEngineFactory.createOrNull(
+                    context = context,
+                    scope = CoroutineScope(sessionJob + Dispatchers.Main),
+                    prefs = prefs,
+                    listener = this,
+                    primaryRoute = route,
+                    backupRoute = backupRoute,
+                    externalPcmInput = false,
+                    onPrimaryRequestDuration = ::onRequestDuration,
+                    onBackupRequestDuration = ::onRequestDuration,
+                    providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
+                    providerSessionId = providerSessionId
+                ) ?: directMicrophoneEngineFactory.createOrNull(
+                    context = context,
+                    scope = CoroutineScope(Dispatchers.Main),
+                    prefs = prefs,
+                    listener = this,
+                    vendor = primaryVendor,
+                    preferences = prefs.asrEngineModePreferencesSnapshot(),
+                    source = AsrEngineConstructionSource.ExternalIntegration,
+                    onRequestDuration = ::onRequestDuration,
+                    siliconFlowServiceModeOverride = route.siliconFlowServiceMode
+                )
+            }
+
+            is AsrEntryRoute.JsProvider -> {
+                val provider = route.provider
+                if (provider == null || !isAsrEntryRouteConfigured(context, prefs, route)) {
+                    engine = null
+                } else {
+                    val providerSessionId = UUID.randomUUID().toString()
+                    engine = parallelEngineFactory.createOrNull(
+                        context = context,
+                        scope = CoroutineScope(sessionJob + Dispatchers.Main),
+                        prefs = prefs,
+                        listener = this,
+                        primaryRoute = route,
+                        backupRoute = backupRoute,
+                        externalPcmInput = false,
+                        onPrimaryRequestDuration = ::onRequestDuration,
+                        onBackupRequestDuration = ::onRequestDuration,
+                        providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
+                        providerSessionId = providerSessionId
+                    ) ?: directMicrophoneEngineFactory.createOrNull(
+                        buildProviderEngineRequest(
+                            providerId = route.providerId,
+                            context = context,
+                            scope = CoroutineScope(sessionJob + Dispatchers.Main),
+                            listener = this,
+                            source = ProviderRequestSource.EXTERNAL_INTEGRATION,
+                            sessionId = providerSessionId,
+                            onRequestDuration = ::onRequestDuration
+                        ),
+                        provider
+                    )
+                }
+            }
+
+            is AsrEntryRoute.Unavailable -> Unit
+        }
+        if (engine == null) {
+            logEngineUnavailable(
+                route.providerId,
+                mode = "direct",
+                reason = route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable"
+            )
+        }
         return engine != null
     }
 
     fun preparePushPcm(): Boolean {
         pushPcmInput = true
-        val primaryVendor = prefs.asrVendor
-        val backupVendor = prefs.backupAsrVendor
-        this.vendor = primaryVendor
-        engine = parallelEngineFactory.createOrNull(
-            context = context,
-            scope = CoroutineScope(sessionJob + Dispatchers.Main),
-            prefs = prefs,
-            listener = this,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = true,
-            onPrimaryRequestDuration = ::onRequestDuration,
-            onBackupRequestDuration = ::onRequestDuration
-        ) ?: pushPcmEngineFactory.createOrNull(
-            context = context,
-            scope = CoroutineScope(Dispatchers.Main),
-            prefs = prefs,
-            listener = this,
-            vendor = primaryVendor,
-            invocationMode = AsrEngineInvocationMode.PushPcm,
-            preferences = prefs.asrEngineModePreferencesSnapshot(),
-            source = AsrEngineConstructionSource.ExternalIntegration,
-            onRequestDuration = ::onRequestDuration
-        )
+        activeRoute = null
+        activeBackupRoute = null
+        engine = null
+        vendor = null
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        val backupRoute = resolveBackupAsrEntryRoute(prefs)
+        activeRoute = route
+        activeBackupRoute = backupRoute
+        when (route) {
+            is AsrEntryRoute.Legacy -> {
+                val primaryVendor = route.vendor
+                this.vendor = primaryVendor
+                val providerSessionId = UUID.randomUUID().toString()
+                engine = parallelEngineFactory.createOrNull(
+                    context = context,
+                    scope = CoroutineScope(sessionJob + Dispatchers.Main),
+                    prefs = prefs,
+                    listener = this,
+                    primaryRoute = route,
+                    backupRoute = backupRoute,
+                    externalPcmInput = true,
+                    onPrimaryRequestDuration = ::onRequestDuration,
+                    onBackupRequestDuration = ::onRequestDuration,
+                    providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
+                    providerSessionId = providerSessionId
+                ) ?: pushPcmEngineFactory.createOrNull(
+                    context = context,
+                    scope = CoroutineScope(Dispatchers.Main),
+                    prefs = prefs,
+                    listener = this,
+                    vendor = primaryVendor,
+                    invocationMode = AsrEngineInvocationMode.PushPcm,
+                    preferences = prefs.asrEngineModePreferencesSnapshot(),
+                    source = AsrEngineConstructionSource.ExternalIntegration,
+                    onRequestDuration = ::onRequestDuration,
+                    siliconFlowServiceModeOverride = route.siliconFlowServiceMode
+                )
+            }
+
+            is AsrEntryRoute.JsProvider -> {
+                val provider = route.provider
+                if (provider == null || !isAsrEntryRouteConfigured(context, prefs, route)) {
+                    engine = null
+                } else {
+                    val providerSessionId = UUID.randomUUID().toString()
+                    engine = parallelEngineFactory.createOrNull(
+                        context = context,
+                        scope = CoroutineScope(sessionJob + Dispatchers.Main),
+                        prefs = prefs,
+                        listener = this,
+                        primaryRoute = route,
+                        backupRoute = backupRoute,
+                        externalPcmInput = true,
+                        onPrimaryRequestDuration = ::onRequestDuration,
+                        onBackupRequestDuration = ::onRequestDuration,
+                        providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
+                        providerSessionId = providerSessionId
+                    ) ?: pushPcmEngineFactory.createOrNull(
+                        buildProviderEngineRequest(
+                            providerId = route.providerId,
+                            context = context,
+                            scope = CoroutineScope(sessionJob + Dispatchers.Main),
+                            listener = this,
+                            source = ProviderRequestSource.EXTERNAL_INTEGRATION,
+                            sessionId = providerSessionId,
+                            onRequestDuration = ::onRequestDuration,
+                            externalPcm = true
+                        ),
+                        provider
+                    )
+                }
+            }
+
+            is AsrEntryRoute.Unavailable -> Unit
+        }
+        if (engine == null) {
+            logEngineUnavailable(
+                route.providerId,
+                mode = "push_pcm",
+                reason = route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable"
+            )
+        }
         return engine != null
+    }
+
+    private fun logEngineUnavailable(providerId: ProviderId, mode: String, reason: String? = null) {
+        try {
+            DebugLogManager.logBase(
+                context = context,
+                category = "asr",
+                event = "external_engine_unavailable",
+                data = buildMap {
+                    put("providerId", providerId.value)
+                    put("mode", mode)
+                    reason?.let { put("reason", it) }
+                }
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to log unavailable external engine", t)
+        }
     }
 
     fun start() {
@@ -415,14 +595,20 @@ internal class ExternalSpeechSession(
             Log.w(TAG, "Failed to mark session start", t)
         }
         if (callerControlsStop) ensureAutoStopSuppressed()
+        val isJsProviderRoute = activeRoute is AsrEntryRoute.JsProvider
+        val localProviderId = activeRoute?.localProviderIdOrNull()
         engine?.let { startedEngine ->
             historyAudioCapture?.bind(startedEngine as? SessionAudioSourceOwner)
             (startedEngine as? AudioFrameSinkOwner)?.audioFrameSink =
                 historyAudioCapture.takeUnless { pushPcmInput }
-            AsrConnectionWarmer.warmForImmediateUse(context, prefs)
+            if (!isJsProviderRoute) {
+                AsrConnectionWarmer.warmForImmediateUse(context, prefs)
+            }
             LlmConnectionWarmer.warmForImmediateUse(prefs)
             com.brycewg.asrkb.translation.TranslationPreload.onRecordingStarted(context, prefs)
-            preloadLocalAsrForImmediateUse(context, prefs)
+            if (localProviderId != null) {
+                preloadLocalAsrForImmediateUse(context, prefs, providerId = localProviderId)
+            }
             startedEngine.start()
             if (pushPcmInput && prefs.audioQualityMode == AudioQualityMode.SpeakerExtraction) {
                 startVoxLockInput(startedEngine as ExternalPcmConsumer)
@@ -576,9 +762,10 @@ internal class ExternalSpeechSession(
                 Log.w(TAG, "Failed to compute audio duration on final", t)
             }
         }
+        lastRequestDurationMs = engine.resolvedFinalRequestDurationMsOr(lastRequestDurationMs)
         prefs.recordPrimaryAsrRuntimeRequestIfSuccessful(
             engine = engine,
-            fallbackPrimaryVendor = vendor ?: AsrVendor.Volc,
+            fallbackPrimaryVendorId = resolveFinalVendorIdForRecord(),
             audioMs = lastAudioMsForStats,
             requestMs = lastRequestDurationMs
         )
@@ -793,11 +980,11 @@ internal class ExternalSpeechSession(
                     ) {
                         out.length
                     }
-                    val vendorForRecord = resolveFinalVendorForRecord()
+                    val vendorIdForRecord = resolveFinalVendorIdForRecord()
                     if (out.isNotBlank()) {
                         AnalyticsManager.recordAsrEvent(
                             context = context,
-                            vendorId = vendorForRecord.id,
+                            vendorId = vendorIdForRecord,
                             audioMs = audioMs,
                             procMs = procMs,
                             source = "external",
@@ -807,7 +994,7 @@ internal class ExternalSpeechSession(
                         if (!prefs.disableUsageStats) {
                             prefs.recordUsageCommit(
                                 "external",
-                                vendorForRecord,
+                                vendorIdForRecord,
                                 audioMs,
                                 chars,
                                 procMs
@@ -831,7 +1018,7 @@ internal class ExternalSpeechSession(
                                 totalElapsedMs = totalElapsedMs,
                                 procMs = procMs,
                                 chars = chars,
-                                vendorId = vendorForRecord.id,
+                                vendorId = vendorIdForRecord,
                                 aiProcessed = aiUsed,
                                 aiPostMs = aiPostMs,
                                 aiPostStatus = aiPostStatus,
@@ -888,11 +1075,11 @@ internal class ExternalSpeechSession(
                 ) {
                     out.length
                 }
-                val vendorForRecord = resolveFinalVendorForRecord()
+                val vendorIdForRecord = resolveFinalVendorIdForRecord()
                 if (out.isNotBlank()) {
                     AnalyticsManager.recordAsrEvent(
                         context = context,
-                        vendorId = vendorForRecord.id,
+                        vendorId = vendorIdForRecord,
                         audioMs = audioMs,
                         procMs = procMs,
                         source = "external",
@@ -900,7 +1087,7 @@ internal class ExternalSpeechSession(
                         charCount = chars
                     )
                     if (!prefs.disableUsageStats) {
-                        prefs.recordUsageCommit("external", vendorForRecord, audioMs, chars, procMs)
+                        prefs.recordUsageCommit("external", vendorIdForRecord, audioMs, chars, procMs)
                     }
                 }
                 if (!prefs.disableAsrHistory) {
@@ -920,7 +1107,7 @@ internal class ExternalSpeechSession(
                             totalElapsedMs = totalElapsedMs,
                             procMs = procMs,
                             chars = chars,
-                            vendorId = vendorForRecord.id,
+                            vendorId = vendorIdForRecord,
                             aiProcessed = false
                         )
                     }
@@ -1046,7 +1233,7 @@ internal class ExternalSpeechSession(
             capture = historyAudioCapture,
             recordId = historyRecordId,
             source = "external",
-            vendorId = resolveFinalVendorForRecord().id,
+            vendorId = resolveFinalVendorIdForRecord(),
             audioMs = lastAudioMsForStats,
             totalElapsedMs = timingTrace?.totalElapsedMs ?: peekTotalElapsedMsForStats(),
             procMs = timingTrace

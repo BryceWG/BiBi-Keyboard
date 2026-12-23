@@ -36,6 +36,11 @@ internal object AsrHistoryRerunErrorMessages {
             context.getString(R.string.history_rerecognition_error_no_file_fallback)
         AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_CREDENTIALS ->
             context.getString(R.string.history_rerecognition_error_unavailable_credentials)
+        AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_PROVIDER_MISSING ->
+            context.getString(R.string.asr_provider_unavailable_message)
+        AsrRecordedAudioRouteResolver.REASON_UNAVAILABLE_PROVIDER_INITIALIZING,
+        AsrRecordedAudioRouteResolver.REASON_UNSUPPORTED_PROVIDER ->
+            context.getString(R.string.history_rerun_engine_unavailable)
         else -> if (code.startsWith("unsupported_") || code.startsWith("unavailable_")) {
             context.getString(R.string.history_rerun_engine_unavailable)
         } else {

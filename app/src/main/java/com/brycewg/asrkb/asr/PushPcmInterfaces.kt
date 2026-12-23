@@ -37,6 +37,41 @@ interface PcmBatchRecognizer {
     suspend fun recognizeFromPcm(pcm: ByteArray)
 }
 
+/** 返回本次段识别的 retryable 语义；旧供应商不实现时保持既有重试策略。 */
+internal interface RetryablePcmBatchRecognizer : PcmBatchRecognizer {
+    suspend fun recognizeFromPcmWithRetryable(pcm: ByteArray): Boolean?
+}
+
+/** 由拥有识别 Job 的适配器在清理路径关闭会话（仅 JS 插件识别器实现）。 */
+internal interface SuspendCloseablePcmBatchRecognizer {
+    suspend fun closeSession()
+}
+
+/**
+ * 暴露当前录音累计的真实成功请求耗时（逐段成功尝试累加，不含等待与重试间隔）。
+ * 无有效测量时返回 null，供主备统计与展示路径区分真实请求与收口等待。
+ */
+internal interface MeasuredRequestDurationSource {
+    fun measuredRequestDurationMs(): Long?
+}
+
+internal fun resolveMeasuredRequestDurationMsOrCallback(
+    engine: StreamingAsrEngine?,
+    callbackMs: Long?
+): Long? {
+    val source = engine as? MeasuredRequestDurationSource
+    return if (source != null) {
+        source.measuredRequestDurationMs()?.takeIf { it > 0L }
+    } else {
+        callbackMs?.takeIf { it > 0L }
+    }
+}
+
+/** 录音开始时通知识别器在后台固定本会话的脚本快照与配置（不启动 QuickJS）。 */
+internal interface RecordingStartAwarePcmBatchRecognizer {
+    fun onRecordingStart()
+}
+
 /** 暴露渐进分段重试的待处理计数，供停录后的处理超时计算加余量。 */
 interface ProgressiveRetryStatusOwner {
     fun peekPendingRetryCount(): Int

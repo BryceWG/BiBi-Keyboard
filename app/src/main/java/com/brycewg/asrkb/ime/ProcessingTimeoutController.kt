@@ -2,12 +2,15 @@ package com.brycewg.asrkb.ime
 
 import android.util.Log
 import com.brycewg.asrkb.asr.AsrTimeoutCalculator
+import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.BackupAwareAsrEngine
 import com.brycewg.asrkb.asr.LOCAL_MODEL_READY_WAIT_MAX_MS
 import com.brycewg.asrkb.asr.ProgressiveRetryStatusOwner
 import com.brycewg.asrkb.asr.awaitLocalAsrReady
+import com.brycewg.asrkb.asr.isLocalAsrProvider
 import com.brycewg.asrkb.asr.isLocalAsrVendor
 import com.brycewg.asrkb.asr.promptSelectionSessionSlackMs
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.store.getAsrRuntimeStatsSnapshotOrNull
@@ -25,7 +28,11 @@ internal class ProcessingTimeoutController(
     private val audioMsProvider: () -> Long,
     private val backupEngineProvider: () -> BackupAwareAsrEngine?,
     private val pendingRetryOwnerProvider: () -> ProgressiveRetryStatusOwner?,
-    private val onTimeout: () -> Unit
+    private val primaryVendorProvider: () -> AsrVendor?,
+    private val primaryVendorIdProvider: () -> String?,
+    private val onTimeout: () -> Unit,
+    private val backupVendorProvider: () -> AsrVendor? = { null },
+    private val backupVendorIdProvider: () -> String? = { null }
 ) {
     private var job: Job? = null
 
@@ -45,9 +52,21 @@ internal class ProcessingTimeoutController(
         val audioMs = audioMsOverride ?: safeAudioMs()
         val backupEngine = safeBackupEngine()
         val primaryVendor = backupEngine?.primaryVendor ?: safePrimaryVendor()
-        val backupVendor = backupEngine?.backupVendor
-        val primarySnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(primaryVendor, audioMs)
-        val backupSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(backupVendor, audioMs)
+        val backupVendor = backupEngine?.backupVendor ?: safeBackupVendor()
+        val primaryVendorId = backupEngine?.primaryProviderId?.takeIf { it.isNotBlank() }
+            ?: safePrimaryVendorId()?.takeIf { it.isNotBlank() }
+            ?: primaryVendor?.id
+        val backupVendorId = backupEngine?.backupProviderId?.takeIf { it.isNotBlank() }
+            ?: safeBackupVendorId()?.takeIf { it.isNotBlank() }
+            ?: backupVendor?.id
+        val primarySnapshot = primaryVendorId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { prefs.getAsrRuntimeStatsSnapshotOrNull(it, audioMs) }
+        val backupSnapshot = backupVendorId
+            ?.takeIf { it.isNotBlank() }
+            ?.let { prefs.getAsrRuntimeStatsSnapshotOrNull(it, audioMs) }
+        val primaryProvider = primaryVendorId?.let(::parseProviderIdOrNull)
+        val backupProvider = backupVendorId?.let(::parseProviderIdOrNull)
         val timeoutMs = AsrTimeoutCalculator.calculateBackupAwareProcessingTimeoutMs(
             audioMs = audioMs,
             primaryVendor = primaryVendor,
@@ -58,14 +77,24 @@ internal class ProcessingTimeoutController(
             sensitivityTier = safeBackupSensitivityTier(),
             primaryStreaming = backupEngine?.primaryStreamingForSwitchPlan ?: true,
             pendingRetryCount = safePendingRetryCount(),
-            extraAiBudgetMs = promptSelectionSessionSlackMs(prefs)
+            extraAiBudgetMs = promptSelectionSessionSlackMs(prefs),
+            primaryProviderId = primaryProvider,
+            backupProviderId = backupProvider
         )
 
-        val shouldDeferForLocalModel = shouldDeferForLocalModel(backupEngine != null)
+        val shouldDeferForLocalModel = shouldDeferForLocalModel(
+            usingBackupEngine = backupEngine != null,
+            primaryVendor = primaryVendor,
+            primaryProviderId = primaryProvider
+        )
         job = scope.launch {
             if (shouldDeferForLocalModel) {
                 // 本地模型：将超时计时起点推移到“模型加载完成”之后，避免首次加载期间误触发超时
-                val ok = awaitLocalAsrReady(prefs, maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS)
+                val ok = awaitLocalAsrReady(
+                    prefs,
+                    maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS,
+                    providerId = primaryProvider
+                )
                 if (!ok) {
                     // 读取配置失败等异常场景：回退为原有策略（不阻塞、继续计时）
                     Log.w(
@@ -114,8 +143,26 @@ internal class ProcessingTimeoutController(
         0
     }
 
-    private fun safePrimaryVendor(): com.brycewg.asrkb.asr.AsrVendor? = try {
-        prefs.asrVendor
+    private fun safePrimaryVendor(): AsrVendor? = try {
+        primaryVendorProvider()
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun safePrimaryVendorId(): String? = try {
+        primaryVendorIdProvider()
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun safeBackupVendor(): AsrVendor? = try {
+        backupVendorProvider()
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun safeBackupVendorId(): String? = try {
+        backupVendorIdProvider()
     } catch (_: Throwable) {
         null
     }
@@ -126,12 +173,24 @@ internal class ProcessingTimeoutController(
         1
     }
 
-    private fun shouldDeferForLocalModel(usingBackupEngine: Boolean): Boolean = try {
-        !usingBackupEngine && isLocalAsrVendor(prefs.asrVendor)
+    private fun shouldDeferForLocalModel(
+        usingBackupEngine: Boolean,
+        primaryVendor: AsrVendor?,
+        primaryProviderId: ProviderId?
+    ): Boolean = try {
+        !usingBackupEngine &&
+            (
+                (primaryVendor != null && isLocalAsrVendor(primaryVendor)) ||
+                    (primaryProviderId != null && isLocalAsrProvider(primaryProviderId))
+                )
     } catch (t: Throwable) {
         Log.w(logTag, "Failed to determine local ASR vendor for timeout gating", t)
         false
     }
+
+    private fun parseProviderIdOrNull(raw: String): ProviderId? = raw
+        .takeIf { ProviderId.ID_REGEX.matches(it) }
+        ?.let { runCatching { ProviderId(it) }.getOrNull() }
 
     private fun debugLog(event: String, data: Map<String, Any?>) {
         try {

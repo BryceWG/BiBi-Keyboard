@@ -46,9 +46,19 @@ interface StreamingAsrEngine : AsrEngine {
 }
 
 internal interface BackupAwareAsrEngine : StreamingAsrEngine {
-    val primaryVendor: AsrVendor
+    /** Legacy vendor hint for timeout/local-model heuristics, or null for provider-only legs. */
+    val primaryVendor: AsrVendor?
 
-    val backupVendor: AsrVendor
+    /** Legacy vendor hint for timeout/local-model heuristics, or null for provider-only legs. */
+    val backupVendor: AsrVendor?
+
+    /** Actual primary leg ProviderId value for history/stat attribution and stats snapshots. */
+    val primaryProviderId: String
+        get() = primaryVendor?.id ?: ""
+
+    /** Actual backup leg ProviderId value for history/stat attribution and stats snapshots. */
+    val backupProviderId: String
+        get() = backupVendor?.id ?: ""
 
     val backupStrategy: AsrParallelEngineDecision
 
@@ -56,4 +66,18 @@ internal interface BackupAwareAsrEngine : StreamingAsrEngine {
         get() = true
 
     fun wasLastResultFromBackup(): Boolean
+
+    fun lastResultProviderId(): String = if (wasLastResultFromBackup()) backupProviderId else primaryProviderId
+
+    /**
+     * Actual provider request duration measured for the delivering leg. Excludes collector
+     * stop-to-finish wait and retry backoff; null when no valid measurement exists.
+     */
+    fun lastFinalRequestDurationMs(): Long? = null
+
+    /**
+     * Callback-reported processing duration for the delivering leg, used for user-facing display
+     * and history fallback. May include collector wait and must not be recorded as request time.
+     */
+    fun lastFinalProcessingDurationMs(): Long? = lastFinalRequestDurationMs()
 }

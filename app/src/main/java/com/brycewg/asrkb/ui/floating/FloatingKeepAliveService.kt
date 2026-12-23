@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.LocaleHelper
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.ui.AsrVendorUi
@@ -348,11 +349,17 @@ class FloatingKeepAliveService : Service() {
             )
         }
         val todayChars = getTodayRecognizedChars(prefs)
-        val vendorName = try {
-            AsrVendorUi.name(localized, prefs.asrVendor)
+        val providerId = try {
+            prefs.primaryProviderId
         } catch (t: Throwable) {
-            Log.w(TAG, "Failed to resolve keep-alive vendor name", t)
-            prefs.asrVendor.id
+            Log.w(TAG, "Failed to get keep-alive provider id", t)
+            ProviderId.VOLC
+        }
+        val vendorName = try {
+            AsrVendorUi.providerName(localized, providerId.value)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to resolve keep-alive provider name", t)
+            providerId.value
         }
         val postProcessStatus = if (prefs.postProcessEnabled && prefs.hasLlmKeys()) {
             localized.getString(R.string.notif_floating_keep_alive_postproc_enabled)

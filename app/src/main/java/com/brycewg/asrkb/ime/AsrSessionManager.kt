@@ -12,7 +12,20 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
+import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.*
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.ProviderConfigStore
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
+import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
+import com.brycewg.asrkb.asr.provider.localProviderIdOrNull
+import com.brycewg.asrkb.asr.provider.recordVendorId
+import com.brycewg.asrkb.asr.provider.resolveBackupAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvePrimaryAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvedFinalRequestDurationMsOr
+import com.brycewg.asrkb.asr.provider.resolvedResultProviderIdOr
+import com.brycewg.asrkb.asr.provider.unavailableReasonOrNull
 import com.brycewg.asrkb.store.AsrHistoryAudioCapture
 import com.brycewg.asrkb.store.AsrHistoryFailureRecorder
 import com.brycewg.asrkb.store.AsrHistoryStore
@@ -44,7 +57,7 @@ class AsrSessionManager(
     private val context: Context,
     private val scope: CoroutineScope,
     private val prefs: Prefs
-) : SenseVoiceFileAsrEngine.LocalModelLoadUi {
+) : LocalModelLoadUi {
 
     companion object {
         private const val TAG = "AsrSessionManager"
@@ -101,6 +114,9 @@ class AsrSessionManager(
     private var listener: Listener? = null
     private var asrEngine: StreamingAsrEngine? = null
     private var directEngineIdentity: AsrDirectMicrophoneEngineIdentity? = null
+    private var engineRoute: AsrEntryRoute? = null
+    private var engineBackupRoute: AsrEntryRoute? = null
+    private var engineRouteFingerprint: EngineRouteFingerprint? = null
     private val directMicrophoneEngineFactory = AsrDirectMicrophoneEngineFactory()
     private val parallelEngineFactory = AsrParallelEngineFactory()
 
@@ -119,15 +135,24 @@ class AsrSessionManager(
     private var lastRequestDurationMs: Long? = null
     private var lastRecognitionStageMs: Long? = null
 
-    // 统计/历史：本次会话主/备供应商快照（避免设置变更导致 vendorId 串台）
-    private var sessionPrimaryVendor: AsrVendor = try {
-        prefs.asrVendor
+    // 统计/历史：本次会话主/备供应商与配置快照（避免设置变更导致 vendorId 串台）
+    private var sessionPrimaryRoute: AsrEntryRoute? = null
+    private var sessionBackupRoute: AsrEntryRoute? = null
+    private var sessionPrimaryRecordId: String = try {
+        resolvePrimaryAsrEntryRoute(prefs).recordVendorId()
     } catch (
         _: Throwable
     ) {
-        AsrVendor.Volc
+        ""
     }
-    private var lastFinalVendorForStats: AsrVendor? = null
+    private var sessionBackupRecordId: String = try {
+        resolveBackupAsrEntryRoute(prefs).recordVendorId()
+    } catch (
+        _: Throwable
+    ) {
+        ""
+    }
+    private var lastFinalVendorIdForStats: String? = null
 
     private var lastSessionSeq = 0L
 
@@ -218,10 +243,39 @@ class AsrSessionManager(
         }
     }
 
+    private data class EngineRouteFingerprint(
+        val primaryProviderId: String,
+        val primaryProviderIdentity: String?,
+        val primaryConfigRevision: Long,
+        val backupProviderId: String,
+        val backupProviderIdentity: String?,
+        val backupConfigRevision: Long
+    )
+
     private data class BuiltEngine(
         val engine: StreamingAsrEngine,
         val listenerBridge: SessionBoundEngineListener,
-        val directIdentity: AsrDirectMicrophoneEngineIdentity?
+        val directIdentity: AsrDirectMicrophoneEngineIdentity?,
+        val route: AsrEntryRoute,
+        val backupRoute: AsrEntryRoute,
+        val routeFingerprint: EngineRouteFingerprint
+    )
+
+    private fun routeProviderIdentity(route: AsrEntryRoute): String? = route.provider?.let { provider ->
+        "${route.providerId.value}:${provider.descriptor.source.name}:" +
+            "${provider.descriptor.version}:${System.identityHashCode(provider)}"
+    }
+
+    private fun routeFingerprint(
+        primaryRoute: AsrEntryRoute,
+        backupRoute: AsrEntryRoute
+    ): EngineRouteFingerprint = EngineRouteFingerprint(
+        primaryProviderId = primaryRoute.providerId.value,
+        primaryProviderIdentity = routeProviderIdentity(primaryRoute),
+        primaryConfigRevision = ProviderConfigStore.revision(primaryRoute.providerId),
+        backupProviderId = backupRoute.providerId.value,
+        backupProviderIdentity = routeProviderIdentity(backupRoute),
+        backupConfigRevision = ProviderConfigStore.revision(backupRoute.providerId)
     )
 
     private fun createEngineListener(seq: Long): SessionBoundEngineListener = SessionBoundEngineListener(seq)
@@ -277,7 +331,15 @@ class AsrSessionManager(
      */
     fun getLastDisplayedRecognitionDuration(): Long? = lastRecognitionStageMs?.takeIf { it > 0L }
 
-    fun peekLastFinalVendorForStats(): AsrVendor = lastFinalVendorForStats ?: sessionPrimaryVendor
+    fun peekLastFinalVendorIdForStats(): String = lastFinalVendorIdForStats ?: sessionPrimaryRecordId
+
+    internal fun peekSessionPrimaryVendor(): AsrVendor? = (sessionPrimaryRoute as? AsrEntryRoute.Legacy)?.vendor
+
+    internal fun peekSessionPrimaryVendorId(): String = sessionPrimaryRecordId
+
+    internal fun peekSessionBackupVendor(): AsrVendor? = (sessionBackupRoute as? AsrEntryRoute.Legacy)?.vendor
+
+    internal fun peekSessionBackupVendorId(): String = sessionBackupRecordId
 
     /**
      * 构建符合当前配置的 ASR 引擎
@@ -286,60 +348,131 @@ class AsrSessionManager(
 
     private fun createBuiltEngine(
         targetSessionSeq: Long,
-        nativeVoiceEditSourceText: String? = null
+        nativeVoiceEditSourceText: String? = null,
+        route: AsrEntryRoute = resolvePrimaryAsrEntryRoute(prefs),
+        backupRoute: AsrEntryRoute = resolveBackupAsrEntryRoute(prefs)
     ): BuiltEngine? {
         val engineListener = createEngineListener(targetSessionSeq)
         val requestDurationCallback: (Long) -> Unit = { ms ->
             onRequestDuration(engineListener.currentSessionSeq(), ms)
         }
-        val primaryVendor = prefs.asrVendor
-        val backupVendor = prefs.backupAsrVendor
         val preferences = prefs.asrEngineModePreferencesSnapshot()
-        val parallelEngine = if (nativeVoiceEditSourceText == null) {
-            parallelEngineFactory.createOrNull(
-                context = context,
-                scope = scope,
-                prefs = prefs,
-                listener = engineListener,
-                primaryVendor = primaryVendor,
-                backupVendor = backupVendor,
-                externalPcmInput = false,
-                onPrimaryRequestDuration = requestDurationCallback,
-                onBackupRequestDuration = requestDurationCallback
-            )
-        } else {
-            null
+        val fingerprint = routeFingerprint(route, backupRoute)
+        return when (route) {
+            is AsrEntryRoute.Unavailable -> null
+
+            is AsrEntryRoute.Legacy -> {
+                if (!isAsrEntryRouteConfigured(context, prefs, route)) return null
+                val primaryVendor = route.vendor
+                val parallelEngine = if (nativeVoiceEditSourceText == null) {
+                    parallelEngineFactory.createOrNull(
+                        context = context,
+                        scope = scope,
+                        prefs = prefs,
+                        listener = engineListener,
+                        primaryRoute = route,
+                        backupRoute = backupRoute,
+                        externalPcmInput = false,
+                        onPrimaryRequestDuration = requestDurationCallback,
+                        onBackupRequestDuration = requestDurationCallback,
+                        providerRequestSource = ProviderRequestSource.APP,
+                        providerSessionId = UUID.randomUUID().toString()
+                    )
+                } else {
+                    null
+                }
+                if (parallelEngine != null) {
+                    return BuiltEngine(
+                        engine = parallelEngine,
+                        listenerBridge = engineListener,
+                        directIdentity = null,
+                        route = route,
+                        backupRoute = backupRoute,
+                        routeFingerprint = fingerprint
+                    )
+                }
+                val directPlan = directMicrophoneEngineFactory.resolvePlan(
+                    vendor = primaryVendor,
+                    preferences = preferences,
+                    source = AsrEngineConstructionSource.App
+                )
+                BuiltEngine(
+                    // 主键盘路径已在这里完成在线配置预校验；本地供应商保持可构造，
+                    // 让后续模型加载与缺模型 UI 继续由既有会话流程处理。
+                    engine = directMicrophoneEngineFactory.create(
+                        context = context,
+                        scope = scope,
+                        prefs = prefs,
+                        listener = engineListener,
+                        vendor = primaryVendor,
+                        preferences = preferences,
+                        source = AsrEngineConstructionSource.App,
+                        onRequestDuration = requestDurationCallback,
+                        nativeVoiceEditSourceText = nativeVoiceEditSourceText,
+                        siliconFlowServiceModeOverride = route.siliconFlowServiceMode
+                    ),
+                    listenerBridge = engineListener,
+                    directIdentity = directPlan.identity,
+                    route = route,
+                    backupRoute = backupRoute,
+                    routeFingerprint = fingerprint
+                )
+            }
+
+            is AsrEntryRoute.JsProvider -> {
+                if (!isAsrEntryRouteConfigured(context, prefs, route)) return null
+                val provider = route.provider ?: return null
+                val providerSessionId = UUID.randomUUID().toString()
+                val parallelEngine = if (nativeVoiceEditSourceText == null) {
+                    parallelEngineFactory.createOrNull(
+                        context = context,
+                        scope = scope,
+                        prefs = prefs,
+                        listener = engineListener,
+                        primaryRoute = route,
+                        backupRoute = backupRoute,
+                        externalPcmInput = false,
+                        onPrimaryRequestDuration = requestDurationCallback,
+                        onBackupRequestDuration = requestDurationCallback,
+                        providerRequestSource = ProviderRequestSource.APP,
+                        providerSessionId = providerSessionId
+                    )
+                } else {
+                    null
+                }
+                if (parallelEngine != null) {
+                    return BuiltEngine(
+                        engine = parallelEngine,
+                        listenerBridge = engineListener,
+                        directIdentity = null,
+                        route = route,
+                        backupRoute = backupRoute,
+                        routeFingerprint = fingerprint
+                    )
+                }
+                val engine = directMicrophoneEngineFactory.createOrNull(
+                    buildProviderEngineRequest(
+                        providerId = route.providerId,
+                        context = context,
+                        scope = scope,
+                        listener = engineListener,
+                        source = ProviderRequestSource.APP,
+                        sessionId = providerSessionId,
+                        onRequestDuration = requestDurationCallback,
+                        nativeVoiceEditSourceText = nativeVoiceEditSourceText
+                    ),
+                    provider
+                ) ?: return null
+                BuiltEngine(
+                    engine = engine,
+                    listenerBridge = engineListener,
+                    directIdentity = null,
+                    route = route,
+                    backupRoute = backupRoute,
+                    routeFingerprint = fingerprint
+                )
+            }
         }
-        if (parallelEngine != null) {
-            return BuiltEngine(
-                engine = parallelEngine,
-                listenerBridge = engineListener,
-                directIdentity = null
-            )
-        }
-        if (!isPrimaryVendorConstructible(primaryVendor)) return null
-        val directPlan = directMicrophoneEngineFactory.resolvePlan(
-            vendor = primaryVendor,
-            preferences = preferences,
-            source = AsrEngineConstructionSource.App
-        )
-        return BuiltEngine(
-            // 主键盘路径已在这里完成在线配置预校验；本地供应商保持可构造，
-            // 让后续模型加载与缺模型 UI 继续由既有会话流程处理。
-            engine = directMicrophoneEngineFactory.create(
-                context = context,
-                scope = scope,
-                prefs = prefs,
-                listener = engineListener,
-                vendor = primaryVendor,
-                preferences = preferences,
-                source = AsrEngineConstructionSource.App,
-                onRequestDuration = requestDurationCallback,
-                nativeVoiceEditSourceText = nativeVoiceEditSourceText
-            ),
-            listenerBridge = engineListener,
-            directIdentity = directPlan.identity
-        )
     }
 
     /**
@@ -362,45 +495,63 @@ class AsrSessionManager(
 
     private fun ensureEngineMatchesMode(
         targetSessionSeq: Long,
-        nativeVoiceEditSourceText: String? = null
+        nativeVoiceEditSourceText: String? = null,
+        route: AsrEntryRoute = resolvePrimaryAsrEntryRoute(prefs),
+        backupRoute: AsrEntryRoute = resolveBackupAsrEntryRoute(prefs)
     ): StreamingAsrEngine? {
-        val primaryVendor = prefs.asrVendor
-        if (!isPrimaryVendorConstructible(primaryVendor)) {
-            clearEngineBinding()
-            return null
-        }
-
-        val backupVendor = prefs.backupAsrVendor
-        val parallelPlan = parallelEngineFactory.resolvePlan(
-            context = context,
-            prefs = prefs,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = false
-        )
         val current = asrEngine
-        val matched = if (nativeVoiceEditSourceText != null) {
-            null
-        } else if (parallelPlan.shouldUseBackupWrapper) {
-            when (current) {
-                is BackupAwareAsrEngine -> if (current.primaryVendor == primaryVendor &&
-                    current.backupVendor == backupVendor &&
-                    current.backupStrategy == parallelPlan.decision
-                ) {
-                    current
-                } else {
-                    null
-                }
-                else -> null
+        val fingerprint = routeFingerprint(route, backupRoute)
+        val matched: StreamingAsrEngine? = when (route) {
+            is AsrEntryRoute.Unavailable -> {
+                clearEngineBinding()
+                return null
             }
-        } else {
-            matchedDirectEngine(current, primaryVendor)
+
+            is AsrEntryRoute.Legacy,
+            is AsrEntryRoute.JsProvider -> {
+                if (!isAsrEntryRouteConfigured(context, prefs, route)) {
+                    clearEngineBinding()
+                    return null
+                }
+                val parallelPlan = parallelEngineFactory.resolvePlan(
+                    context = context,
+                    prefs = prefs,
+                    primaryRoute = route,
+                    backupRoute = backupRoute,
+                    externalPcmInput = false
+                )
+                if (nativeVoiceEditSourceText != null ||
+                    engineRoute != route ||
+                    engineBackupRoute != backupRoute ||
+                    engineRouteFingerprint != fingerprint
+                ) {
+                    null
+                } else if (parallelPlan?.shouldUseBackupWrapper == true) {
+                    when (current) {
+                        is BackupAwareAsrEngine -> if (current.primaryProviderId == parallelPlan.primaryProviderId &&
+                            current.backupProviderId == parallelPlan.backupProviderId &&
+                            current.backupStrategy == parallelPlan.decision
+                        ) {
+                            current
+                        } else {
+                            null
+                        }
+                        else -> null
+                    }
+                } else {
+                    when (route) {
+                        is AsrEntryRoute.Legacy -> matchedDirectEngine(current, route)
+                        is AsrEntryRoute.JsProvider ->
+                            if (current != null && current !is BackupAwareAsrEngine) current else null
+                    }
+                }
+            }
         }
 
         val reusable = tryReuseMatchedEngine(matched, targetSessionSeq)
         val built = if (reusable == null) {
             try {
-                createBuiltEngine(targetSessionSeq, nativeVoiceEditSourceText)
+                createBuiltEngine(targetSessionSeq, nativeVoiceEditSourceText, route, backupRoute)
             } catch (t: Throwable) {
                 clearEngineBinding()
                 throw t
@@ -408,44 +559,50 @@ class AsrSessionManager(
         } else {
             null
         }
-        val engine = reusable ?: built?.engine ?: return null
+        val engine = reusable ?: built?.engine
+        if (engine == null) return null
         if (engine !== asrEngine) {
-            asrEngine?.stop()
+            if (engineRoute is AsrEntryRoute.JsProvider ||
+                engineBackupRoute is AsrEntryRoute.JsProvider
+            ) {
+                asrEngine?.cancelSession()
+            } else {
+                asrEngine?.stop()
+            }
             asrEngine = engine
             engineListenerBridge = built?.listenerBridge
             engineSessionSeq = targetSessionSeq
             directEngineIdentity = built?.directIdentity
+            engineRoute = built?.route
+            engineBackupRoute = built?.backupRoute
+            engineRouteFingerprint = built?.routeFingerprint
         }
         return asrEngine
     }
 
     private fun matchedDirectEngine(
         current: StreamingAsrEngine?,
-        primaryVendor: AsrVendor
+        route: AsrEntryRoute.Legacy
     ): StreamingAsrEngine? {
         val engine = current ?: return null
+        if (engineRoute != route) return null
         val directIdentity = directEngineIdentity ?: return null
         val plan = directMicrophoneEngineFactory.resolvePlan(
-            vendor = primaryVendor,
+            vendor = route.vendor,
             preferences = prefs.asrEngineModePreferencesSnapshot(),
             source = AsrEngineConstructionSource.App
         )
         return if (directIdentity == plan.identity) engine else null
     }
 
-    private fun isPrimaryVendorConstructible(vendor: AsrVendor): Boolean = when {
-        // 本地模型即使尚未就绪也允许构造，保留加载等待与缺模型提示路径。
-        isLocalAsrVendor(vendor) -> true
-        vendor == AsrVendor.SiliconFlow -> prefs.hasSfKeys()
-        else -> prefs.hasVendorKeys(vendor)
-    }
-
     /**
      * 重新构建引擎（设置改变时使用）
      */
     fun rebuildEngine() {
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        val backupRoute = resolveBackupAsrEntryRoute(prefs)
         val built = try {
-            createBuiltEngine(0L)
+            createBuiltEngine(0L, route = route, backupRoute = backupRoute)
         } catch (t: Throwable) {
             clearEngineBinding()
             throw t
@@ -454,6 +611,9 @@ class AsrSessionManager(
         engineListenerBridge = built?.listenerBridge
         directEngineIdentity = built?.directIdentity
         engineSessionSeq = 0L
+        engineRoute = built?.route
+        engineBackupRoute = built?.backupRoute
+        engineRouteFingerprint = built?.routeFingerprint
     }
 
     private fun clearEngineBinding() {
@@ -461,6 +621,26 @@ class AsrSessionManager(
         engineSessionSeq = 0L
         engineListenerBridge = null
         directEngineIdentity = null
+        engineRoute = null
+        engineBackupRoute = null
+        engineRouteFingerprint = null
+    }
+
+    private fun logEngineUnavailable(providerId: String, mode: String, reason: String? = null) {
+        try {
+            DebugLogManager.logBase(
+                context = context,
+                category = "asr",
+                event = "ime_engine_unavailable",
+                data = buildMap {
+                    put("providerId", providerId)
+                    put("mode", mode)
+                    reason?.let { put("reason", it) }
+                }
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to log unavailable IME engine", t)
+        }
     }
 
     /**
@@ -470,13 +650,14 @@ class AsrSessionManager(
     fun startRecording(state: KeyboardState, nativeVoiceEditSourceText: String? = null) {
         currentState = state
         val activeSeq = nextSessionSeq()
-        try {
-            sessionPrimaryVendor = prefs.asrVendor
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to snapshot vendors on startRecording", t)
-        } finally {
-            lastFinalVendorForStats = null
-        }
+        discardInFlightHistoryCapture()
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        val backupRoute = resolveBackupAsrEntryRoute(prefs)
+        sessionPrimaryRoute = route
+        sessionBackupRoute = backupRoute
+        sessionPrimaryRecordId = route.recordVendorId()
+        sessionBackupRecordId = backupRoute.recordVendorId()
+        lastFinalVendorIdForStats = null
         localModelWaitStartUptimeMs = 0L
         localModelReadyWaitMs.set(0L)
         try {
@@ -498,7 +679,6 @@ class AsrSessionManager(
         // 新会话开始时重置上次请求耗时，避免串台（流式模式不会更新此值）
         lastRequestDurationMs = null
         lastRecognitionStageMs = null
-        discardInFlightHistoryCapture()
         activeHistoryRecordId = UUID.randomUUID().toString()
         historyAudioCapture = AsrHistoryAudioCapture.create(
             context,
@@ -509,37 +689,73 @@ class AsrSessionManager(
             it.begin(AsrHistoryTimingStage.AUDIO_INPUT)
         }
         try {
-            val eng = ensureEngineMatchesMode(activeSeq, nativeVoiceEditSourceText)
+            val eng = ensureEngineMatchesMode(activeSeq, nativeVoiceEditSourceText, route, backupRoute)
             if (eng == null) {
                 clearEngineBinding()
                 clearActiveSession(activeSeq)
+                if (route !is AsrEntryRoute.Legacy) {
+                    historyAudioCapture?.discard()
+                    historyAudioCapture = null
+                    activeHistoryRecordId = null
+                    activeHistoryTiming = null
+                    logEngineUnavailable(
+                        route.providerId.value,
+                        mode = "direct",
+                        reason = route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable"
+                    )
+                    listener?.onAsrError(context.getString(R.string.asr_provider_unavailable_message))
+                    return
+                }
             }
             DebugLogManager.log(
                 category = "asr",
                 event = "start",
                 data = mapOf(
                     "sessionSeq" to activeSeq,
-                    "vendor" to prefs.asrVendor.id,
+                    "vendor" to sessionPrimaryRecordId,
                     "engine" to asrEngineDiagnosticName(eng, directEngineIdentity),
                     "state" to state.diagnosticName,
                     "duckMedia" to prefs.duckMediaOnRecordEnabled,
                     "keepScreenOn" to prefs.keepScreenOnWhileRecording
                 )
             )
-        } catch (_: Throwable) { }
+        } catch (t: Throwable) {
+            if (route !is AsrEntryRoute.Legacy) {
+                clearEngineBinding()
+                clearActiveSession(activeSeq)
+                historyAudioCapture?.discard()
+                historyAudioCapture = null
+                activeHistoryRecordId = null
+                activeHistoryTiming = null
+                logEngineUnavailable(
+                    route.providerId.value,
+                    mode = "direct",
+                    reason = route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable"
+                )
+                Log.w(TAG, "Failed to build non-legacy ASR engine", t)
+                listener?.onAsrError(context.getString(R.string.asr_provider_unavailable_message))
+                return
+            }
+        }
         // 在线供应商在录音开始时预热连接，把 DNS/TLS 握手挪进录音阶段。
-        AsrConnectionWarmer.warmForImmediateUse(context, prefs)
+        if (route is AsrEntryRoute.Legacy) {
+            AsrConnectionWarmer.warmForImmediateUse(context, prefs)
+        }
         // AI 润色走独立连接池，需要单独预热；首次请求模式探测也一并挪进录音阶段。
         LlmConnectionWarmer.warmForImmediateUse(prefs)
         // 本地模型在录音开始时后台预热，让加载耗时尽量与录音阶段重叠。
         try {
             com.brycewg.asrkb.translation.TranslationPreload.onRecordingStarted(context, prefs)
-            preloadLocalAsrForImmediateUse(
-                context = context,
-                prefs = prefs,
-                onLoadStart = { onLocalModelLoadStart() },
-                onLoadDone = { onLocalModelLoadDone() }
-            )
+            val localProviderId = route.localProviderIdOrNull()
+            if (localProviderId != null) {
+                preloadLocalAsrForImmediateUse(
+                    context = context,
+                    prefs = prefs,
+                    onLoadStart = { onLocalModelLoadStart() },
+                    onLoadDone = { onLocalModelLoadDone() },
+                    providerId = localProviderId
+                )
+            }
         } catch (t: Throwable) {
             Log.e(TAG, "Local model preload guard failed", t)
         }
@@ -622,6 +838,15 @@ class AsrSessionManager(
     ) {
         archiveUncommittedHistoryRecords(status, failStage, failReasonCode)
         (asrEngine as? AudioFrameSinkOwner)?.audioFrameSink = null
+        if (sessionPrimaryRoute is AsrEntryRoute.JsProvider ||
+            sessionBackupRoute is AsrEntryRoute.JsProvider
+        ) {
+            try {
+                asrEngine?.cancelSession()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to cancel JS provider session on abandon", t)
+            }
+        }
         clearActiveSession()
     }
 
@@ -718,7 +943,7 @@ class AsrSessionManager(
             capture = capture,
             recordId = recordId,
             source = "ime",
-            vendorId = peekLastFinalVendorForStats().id,
+            vendorId = peekLastFinalVendorIdForStats(),
             audioMs = lastAudioMsForStats,
             totalElapsedMs = resolvedTimingTrace?.totalElapsedMs ?: peekTotalElapsedMsForStats(),
             procMs = resolvedTimingTrace
@@ -901,15 +1126,14 @@ class AsrSessionManager(
         transitionAudioInputToRecognition()
         activeHistoryTiming?.end(AsrHistoryTimingStage.RECOGNITION)
         snapshotAudioDurationIfPossible()
+        val finalEngine = asrEngine
+        lastFinalVendorIdForStats = finalEngine.resolvedResultProviderIdOr(sessionPrimaryRecordId)
+        lastRequestDurationMs = finalEngine.resolvedFinalRequestDurationMsOr(lastRequestDurationMs)
         lastRecognitionStageMs = activeHistoryTiming
             ?.snapshot()
             ?.stageDurationMs(AsrHistoryTimingStage.RECOGNITION)
             ?.takeIf { it > 0L }
             ?: lastRequestDurationMs?.takeIf { it > 0L }
-        lastFinalVendorForStats = when (val e = asrEngine) {
-            is BackupAwareAsrEngine -> if (e.wasLastResultFromBackup()) e.backupVendor else e.primaryVendor
-            else -> sessionPrimaryVendor
-        }
         // 若尚未收到 onStopped，则以当前时间近似计算一次时长
         if (lastAudioMsForStats == 0L && sessionStartUptimeMs > 0L) {
             try {
@@ -921,8 +1145,8 @@ class AsrSessionManager(
             }
         }
         prefs.recordPrimaryAsrRuntimeRequestIfSuccessful(
-            engine = asrEngine,
-            fallbackPrimaryVendor = sessionPrimaryVendor,
+            engine = finalEngine,
+            fallbackPrimaryVendorId = sessionPrimaryRecordId,
             audioMs = lastAudioMsForStats,
             requestMs = lastRequestDurationMs
         )
@@ -1108,7 +1332,7 @@ class AsrSessionManager(
         }
     }
 
-    // ========== SenseVoiceFileAsrEngine.LocalModelLoadUi 实现 ==========
+    // ========== LocalModelLoadUi 实现 ==========
 
     override fun onLocalModelLoadStart() {
         Log.d(TAG, "onLocalModelLoadStart")
@@ -1144,13 +1368,7 @@ class AsrSessionManager(
 
     private fun markLocalModelProcessingStartIfNeeded(seq: Long) {
         if (!isSessionActive(seq)) return
-        val vendor = try {
-            prefs.asrVendor
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to read asrVendor for local model timing", t)
-            return
-        }
-        if (!isLocalAsrVendor(vendor)) return
+        val providerId = sessionPrimaryRoute?.localProviderIdOrNull() ?: return
         if (localModelWaitStartUptimeMs != 0L) return
 
         val startMs = try {
@@ -1163,7 +1381,7 @@ class AsrSessionManager(
         localModelReadyWaitMs.set(0L)
 
         // 已就绪：无需等待
-        if (isLocalAsrReady(prefs)) return
+        if (isLocalAsrReady(prefs, providerId)) return
 
         val waitSeq = seq
         try {
@@ -1172,7 +1390,11 @@ class AsrSessionManager(
             Log.w(TAG, "Cancel local model wait job failed", t)
         }
         localModelReadyWaitJob = scope.launch(Dispatchers.Default) {
-            val ok = awaitLocalAsrReady(prefs, maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS)
+            val ok = awaitLocalAsrReady(
+                prefs,
+                maxWaitMs = LOCAL_MODEL_READY_WAIT_MAX_MS,
+                providerId = providerId
+            )
             if (!ok) return@launch
             if (!isSessionActive(waitSeq)) return@launch
             val readyAt = try {

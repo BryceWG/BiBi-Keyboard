@@ -2,8 +2,10 @@
 package com.brycewg.asrkb.asr
 
 import android.content.Context
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.Prefs
-import java.io.File
 
 internal class AsrLocalVendorPreloadRequest private constructor(
     private val contextOrNull: Context?,
@@ -53,7 +55,11 @@ internal class AsrLocalVendorPreloadRequest private constructor(
 }
 
 internal interface AsrLocalVendorLifecycle {
-    val vendor: AsrVendor
+    val vendor: AsrVendor? get() = null
+
+    val providerId: ProviderId
+        get() = vendor?.let(LegacyVendorIdMapper::providerIdFor)
+            ?: error("Local lifecycle requires either vendor or providerId")
 
     fun preload(request: AsrLocalVendorPreloadRequest)
 
@@ -66,237 +72,109 @@ internal interface AsrLocalVendorLifecycle {
     fun modelStatus(context: Context, prefs: Prefs): LocalModelCheck<*>
 
     fun isModelReady(context: Context, prefs: Prefs): Boolean = modelStatus(context, prefs) is LocalModelCheck.Ready<*>
+
+    fun isPreloadEnabled(context: Context, prefs: Prefs): Boolean = true
 }
 
 internal class AsrLocalVendorLifecycleRegistry(
     lifecycles: List<AsrLocalVendorLifecycle>
 ) {
-    private val lifecycleByVendor: Map<AsrVendor, AsrLocalVendorLifecycle> =
-        lifecycles.associateBy { it.vendor }
+    private val lifecycleById: Map<ProviderId, AsrLocalVendorLifecycle> =
+        lifecycles.associateBy { it.providerId }
 
-    fun all(): List<AsrLocalVendorLifecycle> = lifecycleByVendor.values.toList()
+    fun all(): List<AsrLocalVendorLifecycle> {
+        val dynamic = AsrProviderRegistry.all.mapNotNull { it as? AsrLocalVendorLifecycle }
+        val dynamicIds = dynamic.mapTo(mutableSetOf()) { it.providerId }
+        return dynamic + lifecycleById.values.filterNot { it.providerId in dynamicIds }
+    }
 
-    fun lifecycleFor(vendor: AsrVendor): AsrLocalVendorLifecycle? = lifecycleByVendor[vendor]
+    fun lifecycleFor(providerId: ProviderId): AsrLocalVendorLifecycle? {
+        val registered = AsrProviderRegistry.findById(providerId)
+        if (registered is AsrLocalVendorLifecycle) return registered
+        return lifecycleById[providerId]
+    }
+
+    fun lifecycleFor(vendor: AsrVendor): AsrLocalVendorLifecycle? = lifecycleFor(LegacyVendorIdMapper.providerIdFor(vendor))
+
+    fun isLocalProvider(providerId: ProviderId): Boolean = lifecycleFor(providerId) != null
 
     fun isLocalVendor(vendor: AsrVendor): Boolean = lifecycleFor(vendor) != null
 
-    fun preload(vendor: AsrVendor, request: AsrLocalVendorPreloadRequest): Boolean {
-        val lifecycle = lifecycleFor(vendor) ?: return false
+    fun preload(providerId: ProviderId, request: AsrLocalVendorPreloadRequest): Boolean {
+        val lifecycle = lifecycleFor(providerId) ?: return false
         lifecycle.preload(request)
         return true
     }
 
-    fun unload(vendor: AsrVendor): Boolean {
-        val lifecycle = lifecycleFor(vendor) ?: return false
+    fun preload(vendor: AsrVendor, request: AsrLocalVendorPreloadRequest): Boolean = preload(LegacyVendorIdMapper.providerIdFor(vendor), request)
+
+    fun unload(providerId: ProviderId): Boolean {
+        val lifecycle = lifecycleFor(providerId) ?: return false
         lifecycle.unload()
         return true
     }
 
-    fun isPrepared(vendor: AsrVendor): Boolean = lifecycleFor(vendor)?.isPrepared() == true
+    fun unload(vendor: AsrVendor): Boolean = unload(LegacyVendorIdMapper.providerIdFor(vendor))
 
-    fun isReady(vendor: AsrVendor): Boolean = lifecycleFor(vendor)?.isReady() == true
+    fun isPrepared(providerId: ProviderId): Boolean = lifecycleFor(providerId)?.isPrepared() == true
 
-    fun modelStatus(context: Context, prefs: Prefs, vendor: AsrVendor): LocalModelCheck<*>? = lifecycleFor(vendor)?.modelStatus(context, prefs)
+    fun isPrepared(vendor: AsrVendor): Boolean = isPrepared(LegacyVendorIdMapper.providerIdFor(vendor))
 
-    fun isModelReady(context: Context, prefs: Prefs, vendor: AsrVendor): Boolean = lifecycleFor(vendor)?.isModelReady(context, prefs) == true
+    fun isReady(providerId: ProviderId): Boolean = lifecycleFor(providerId)?.isReady() == true
+
+    fun isReady(vendor: AsrVendor): Boolean = isReady(LegacyVendorIdMapper.providerIdFor(vendor))
+
+    fun modelStatus(context: Context, prefs: Prefs, providerId: ProviderId): LocalModelCheck<*>? = lifecycleFor(providerId)?.modelStatus(context, prefs)
+
+    fun modelStatus(context: Context, prefs: Prefs, vendor: AsrVendor): LocalModelCheck<*>? = modelStatus(context, prefs, LegacyVendorIdMapper.providerIdFor(vendor))
+
+    fun isModelReady(context: Context, prefs: Prefs, providerId: ProviderId): Boolean = lifecycleFor(providerId)?.isModelReady(context, prefs) == true
+
+    fun isModelReady(context: Context, prefs: Prefs, vendor: AsrVendor): Boolean = isModelReady(context, prefs, LegacyVendorIdMapper.providerIdFor(vendor))
+
+    fun isPreloadEnabled(context: Context, prefs: Prefs, providerId: ProviderId): Boolean = lifecycleFor(providerId)?.isPreloadEnabled(context, prefs) == true
+
+    fun isPreloadEnabled(context: Context, prefs: Prefs, vendor: AsrVendor): Boolean = isPreloadEnabled(context, prefs, LegacyVendorIdMapper.providerIdFor(vendor))
 }
 
 internal object AsrLocalVendorLifecycles {
-    private val registry = AsrLocalVendorLifecycleRegistry(
-        listOf(
-            senseVoiceLifecycle(),
-            funAsrNanoLifecycle(),
-            qwen3AsrLifecycle(),
-            parakeetLifecycle(),
-            gigaAmLifecycle(),
-            fireRedAsrLifecycle(),
-            xAsrLifecycle()
-        )
-    )
+    private val registry = AsrLocalVendorLifecycleRegistry(emptyList())
 
     fun all(): List<AsrLocalVendorLifecycle> = registry.all()
 
+    fun lifecycleFor(providerId: ProviderId): AsrLocalVendorLifecycle? = registry.lifecycleFor(providerId)
+
     fun lifecycleFor(vendor: AsrVendor): AsrLocalVendorLifecycle? = registry.lifecycleFor(vendor)
+
+    fun isLocalProvider(providerId: ProviderId): Boolean = registry.isLocalProvider(providerId)
 
     fun isLocalVendor(vendor: AsrVendor): Boolean = registry.isLocalVendor(vendor)
 
+    fun preload(providerId: ProviderId, request: AsrLocalVendorPreloadRequest): Boolean = registry.preload(providerId, request)
+
     fun preload(vendor: AsrVendor, request: AsrLocalVendorPreloadRequest): Boolean = registry.preload(vendor, request)
+
+    fun unload(providerId: ProviderId): Boolean = registry.unload(providerId)
 
     fun unload(vendor: AsrVendor): Boolean = registry.unload(vendor)
 
+    fun isPrepared(providerId: ProviderId): Boolean = registry.isPrepared(providerId)
+
     fun isPrepared(vendor: AsrVendor): Boolean = registry.isPrepared(vendor)
+
+    fun isReady(providerId: ProviderId): Boolean = registry.isReady(providerId)
 
     fun isReady(vendor: AsrVendor): Boolean = registry.isReady(vendor)
 
+    fun modelStatus(context: Context, prefs: Prefs, providerId: ProviderId): LocalModelCheck<*>? = registry.modelStatus(context, prefs, providerId)
+
     fun modelStatus(context: Context, prefs: Prefs, vendor: AsrVendor): LocalModelCheck<*>? = registry.modelStatus(context, prefs, vendor)
 
+    fun isModelReady(context: Context, prefs: Prefs, providerId: ProviderId): Boolean = registry.isModelReady(context, prefs, providerId)
+
     fun isModelReady(context: Context, prefs: Prefs, vendor: AsrVendor): Boolean = registry.isModelReady(context, prefs, vendor)
+
+    fun isPreloadEnabled(context: Context, prefs: Prefs, providerId: ProviderId): Boolean = registry.isPreloadEnabled(context, prefs, providerId)
+
+    fun isPreloadEnabled(context: Context, prefs: Prefs, vendor: AsrVendor): Boolean = registry.isPreloadEnabled(context, prefs, vendor)
 }
-
-private class DefaultAsrLocalVendorLifecycle(
-    override val vendor: AsrVendor,
-    private val preloadHook: (AsrLocalVendorPreloadRequest) -> Unit,
-    private val unloadHook: () -> Unit,
-    private val preparedHook: () -> Boolean,
-    private val readyHook: () -> Boolean,
-    private val modelStatusHook: (Context, Prefs) -> LocalModelCheck<*>
-) : AsrLocalVendorLifecycle {
-    override fun preload(request: AsrLocalVendorPreloadRequest) = preloadHook(request)
-
-    override fun unload() = unloadHook()
-
-    override fun isPrepared(): Boolean = preparedHook()
-
-    override fun isReady(): Boolean = readyHook()
-
-    override fun modelStatus(context: Context, prefs: Prefs): LocalModelCheck<*> = modelStatusHook(context, prefs)
-}
-
-private fun senseVoiceLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.SenseVoice,
-    preloadHook = { request ->
-        preloadSenseVoiceIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadSenseVoiceRecognizer,
-    preparedHook = ::isSenseVoicePrepared,
-    readyHook = {
-        val manager = SenseVoiceOnnxManager.getInstance()
-        manager.isPrepared() && !manager.isPreparing()
-    },
-    modelStatusHook = ::checkSenseVoiceModel
-)
-
-private fun funAsrNanoLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.FunAsrNano,
-    preloadHook = { request ->
-        preloadFunAsrNanoIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadFunAsrNanoRecognizer,
-    preparedHook = ::isFunAsrNanoPrepared,
-    readyHook = {
-        val manager = FunAsrNanoOnnxManager.getInstance()
-        manager.isPrepared() && !manager.isPreparing()
-    },
-    modelStatusHook = ::checkFunAsrNanoModel
-)
-
-private fun qwen3AsrLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.Qwen3Asr,
-    preloadHook = { request ->
-        preloadQwen3AsrIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadQwen3AsrRecognizer,
-    preparedHook = ::isQwen3AsrPrepared,
-    readyHook = {
-        val manager = Qwen3AsrOnnxManager.getInstance()
-        manager.isPrepared() && !manager.isPreparing()
-    },
-    modelStatusHook = ::checkQwen3AsrModel
-)
-
-private fun parakeetLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.Parakeet,
-    preloadHook = { request ->
-        preloadParakeetIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadParakeetRecognizer,
-    preparedHook = ::isParakeetPrepared,
-    readyHook = {
-        isParakeetPrepared()
-    },
-    modelStatusHook = ::checkParakeetModel
-)
-
-private fun gigaAmLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.GigaAm,
-    preloadHook = { request ->
-        preloadGigaAmIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadGigaAmRecognizer,
-    preparedHook = ::isGigaAmPrepared,
-    readyHook = {
-        val manager = GigaAmOnnxManager.getInstance()
-        manager.isPrepared() && !manager.isPreparing()
-    },
-    modelStatusHook = ::checkGigaAmModel
-)
-
-private fun fireRedAsrLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.FireRedAsr,
-    preloadHook = { request ->
-        preloadFireRedAsrIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadFireRedAsrRecognizer,
-    preparedHook = ::isFireRedAsrPrepared,
-    readyHook = {
-        val manager = FireRedAsrOnnxManager.getInstance()
-        manager.isPrepared() && !manager.isPreparing()
-    },
-    modelStatusHook = ::checkFireRedAsrModelFiles
-)
-
-private fun xAsrLifecycle(): AsrLocalVendorLifecycle = DefaultAsrLocalVendorLifecycle(
-    vendor = AsrVendor.XAsr,
-    preloadHook = { request ->
-        preloadXAsrIfConfigured(
-            request.context,
-            request.prefs,
-            request.onLoadStart,
-            request.onLoadDone,
-            request.suppressToastOnStart,
-            request.forImmediateUse
-        )
-    },
-    unloadHook = ::unloadXAsrRecognizer,
-    preparedHook = ::isXAsrPrepared,
-    readyHook = {
-        val manager = XAsrOnnxManager.getInstance()
-        manager.isPrepared() && !manager.isPreparing()
-    },
-    modelStatusHook = { context, _ ->
-        val base = context.getExternalFilesDir(null) ?: context.filesDir
-        checkXAsrModelFiles(context, File(base, "x_asr"))
-    }
-)

@@ -43,7 +43,7 @@ abstract class PushPcmPseudoStreamAsrEngine(
 
     private val running = AtomicBoolean(false)
     private val finalized = AtomicBoolean(false)
-    private val probabilityBuffer = VadProbabilityStream(context, sampleRate)
+    private val probabilityBuffer by lazy { VadProbabilityStream(context, sampleRate) }
 
     private val sessionBuffer = ByteArrayOutputStream()
     private val segmentBuffer = ByteArrayOutputStream()

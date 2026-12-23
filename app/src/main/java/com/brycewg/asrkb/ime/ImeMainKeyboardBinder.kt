@@ -5,8 +5,13 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.annotation.StringRes
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
+import com.brycewg.asrkb.asr.provider.resolvePrimaryAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.unavailableReasonOrNull
+import com.brycewg.asrkb.asr.usesNativeVoiceEdit
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.debug.DebugLogManager
 
 internal class ImeMainKeyboardBinder(
     private val context: android.content.Context,
@@ -61,12 +66,26 @@ internal class ImeMainKeyboardBinder(
                 refreshPermissionUi()
                 return@setOnClickListener
             }
-            if (!prefs.hasAsrKeys()) {
+            val route = resolvePrimaryAsrEntryRoute(prefs)
+            if (!isAsrEntryRouteConfigured(context, prefs, route)) {
                 clearStatusTextStyle()
-                views.txtStatusText?.text = context.getString(R.string.hint_need_keys)
+                if (route is AsrEntryRoute.Legacy) {
+                    views.txtStatusText?.text = context.getString(R.string.hint_need_keys)
+                } else {
+                    DebugLogManager.logBase(
+                        context = context,
+                        category = "asr",
+                        event = "ime_ai_edit_provider_unavailable",
+                        data = mapOf(
+                            "providerId" to route.providerId.value,
+                            "reason" to (route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable")
+                        )
+                    )
+                    views.txtStatusText?.text = context.getString(R.string.asr_provider_unavailable_message)
+                }
                 return@setOnClickListener
             }
-            if (!prefs.hasLlmKeys() && !prefs.usesGeminiNativeVoiceEdit()) {
+            if (!prefs.hasLlmKeys() && !prefs.usesNativeVoiceEdit()) {
                 clearStatusTextStyle()
                 views.txtStatusText?.text = context.getString(R.string.hint_need_llm_keys)
                 return@setOnClickListener

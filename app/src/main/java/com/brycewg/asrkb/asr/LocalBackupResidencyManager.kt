@@ -1,6 +1,8 @@
 // Manages idle unloading for lazy local backup ASR models.
 package com.brycewg.asrkb.asr
 
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +19,10 @@ internal interface LocalBackupResidencyScheduler {
 
 internal fun interface LocalBackupResidencyLifecycle {
     fun unload(vendor: AsrVendor)
+
+    fun unloadProvider(providerId: ProviderId) {
+        LegacyVendorIdMapper.legacyVendorFor(providerId)?.let { unload(it) }
+    }
 }
 
 internal interface LocalBackupResidencyController {
@@ -24,17 +30,32 @@ internal interface LocalBackupResidencyController {
 
     fun onBackupUsed(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency)
 
+    fun onBackupUsed(
+        primaryProviderId: String,
+        primaryVendor: AsrVendor?,
+        mode: BackupAsrLocalResidency
+    ) = onBackupUsed(primaryVendor ?: AsrVendor.Volc, mode)
+
     fun onSessionFinished(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency)
+
+    fun onSessionFinished(
+        primaryProviderId: String,
+        primaryVendor: AsrVendor?,
+        mode: BackupAsrLocalResidency
+    ) = onSessionFinished(primaryVendor ?: AsrVendor.Volc, mode)
 }
 
 internal class LocalBackupResidencyManager(
-    private val backupVendor: AsrVendor,
+    backupVendor: AsrVendor? = null,
     private val idleTtlMs: Long = DEFAULT_IDLE_TTL_MS,
-    private val lifecycle: LocalBackupResidencyLifecycle = LocalBackupResidencyLifecycle { vendor ->
-        AsrLocalVendorLifecycles.unload(vendor)
-    },
-    private val scheduler: LocalBackupResidencyScheduler = CoroutineLocalBackupResidencyScheduler()
+    private val lifecycle: LocalBackupResidencyLifecycle = ProviderAwareLocalBackupResidencyLifecycle,
+    private val scheduler: LocalBackupResidencyScheduler = CoroutineLocalBackupResidencyScheduler(),
+    backupProviderId: ProviderId? = null
 ) : LocalBackupResidencyController {
+    private val backupVendor: AsrVendor? = backupVendor
+    private val backupProviderId: ProviderId = backupProviderId
+        ?: backupVendor?.let(LegacyVendorIdMapper::providerIdFor)
+        ?: error("LocalBackupResidencyManager requires backupVendor or backupProviderId")
     private val lock = Any()
     private var activeSessions: Int = 0
     private var pendingUse: Boolean = false
@@ -47,28 +68,48 @@ internal class LocalBackupResidencyManager(
         }
     }
 
-    override fun onBackupUsed(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency) {
+    override fun onBackupUsed(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency) = onBackupUsed(
+        primaryProviderId = LegacyVendorIdMapper.providerIdFor(primaryVendor).value,
+        primaryVendor = primaryVendor,
+        mode = mode
+    )
+
+    override fun onBackupUsed(
+        primaryProviderId: String,
+        primaryVendor: AsrVendor?,
+        mode: BackupAsrLocalResidency
+    ) {
         synchronized(lock) {
             pendingUse = true
             if (activeSessions == 0) {
-                scheduleIfAllowedLocked(primaryVendor, mode)
+                scheduleIfAllowedLocked(primaryProviderId, mode)
             }
         }
     }
 
-    override fun onSessionFinished(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency) {
+    override fun onSessionFinished(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency) = onSessionFinished(
+        primaryProviderId = LegacyVendorIdMapper.providerIdFor(primaryVendor).value,
+        primaryVendor = primaryVendor,
+        mode = mode
+    )
+
+    override fun onSessionFinished(
+        primaryProviderId: String,
+        primaryVendor: AsrVendor?,
+        mode: BackupAsrLocalResidency
+    ) {
         synchronized(lock) {
             if (activeSessions > 0) {
                 activeSessions -= 1
             }
             if (activeSessions == 0 && pendingUse) {
-                scheduleIfAllowedLocked(primaryVendor, mode)
+                scheduleIfAllowedLocked(primaryProviderId, mode)
             }
         }
     }
 
-    private fun scheduleIfAllowedLocked(primaryVendor: AsrVendor, mode: BackupAsrLocalResidency) {
-        if (mode != BackupAsrLocalResidency.OnDemand || primaryVendor == backupVendor) {
+    private fun scheduleIfAllowedLocked(primaryProviderId: String, mode: BackupAsrLocalResidency) {
+        if (mode != BackupAsrLocalResidency.OnDemand || primaryProviderId == backupProviderId.value) {
             pendingUse = false
             cancelPendingLocked(keepPendingUse = false)
             return
@@ -86,7 +127,7 @@ internal class LocalBackupResidencyManager(
                 }
             }
             if (shouldUnload) {
-                lifecycle.unload(backupVendor)
+                lifecycle.unloadProvider(backupProviderId)
             }
         }
     }
@@ -117,12 +158,32 @@ internal class LocalBackupResidencyManager(
     }
 }
 
-internal object LocalBackupResidencyManagers {
-    private val managers = mutableMapOf<AsrVendor, LocalBackupResidencyManager>()
+private object ProviderAwareLocalBackupResidencyLifecycle : LocalBackupResidencyLifecycle {
+    override fun unload(vendor: AsrVendor) {
+        AsrLocalVendorLifecycles.unload(vendor)
+    }
 
-    fun forVendor(vendor: AsrVendor): LocalBackupResidencyManager = synchronized(managers) {
-        managers.getOrPut(vendor) {
-            LocalBackupResidencyManager(backupVendor = vendor)
+    override fun unloadProvider(providerId: ProviderId) {
+        AsrLocalVendorLifecycles.unload(providerId)
+    }
+}
+
+internal object LocalBackupResidencyManagers {
+    private val managers = mutableMapOf<ProviderId, LocalBackupResidencyManager>()
+
+    fun forVendor(vendor: AsrVendor): LocalBackupResidencyManager = forProvider(LegacyVendorIdMapper.providerIdFor(vendor), vendor)
+
+    fun forProvider(providerId: ProviderId): LocalBackupResidencyManager = forProvider(providerId, LegacyVendorIdMapper.legacyVendorFor(providerId))
+
+    private fun forProvider(
+        providerId: ProviderId,
+        vendor: AsrVendor?
+    ): LocalBackupResidencyManager = synchronized(managers) {
+        managers.getOrPut(providerId) {
+            LocalBackupResidencyManager(
+                backupVendor = vendor,
+                backupProviderId = providerId
+            )
         }
     }
 }

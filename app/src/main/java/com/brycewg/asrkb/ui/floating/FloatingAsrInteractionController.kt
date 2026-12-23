@@ -13,9 +13,18 @@ import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.AsrErrorMessageMapper
-import com.brycewg.asrkb.asr.AsrVendor
-import com.brycewg.asrkb.asr.fitsGeminiVoiceEditSource
-import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
+import com.brycewg.asrkb.asr.AsrLocalVendorLifecycles
+import com.brycewg.asrkb.asr.fitsNativeVoiceEditSource
+import com.brycewg.asrkb.asr.isLocalAsrPreloadEnabled
+import com.brycewg.asrkb.asr.preloadLocalAsrIfConfigured
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
+import com.brycewg.asrkb.asr.provider.resolveAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvePrimaryAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.unavailableReasonOrNull
+import com.brycewg.asrkb.asr.resolveNativeVoiceEditSpec
 import com.brycewg.asrkb.clipboard.SystemClipboardActor
 import com.brycewg.asrkb.clipboard.SystemClipboardPortFactory
 import com.brycewg.asrkb.store.FloatingBallAction
@@ -257,9 +266,29 @@ internal class FloatingAsrInteractionController(
             return false
         }
 
-        if (!prefs.hasAsrKeys()) {
-            Log.w(tag, "No ASR keys configured")
-            showToast(context.getString(R.string.hint_need_keys))
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        if (!isAsrEntryRouteConfigured(context, prefs, route)) {
+            if (route is AsrEntryRoute.Legacy) {
+                Log.w(tag, "No ASR keys configured")
+                showToast(context.getString(R.string.hint_need_keys))
+            } else {
+                Log.w(tag, "ASR provider unavailable: ${route.providerId.value}")
+                try {
+                    DebugLogManager.logBase(
+                        context = context,
+                        category = "asr",
+                        event = "floating_provider_unavailable",
+                        data = mapOf(
+                            "providerId" to route.providerId.value,
+                            "stage" to "can_start",
+                            "reason" to (route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable")
+                        )
+                    )
+                } catch (t: Throwable) {
+                    Log.w(tag, "Failed to log unavailable floating provider", t)
+                }
+                showToast(context.getString(R.string.asr_provider_unavailable_message))
+            }
             return false
         }
 
@@ -828,12 +857,7 @@ internal class FloatingAsrInteractionController(
             } catch (_: Throwable) {
                 null
             }
-            val vendorForRecord = try {
-                asrSessionManager.peekLastFinalVendorForStats()
-            } catch (t: Throwable) {
-                Log.w(tag, "Failed to get final vendor for stats", t)
-                prefs.asrVendor
-            }
+            val vendorIdForRecord = asrSessionManager.peekLastFinalVendorIdForStats()
             val timingTrace = asrSessionManager.completeLastHistoryTiming()
             val procMs = timingTrace
                 ?.stageDurationMs(com.brycewg.asrkb.store.AsrHistoryTimingStage.RECOGNITION)
@@ -847,7 +871,7 @@ internal class FloatingAsrInteractionController(
                 try {
                     AnalyticsManager.recordAsrEvent(
                         context = context,
-                        vendorId = vendorForRecord.id,
+                        vendorId = vendorIdForRecord,
                         audioMs = audioMs,
                         procMs = procMs,
                         source = "floating",
@@ -857,7 +881,7 @@ internal class FloatingAsrInteractionController(
                     if (!disableStats) {
                         prefs.recordUsageCommit(
                             "floating",
-                            vendorForRecord,
+                            vendorIdForRecord,
                             audioMs,
                             chars,
                             procMs
@@ -871,7 +895,7 @@ internal class FloatingAsrInteractionController(
                                 timestamp = System.currentTimeMillis(),
                                 text = text,
                                 rawText = historyRawText,
-                                vendorId = vendorForRecord.id,
+                                vendorId = vendorIdForRecord,
                                 audioMs = audioMs,
                                 totalElapsedMs = timingTrace?.totalElapsedMs ?: totalElapsedMs,
                                 procMs = procMs,
@@ -972,8 +996,8 @@ internal class FloatingAsrInteractionController(
             showToast(context.getString(R.string.toast_need_accessibility_perm))
             return
         }
-        val nativeVoiceEdit = prefs.usesGeminiNativeVoiceEdit()
-        if (!nativeVoiceEdit && !prefs.hasLlmKeys()) {
+        val nativeVoiceEditSpec = resolveNativeVoiceEditSpec(context, prefs)
+        if (nativeVoiceEditSpec == null && !prefs.hasLlmKeys()) {
             showToast(context.getString(R.string.hint_need_llm_keys))
             return
         }
@@ -982,7 +1006,9 @@ internal class FloatingAsrInteractionController(
             showToast(context.getString(R.string.hint_cannot_read_text))
             return
         }
-        if (nativeVoiceEdit && !target.original.fitsGeminiVoiceEditSource()) {
+        if (nativeVoiceEditSpec != null &&
+            !target.original.fitsNativeVoiceEditSource(nativeVoiceEditSpec.maxSourceBytes)
+        ) {
             showToast(context.getString(R.string.status_ai_edit_source_too_long))
             target.release()
             return
@@ -1284,130 +1310,63 @@ internal class FloatingAsrInteractionController(
         val center = viewManager.getBallCenterSnapshot()
         val alpha = getMenuAlphaOrDefault()
 
-        val vendors = AsrVendorUi.pairs(context)
+        val hiddenProviderIds = prefs.hiddenProviderIds()
+        val providers = AsrProviderRegistry.descriptors.filter { descriptor ->
+            descriptor.id !in hiddenProviderIds &&
+                resolveAsrEntryRoute(prefs, descriptor.id) !is AsrEntryRoute.Unavailable
+        }
         val cur = try {
-            prefs.asrVendor
+            prefs.primaryProviderId
         } catch (e: Throwable) {
-            Log.w(tag, "Failed to get current vendor", e)
-            AsrVendor.Volc
+            Log.w(tag, "Failed to get current provider", e)
+            ProviderId.VOLC
         }
 
-        val entries = vendors.map { (v, name) ->
-            Triple(name, v == cur) {
+        val entries = providers.map { descriptor ->
+            val providerId = descriptor.id
+            val name = try {
+                AsrVendorUi.providerName(context, descriptor)
+            } catch (e: Throwable) {
+                Log.w(tag, "Failed to resolve provider name", e)
+                providerId.value
+            }
+            Triple(name, providerId == cur) {
                 try {
-                    val old = try {
-                        prefs.asrVendor
+                    val oldProviderId = try {
+                        prefs.primaryProviderId
                     } catch (e: Throwable) {
-                        Log.w(tag, "Failed to get old vendor", e)
-                        AsrVendor.Volc
+                        Log.w(tag, "Failed to get old provider", e)
+                        ProviderId.VOLC
                     }
-                    if (v != old) {
-                        prefs.asrVendor = v
+                    if (providerId != oldProviderId) {
+                        prefs.primaryProviderId = providerId
                         // 离开本地引擎时卸载缓存识别器，释放内存
-                        if (old == AsrVendor.SenseVoice && v != AsrVendor.SenseVoice) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadSenseVoiceRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload SenseVoice", e)
+                        try {
+                            if (AsrLocalVendorLifecycles.isLocalProvider(oldProviderId)) {
+                                AsrLocalVendorLifecycles.unload(oldProviderId)
                             }
-                        }
-                        if (old == AsrVendor.FunAsrNano && v != AsrVendor.FunAsrNano) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadFunAsrNanoRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload FunASR Nano", e)
-                            }
-                        }
-                        if (old == AsrVendor.Qwen3Asr && v != AsrVendor.Qwen3Asr) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadQwen3AsrRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload Qwen3-ASR", e)
-                            }
-                        }
-                        if (old == AsrVendor.Parakeet && v != AsrVendor.Parakeet) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadParakeetRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload Parakeet", e)
-                            }
-                        }
-                        if (old == AsrVendor.GigaAm && v != AsrVendor.GigaAm) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadGigaAmRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload GigaAM", e)
-                            }
-                        }
-                        if (old == AsrVendor.FireRedAsr && v != AsrVendor.FireRedAsr) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadFireRedAsrRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload FireRedASR", e)
-                            }
-                        }
-                        if (old == AsrVendor.XAsr && v != AsrVendor.XAsr) {
-                            try {
-                                com.brycewg.asrkb.asr.unloadXAsrRecognizer()
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to unload X-ASR", e)
-                            }
+                        } catch (e: Throwable) {
+                            Log.e(tag, "Failed to unload local recognizer", e)
                         }
 
                         // 切换到本地引擎且启用预加载时，触发预加载以降低首次等待
-                        if (v == AsrVendor.SenseVoice && prefs.svPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadSenseVoiceIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload SenseVoice", e)
+                        try {
+                            if (AsrLocalVendorLifecycles.isLocalProvider(providerId) &&
+                                isLocalAsrPreloadEnabled(context, prefs, providerId)
+                            ) {
+                                preloadLocalAsrIfConfigured(
+                                    context,
+                                    prefs,
+                                    providerId = providerId
+                                )
                             }
-                        }
-                        if (v == AsrVendor.FunAsrNano && prefs.fnPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadFunAsrNanoIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload FunASR Nano", e)
-                            }
-                        }
-                        if (v == AsrVendor.Qwen3Asr && prefs.qwPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadQwen3AsrIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload Qwen3-ASR", e)
-                            }
-                        }
-                        if (v == AsrVendor.Parakeet && prefs.pkPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadParakeetIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload Parakeet", e)
-                            }
-                        }
-                        if (v == AsrVendor.GigaAm && prefs.gigaAmPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadGigaAmIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload GigaAM", e)
-                            }
-                        }
-                        if (v == AsrVendor.FireRedAsr && prefs.frPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadFireRedAsrIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload FireRedASR", e)
-                            }
-                        }
-                        if (v == AsrVendor.XAsr && prefs.xAsrPreloadEnabled) {
-                            try {
-                                com.brycewg.asrkb.asr.preloadXAsrIfConfigured(context, prefs)
-                            } catch (e: Throwable) {
-                                Log.e(tag, "Failed to preload X-ASR", e)
-                            }
+                        } catch (e: Throwable) {
+                            Log.e(tag, "Failed to preload local recognizer", e)
                         }
                     }
                     showToast(name)
                 } catch (e: Throwable) {
-                    Log.e(tag, "Failed to switch ASR vendor", e)
+                    Log.e(tag, "Failed to switch ASR provider", e)
                 }
                 Unit
             }

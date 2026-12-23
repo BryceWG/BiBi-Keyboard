@@ -3,7 +3,6 @@ package com.brycewg.asrkb.ime
 import android.content.Context
 import android.util.Log
 import com.brycewg.asrkb.analytics.AnalyticsManager
-import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.store.AsrHistoryAudioStore
 import com.brycewg.asrkb.store.AsrHistoryStore
 import com.brycewg.asrkb.store.AsrHistoryTimingDiagnostics
@@ -44,7 +43,7 @@ internal class AsrCommitRecorder(
         val audioMs: Long,
         val totalElapsedMs: Long,
         val procMs: Long,
-        val vendor: AsrVendor,
+        val vendorId: String,
         val timingTrace: AsrHistoryTimingTrace?,
         val translation: com.brycewg.asrkb.store.TranslationRecord?
     )
@@ -72,12 +71,7 @@ internal class AsrCommitRecorder(
         val recordId = historyTiming?.recordId ?: asrManager.consumeHistoryCommitContext(null)
         val audioMs = asrManager.popLastAudioMsForStats()
         val totalElapsedMs = asrManager.popLastTotalElapsedMsForStats()
-        val vendor = try {
-            asrManager.peekLastFinalVendorForStats()
-        } catch (t: Throwable) {
-            Log.w(logTag, "Failed to get final vendor for stats", t)
-            prefs.asrVendor
-        }
+        val vendorId = asrManager.peekLastFinalVendorIdForStats()
         val timingTrace = historyTiming?.let { timingContext ->
             try {
                 timingContext.timing.end(AsrHistoryTimingStage.TEXT_DELIVERY)
@@ -108,7 +102,7 @@ internal class AsrCommitRecorder(
             audioMs = audioMs,
             totalElapsedMs = timingTrace?.totalElapsedMs ?: totalElapsedMs,
             procMs = procMs,
-            vendor = vendor,
+            vendorId = vendorId,
             timingTrace = timingTrace,
             translation = translation
         )
@@ -183,7 +177,7 @@ internal class AsrCommitRecorder(
             }
             AnalyticsManager.recordAsrEvent(
                 context = context,
-                vendorId = prepared.vendor.id,
+                vendorId = prepared.vendorId,
                 audioMs = prepared.audioMs,
                 procMs = prepared.procMs,
                 source = "ime",
@@ -193,7 +187,7 @@ internal class AsrCommitRecorder(
             if (!prefs.disableUsageStats) {
                 prefs.recordUsageCommit(
                     "ime",
-                    prepared.vendor,
+                    prepared.vendorId,
                     prepared.audioMs,
                     prepared.chars,
                     prepared.procMs
@@ -207,7 +201,7 @@ internal class AsrCommitRecorder(
                         timestamp = prepared.timestamp,
                         text = prepared.text,
                         rawText = prepared.rawText,
-                        vendorId = prepared.vendor.id,
+                        vendorId = prepared.vendorId,
                         audioMs = prepared.audioMs,
                         totalElapsedMs = prepared.totalElapsedMs,
                         procMs = prepared.procMs,
