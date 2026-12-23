@@ -19,6 +19,7 @@ object ApiLogStore {
     private const val SP_NAME = "asr_prefs"
     private const val KEY_API_LOG_JSON = "api_log"
     private const val MAX_RECORDS = 500
+    private const val MAX_ERROR_SUMMARY = 240
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -75,6 +76,28 @@ object ApiLogStore {
         val prefs = sp ?: return emptyList()
         return synchronized(this) {
             readAllInternal(prefs).sortedByDescending { it.timestamp }
+        }
+    }
+
+    /**
+     * Marks an existing record as a business failure in place, preserving all other fields.
+     *
+     * Returns false when storage is not initialized or no record has the requested id.
+     */
+    fun markBusinessError(recordId: String, errorSummary: String): Boolean {
+        if (recordId.isBlank()) return false
+        val prefs = sp ?: return false
+        synchronized(this) {
+            val list = readAllInternal(prefs)
+            val index = list.indexOfFirst { it.id == recordId }
+            if (index < 0) return false
+            val existing = list[index]
+            list[index] = existing.copy(
+                success = false,
+                errorSummary = errorSummary.take(MAX_ERROR_SUMMARY)
+            )
+            writeAllInternal(prefs, list)
+            return true
         }
     }
 

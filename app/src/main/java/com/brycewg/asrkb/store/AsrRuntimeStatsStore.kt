@@ -25,10 +25,19 @@ internal object AsrRuntimeStatsStore {
         audioMs: Long,
         requestMs: Long,
         timestampMs: Long = System.currentTimeMillis()
+    ) = recordRequest(prefs, json, vendor.id, audioMs, requestMs, timestampMs)
+
+    fun recordRequest(
+        prefs: Prefs,
+        json: Json,
+        vendorId: String,
+        audioMs: Long,
+        requestMs: Long,
+        timestampMs: Long = System.currentTimeMillis()
     ) {
         if (audioMs <= 0L || requestMs <= 0L) return
         val stats = getStats(prefs, json)
-        val vendorStats = stats.vendors.getOrPut(vendor.id) { AsrRuntimeVendorStats() }
+        val vendorStats = stats.vendors.getOrPut(vendorId) { AsrRuntimeVendorStats() }
         vendorStats.requestSamples += AsrRuntimeRequestSample(
             audioMs = audioMs.coerceAtLeast(0L),
             requestMs = requestMs.coerceAtLeast(0L),
@@ -47,10 +56,18 @@ internal object AsrRuntimeStatsStore {
         vendor: AsrVendor,
         loadMs: Long,
         timestampMs: Long = System.currentTimeMillis()
+    ) = recordLoad(prefs, json, vendor.id, loadMs, timestampMs)
+
+    fun recordLoad(
+        prefs: Prefs,
+        json: Json,
+        vendorId: String,
+        loadMs: Long,
+        timestampMs: Long = System.currentTimeMillis()
     ) {
         if (loadMs <= 0L) return
         val stats = getStats(prefs, json)
-        val vendorStats = stats.vendors.getOrPut(vendor.id) { AsrRuntimeVendorStats() }
+        val vendorStats = stats.vendors.getOrPut(vendorId) { AsrRuntimeVendorStats() }
         vendorStats.loadSamples += AsrRuntimeLoadSample(
             loadMs = loadMs.coerceAtLeast(0L),
             timestampMs = timestampMs.coerceAtLeast(0L)
@@ -67,10 +84,17 @@ internal object AsrRuntimeStatsStore {
         json: Json,
         vendor: AsrVendor,
         targetAudioMs: Long
+    ): AsrRuntimeVendorSnapshot = snapshot(prefs, json, vendor.id, targetAudioMs)
+
+    fun snapshot(
+        prefs: Prefs,
+        json: Json,
+        vendorId: String,
+        targetAudioMs: Long
     ): AsrRuntimeVendorSnapshot {
-        val vendorStats = getStats(prefs, json).vendors[vendor.id] ?: AsrRuntimeVendorStats()
+        val vendorStats = getStats(prefs, json).vendors[vendorId] ?: AsrRuntimeVendorStats()
         return snapshot(
-            vendorId = vendor.id,
+            vendorId = vendorId,
             vendorStats = vendorStats,
             targetAudioMs = targetAudioMs
         )

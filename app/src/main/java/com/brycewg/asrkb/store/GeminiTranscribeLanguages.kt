@@ -30,6 +30,22 @@ internal data class GeminiTranscribeLanguages(
             )
         }
 
+        fun normalizeCodes(rawCodes: Iterable<String>): List<String> = rawCodes
+            .flatMap { decode(it).codes }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+
+        fun encodeCodes(codes: Iterable<String>): String {
+            val normalized = normalizeCodes(codes)
+            val presets = normalized.filter { it in presetCodes }
+            val custom = normalized.filterNot { it in presetCodes }
+            return GeminiTranscribeLanguages(
+                presets = presets.toCollection(LinkedHashSet()),
+                custom = custom.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ).encode()
+        }
+
         private fun parseCodes(value: String): List<String> = value.split(',', '，')
             .map { it.trim() }
             .filter { it.isNotEmpty() }

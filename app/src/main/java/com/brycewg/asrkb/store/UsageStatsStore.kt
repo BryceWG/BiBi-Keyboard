@@ -84,6 +84,25 @@ internal object UsageStatsStore {
         audioMs: Long,
         chars: Int,
         procMs: Long = 0L
+    ) = recordUsageCommit(
+        prefs = prefs,
+        json = json,
+        source = source,
+        vendorId = vendor.id,
+        audioMs = audioMs,
+        chars = chars,
+        procMs = procMs
+    )
+
+    /** 记录一次“最终提交”的使用统计，按稳定供应商 ID 聚合（兼容 JS/插件供应商）。 */
+    fun recordUsageCommit(
+        prefs: Prefs,
+        json: Json,
+        source: String,
+        vendorId: String,
+        audioMs: Long,
+        chars: Int,
+        procMs: Long = 0L
     ) {
         if (chars <= 0 && audioMs <= 0) return
         val today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
@@ -94,7 +113,7 @@ internal object UsageStatsStore {
         stats.totalAudioMs += audioMs.coerceAtLeast(0L)
         stats.totalProcMs += procMs.coerceAtLeast(0L)
 
-        val key = vendor.id
+        val key = vendorId
         val va = stats.perVendor[key] ?: VendorAgg()
         va.sessions += 1
         va.chars += chars.coerceAtLeast(0)
