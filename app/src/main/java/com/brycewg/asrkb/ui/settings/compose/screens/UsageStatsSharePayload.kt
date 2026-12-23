@@ -12,7 +12,6 @@ import android.content.Context
 import android.util.Log
 import com.brycewg.asrkb.LocaleHelper
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.UsageStats
 import com.brycewg.asrkb.ui.AsrVendorUi
@@ -187,7 +186,7 @@ private fun buildShareTopVendors(
     return vendorPairs.map { (id, agg) ->
         val percent = (agg.chars * 100.0 / totalVendorChars.toDouble()).roundToLong()
         UsageStatsShareVendorRow(
-            name = AsrVendorUi.name(context, AsrVendor.fromId(id)),
+            name = AsrVendorUi.providerName(context, id),
             valueText = buildString {
                 append(formatShareInt(context, agg.chars)).append(' ')
                 append(context.getString(R.string.unit_chars))

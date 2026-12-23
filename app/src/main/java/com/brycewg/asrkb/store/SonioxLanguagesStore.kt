@@ -8,11 +8,17 @@ import kotlinx.serialization.json.Json
  */
 internal object SonioxLanguagesStore {
     private const val TAG = "Prefs"
+    private val decodeJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
-    fun getSonioxLanguages(prefs: Prefs, json: Json): List<String> {
-        val raw = prefs.sonioxLanguagesJson.trim()
+    fun decode(rawJson: String, fallbackSingle: String): List<String> = decode(decodeJson, rawJson, fallbackSingle)
+
+    fun decode(json: Json, rawJson: String, fallbackSingle: String): List<String> {
+        val raw = rawJson.trim()
         if (raw.isBlank()) {
-            val single = prefs.sonioxLanguage.trim()
+            val single = fallbackSingle.trim()
             return if (single.isNotEmpty()) listOf(single) else emptyList()
         }
         return try {
@@ -20,19 +26,8 @@ internal object SonioxLanguagesStore {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse Soniox languages JSON, falling back to single value", e)
             // 回退到旧的单一字段
-            val single = prefs.sonioxLanguage.trim()
+            val single = fallbackSingle.trim()
             if (single.isNotEmpty()) listOf(single) else emptyList()
-        }
-    }
-
-    fun setSonioxLanguages(prefs: Prefs, json: Json, list: List<String>) {
-        val distinct = list.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        try {
-            prefs.sonioxLanguagesJson = json.encodeToString(distinct)
-            // 兼容旧字段：保留第一个；为空则清空
-            prefs.sonioxLanguage = distinct.firstOrNull() ?: ""
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to serialize Soniox languages", e)
         }
     }
 }

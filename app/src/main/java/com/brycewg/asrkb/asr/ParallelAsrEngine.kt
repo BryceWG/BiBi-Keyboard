@@ -5,8 +5,12 @@ import android.media.AudioFormat
 import android.os.SystemClock
 import android.util.Log
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.provider.ProviderHotword
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.getAsrRuntimeStatsSnapshotOrNull
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -30,8 +34,8 @@ class ParallelAsrEngine(
     private val scope: CoroutineScope,
     private val prefs: Prefs,
     private val listener: StreamingAsrEngine.Listener,
-    override val primaryVendor: AsrVendor,
-    override val backupVendor: AsrVendor,
+    override val primaryVendor: AsrVendor?,
+    override val backupVendor: AsrVendor?,
     private val onPrimaryRequestDuration: ((Long) -> Unit)? = null,
     private val onBackupRequestDuration: ((Long) -> Unit)? = null,
     private val externalPcmInput: Boolean = false
@@ -43,6 +47,58 @@ class ParallelAsrEngine(
     AudioFrameSinkOwner,
     SessionAudioSourceOwner,
     ProgressiveRetryStatusOwner {
+
+    private var primaryLegOverride: AsrParallelLeg? = null
+    private var backupLegOverride: AsrParallelLeg? = null
+    private var providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP
+    private var providerLanguage: String? = null
+    private var providerSessionId: String = UUID.randomUUID().toString()
+    private var providerHotwords: List<ProviderHotword> = emptyList()
+
+    internal constructor(
+        context: Context,
+        scope: CoroutineScope,
+        prefs: Prefs,
+        listener: StreamingAsrEngine.Listener,
+        primaryLeg: AsrParallelLeg,
+        backupLeg: AsrParallelLeg,
+        onPrimaryRequestDuration: ((Long) -> Unit)?,
+        onBackupRequestDuration: ((Long) -> Unit)?,
+        externalPcmInput: Boolean,
+        providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
+        providerLanguage: String? = null,
+        providerSessionId: String? = null,
+        providerHotwords: List<ProviderHotword> = emptyList()
+    ) : this(
+        context = context,
+        scope = scope,
+        prefs = prefs,
+        listener = listener,
+        primaryVendor = primaryLeg.vendor,
+        backupVendor = backupLeg.vendor,
+        onPrimaryRequestDuration = onPrimaryRequestDuration,
+        onBackupRequestDuration = onBackupRequestDuration,
+        externalPcmInput = externalPcmInput
+    ) {
+        this.primaryLegOverride = primaryLeg
+        this.backupLegOverride = backupLeg
+        this.providerRequestSource = providerRequestSource
+        this.providerLanguage = providerLanguage
+        if (providerSessionId != null) this.providerSessionId = providerSessionId
+        this.providerHotwords = providerHotwords
+    }
+
+    override val primaryProviderId: String
+        get() = resolvedPrimaryLeg().recordId
+
+    override val backupProviderId: String
+        get() = resolvedBackupLeg().recordId
+
+    private fun resolvedPrimaryLeg(): AsrParallelLeg = primaryLegOverride
+        ?: legacyParallelLeg(primaryVendor ?: error("Missing primary vendor for parallel engine"))
+
+    private fun resolvedBackupLeg(): AsrParallelLeg = backupLegOverride
+        ?: legacyParallelLeg(backupVendor ?: error("Missing backup vendor for parallel engine"))
 
     companion object {
         private const val TAG = "ParallelAsrEngine"
@@ -70,6 +126,7 @@ class ParallelAsrEngine(
     override var audioFrameSink: AudioFrameSink? = null
     internal var modePreferencesOverride: AsrEngineModePreferences? = null
     internal var modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+    internal var forceProviderBatch: Boolean = false
     private val modePreferences: AsrEngineModePreferences
         get() = modePreferencesOverride ?: prefs.asrEngineModePreferencesSnapshot()
     private val stopRequested = AtomicBoolean(false)
@@ -106,7 +163,18 @@ class ParallelAsrEngine(
     private var primaryEngine: StreamingAsrEngine? = null
     private var backupEngine: StreamingAsrEngine? = null
 
+    @Volatile private var primaryRequestDurationMs: Long? = null
+
     @Volatile private var backupRequestDurationMs: Long? = null
+
+    @Volatile private var lastFinalDurationMs: Long? = null
+
+    @Volatile private var lastFinalProcessingMs: Long? = null
+
+    override fun lastFinalRequestDurationMs(): Long? = lastFinalDurationMs
+
+    override fun lastFinalProcessingDurationMs(): Long? = lastFinalProcessingMs
+
     private var primaryConsumer: ExternalPcmConsumer? = null
     private var backupConsumer: ExternalPcmConsumer? = null
     private val pushPcmEngineFactory = AsrPushPcmEngineFactory()
@@ -131,7 +199,10 @@ class ParallelAsrEngine(
         stopRequested.set(false)
         stoppedNotified = false
         audioBytes.set(0L)
+        primaryRequestDurationMs = null
         backupRequestDurationMs = null
+        lastFinalDurationMs = null
+        lastFinalProcessingMs = null
         externalVadInputLeveler.reset()
         switchDeadlineJob?.cancel()
         switchDeadlineJob = null
@@ -142,26 +213,43 @@ class ParallelAsrEngine(
             0L
         }
 
+        val primaryLeg = resolvedPrimaryLeg()
+        val backupLeg = resolvedBackupLeg()
+        val sessionId = providerSessionId
         val primaryNetworkGateEvent = AsrPrimaryNetworkGate.preflightEvent(
-            primaryVendor = primaryVendor,
+            primaryVendor = primaryLeg.vendor,
             networkAvailable = AsrPrimaryNetworkGate.isNetworkAvailable(context),
-            message = context.getString(R.string.asr_error_network_unavailable)
+            message = context.getString(R.string.asr_error_network_unavailable),
+            primaryIsLocal = primaryLeg.isLocalProvider
         )
         primaryEngine = if (primaryNetworkGateEvent == null) {
             buildPushPcmEngine(
-                vendor = primaryVendor,
+                leg = primaryLeg,
                 engineListener = primaryListener,
                 invocationMode = AsrEngineInvocationMode.ParallelPrimary,
-                onRequestDuration = onPrimaryRequestDuration
+                onRequestDuration = { ms ->
+                    if (!terminalCoordinator.terminalDelivered) {
+                        primaryRequestDurationMs = ms
+                        onPrimaryRequestDuration?.invoke(ms)
+                    }
+                },
+                applyAudioPreprocess = true,
+                sessionId = sessionId
             )
         } else {
             null
         }
         backupEngine = buildPushPcmEngine(
-            vendor = backupVendor,
+            leg = backupLeg,
             engineListener = backupListener,
             invocationMode = AsrEngineInvocationMode.ParallelBackup,
-            onRequestDuration = { backupRequestDurationMs = it }
+            onRequestDuration = { ms ->
+                if (!terminalCoordinator.terminalDelivered) {
+                    backupRequestDurationMs = ms
+                }
+            },
+            applyAudioPreprocess = true,
+            sessionId = sessionId
         )
         (primaryEngine as? SessionEmptyAudioConsumer)?.emptyAudioHandledBySession = true
         (backupEngine as? SessionEmptyAudioConsumer)?.emptyAudioHandledBySession = true
@@ -569,16 +657,21 @@ class ParallelAsrEngine(
         } catch (_: Throwable) {
             1
         }
+        val primaryLeg = resolvedPrimaryLeg()
         val primaryStreaming = isPrimaryNativeOrLocalStreamForSwitch()
         val switchPlan = AsrTimeoutCalculator.calculateBackupSwitchPlan(
             audioMs = audioMs,
-            primaryVendor = primaryVendor,
+            primaryVendor = primaryLeg.vendor,
             primaryStreaming = primaryStreaming,
             sensitivityTier = sensitivityTier,
-            primaryStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(primaryVendor, audioMs),
+            primaryStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(
+                primaryLeg.recordId,
+                audioMs
+            ),
             backupStrategy = AsrParallelEngineDecision.UseParallel,
             pendingRetryCount = (primaryEngine as? ProgressiveRetryStatusOwner)
-                ?.peekPendingRetryCount() ?: 0
+                ?.peekPendingRetryCount() ?: 0,
+            primaryProviderId = primaryLeg.providerId
         )
         val switchDeadlineMs = switchPlan.switchDeadlineMs
 
@@ -594,8 +687,12 @@ class ParallelAsrEngine(
                 0L
             }
             val readyWaitBudgetMs = switchDeadlineMs.coerceAtMost(LOCAL_MODEL_READY_WAIT_MAX_MS)
-            if (isLocalAsrVendor(primaryVendor)) {
-                val ok = awaitLocalAsrReady(prefs, maxWaitMs = readyWaitBudgetMs)
+            if (primaryLeg.isLocalProvider) {
+                val ok = awaitLocalAsrReady(
+                    prefs,
+                    maxWaitMs = readyWaitBudgetMs,
+                    providerId = primaryLeg.providerId
+                )
                 if (!ok) {
                     Log.w(
                         TAG,
@@ -643,9 +740,10 @@ class ParallelAsrEngine(
     }
 
     private fun isPrimaryNativeOrLocalStreamForSwitch(): Boolean = try {
+        val vendor = resolvedPrimaryLeg().vendor ?: return false
         when (
             pushPcmEngineFactory.resolvePlan(
-                vendor = primaryVendor,
+                vendor = vendor,
                 invocationMode = AsrEngineInvocationMode.ParallelPrimary,
                 preferences = modePreferences,
                 source = AsrEngineConstructionSource.App
@@ -712,8 +810,17 @@ class ParallelAsrEngine(
         text: String,
         source: AsrBackupArbitrationSource
     ) {
-        if (source == AsrBackupArbitrationSource.Backup) {
-            backupRequestDurationMs?.let { onBackupRequestDuration?.invoke(it) }
+        val fromBackup = source == AsrBackupArbitrationSource.Backup
+        val processingDurationMs = if (fromBackup) {
+            backupRequestDurationMs
+        } else {
+            primaryRequestDurationMs
+        }
+        val sourceEngine = if (fromBackup) backupEngine else primaryEngine
+        lastFinalProcessingMs = processingDurationMs
+        lastFinalDurationMs = resolveMeasuredRequestDurationMsOrCallback(sourceEngine, processingDurationMs)
+        if (fromBackup) {
+            processingDurationMs?.let { onBackupRequestDuration?.invoke(it) }
         }
         try {
             switchDeadlineJob?.cancel()
@@ -748,7 +855,7 @@ class ParallelAsrEngine(
         private val source: Source,
         private val forwardLocalModelUi: Boolean
     ) : StreamingAsrEngine.Listener,
-        SenseVoiceFileAsrEngine.LocalModelLoadUi {
+        LocalModelLoadUi {
 
         override fun onFinal(text: String) {
             onTerminal(source, Terminal.Final(text))
@@ -775,7 +882,7 @@ class ParallelAsrEngine(
 
         override fun onLocalModelLoadStart() {
             if (!forwardLocalModelUi) return
-            val ui = listener as? SenseVoiceFileAsrEngine.LocalModelLoadUi ?: return
+            val ui = listener as? LocalModelLoadUi ?: return
             try {
                 ui.onLocalModelLoadStart()
             } catch (
@@ -787,7 +894,7 @@ class ParallelAsrEngine(
 
         override fun onLocalModelLoadDone() {
             if (!forwardLocalModelUi) return
-            val ui = listener as? SenseVoiceFileAsrEngine.LocalModelLoadUi ?: return
+            val ui = listener as? LocalModelLoadUi ?: return
             try {
                 ui.onLocalModelLoadDone()
             } catch (
@@ -799,12 +906,41 @@ class ParallelAsrEngine(
     }
 
     private fun buildPushPcmEngine(
-        vendor: AsrVendor,
+        leg: AsrParallelLeg,
         engineListener: StreamingAsrEngine.Listener,
         invocationMode: AsrEngineInvocationMode,
-        onRequestDuration: ((Long) -> Unit)?
+        onRequestDuration: ((Long) -> Unit)?,
+        applyAudioPreprocess: Boolean,
+        sessionId: String
     ): StreamingAsrEngine? {
-        if (!hasRequiredVendorConfiguration(vendor)) return null
+        val vendor = leg.vendor
+        if (vendor == null) {
+            val provider = leg.provider ?: return null
+            if (leg.providerId != provider.descriptor.id) return null
+            val request = buildProviderEngineRequest(
+                providerId = leg.providerId,
+                context = context,
+                scope = scope,
+                listener = engineListener,
+                source = providerRequestSource,
+                sessionId = sessionId,
+                language = providerLanguage,
+                hotwords = providerHotwords,
+                onRequestDuration = onRequestDuration,
+                modelOverride = modelOverride.providerModelOverrideFor(leg.providerId),
+                isBackup = invocationMode == AsrEngineInvocationMode.ParallelBackup,
+                externalPcm = true,
+                applyAudioPreprocess = applyAudioPreprocess,
+                forceBatch = forceProviderBatch
+            )
+            return try {
+                pushPcmEngineFactory.createOrNull(request, provider)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to construct provider Push PCM leg ${leg.providerId}", t)
+                null
+            }
+        }
+        if (!hasRequiredVendorConfiguration(vendor, leg.siliconFlowServiceMode)) return null
 
         return pushPcmEngineFactory.create(
             context = context,
@@ -816,13 +952,21 @@ class ParallelAsrEngine(
             preferences = modePreferences,
             source = AsrEngineConstructionSource.App,
             onRequestDuration = onRequestDuration,
-            applyAudioPreprocess = true,
-            modelOverride = modelOverride
+            applyAudioPreprocess = applyAudioPreprocess,
+            modelOverride = modelOverride,
+            siliconFlowServiceModeOverride = leg.siliconFlowServiceMode
         )
     }
 
-    private fun hasRequiredVendorConfiguration(vendor: AsrVendor): Boolean = try {
-        isAsrVendorConfigured(context, prefs, vendor)
+    private fun hasRequiredVendorConfiguration(
+        vendor: AsrVendor,
+        siliconFlowServiceMode: SiliconFlowServiceMode?
+    ): Boolean = try {
+        if (vendor == AsrVendor.SiliconFlow && siliconFlowServiceMode != null) {
+            isSiliconFlowServiceModeConfigured(prefs, siliconFlowServiceMode)
+        } else {
+            isAsrVendorConfigured(context, prefs, vendor)
+        }
     } catch (t: Throwable) {
         Log.w(TAG, "Failed to check vendor configuration for vendor=$vendor", t)
         false

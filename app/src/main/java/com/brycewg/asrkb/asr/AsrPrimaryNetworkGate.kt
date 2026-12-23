@@ -10,12 +10,15 @@ internal object AsrPrimaryNetworkGate {
     const val NO_NETWORK_PRIMARY_ERROR = "Network unavailable before primary ASR request"
 
     fun preflightEvent(
-        primaryVendor: AsrVendor,
+        primaryVendor: AsrVendor?,
         networkAvailable: Boolean,
-        message: String = NO_NETWORK_PRIMARY_ERROR
+        message: String = NO_NETWORK_PRIMARY_ERROR,
+        primaryIsLocal: Boolean = false
     ): AsrBackupArbitrationEvent.PrimaryError? {
         if (networkAvailable) return null
-        if (!isOnlinePrimary(primaryVendor)) return null
+        if (primaryIsLocal) return null
+        // Provider-only primary legs (JS plugins) are online providers without a legacy vendor hint.
+        if (primaryVendor != null && !isOnlinePrimary(primaryVendor)) return null
         return AsrBackupArbitrationEvent.PrimaryError(
             message = message,
             strategy = AsrPrimaryErrorStrategy.ImmediateFailover

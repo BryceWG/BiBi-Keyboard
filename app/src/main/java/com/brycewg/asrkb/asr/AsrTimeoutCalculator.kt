@@ -1,5 +1,7 @@
 package com.brycewg.asrkb.asr
 
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.AsrRuntimeVendorSnapshot
 import kotlin.math.roundToLong
 
@@ -51,8 +53,14 @@ object AsrTimeoutCalculator {
 
     fun calculateTimeoutMs(audioMs: Long): Long = calculateTimeoutMs(audioMs, vendor = null)
 
-    fun calculateTimeoutMs(audioMs: Long, vendor: AsrVendor?): Long {
-        val profile = profileFor(vendor)
+    fun calculateTimeoutMs(audioMs: Long, vendor: AsrVendor?): Long = calculateTimeoutMsForProvider(audioMs, vendor, providerId = null)
+
+    internal fun calculateTimeoutMsForProvider(
+        audioMs: Long,
+        vendor: AsrVendor?,
+        providerId: ProviderId?
+    ): Long {
+        val profile = profileFor(vendor, providerId)
         val extra = (audioMs.coerceAtLeast(0L) / 5000L) * EXTRA_PER_FIVE_SEC_MS
         val rawTimeoutMs = BASE_TIMEOUT_MS + extra
         return rawTimeoutMs.coerceIn(profile.minTimeoutMs, profile.maxTimeoutMs)
@@ -61,11 +69,12 @@ object AsrTimeoutCalculator {
     internal fun calculateProcessingTimeoutMs(
         audioMs: Long,
         vendor: AsrVendor?,
-        statsSnapshot: AsrRuntimeVendorSnapshot? = null
+        statsSnapshot: AsrRuntimeVendorSnapshot? = null,
+        providerId: ProviderId? = null
     ): Long {
-        val staticTimeoutMs = calculateTimeoutMs(audioMs, vendor)
+        val staticTimeoutMs = calculateTimeoutMsForProvider(audioMs, vendor, providerId)
         val dynamicBaselineMs = dynamicSlowBaselineMs(statsSnapshot) ?: return staticTimeoutMs
-        val profile = profileFor(vendor)
+        val profile = profileFor(vendor, providerId)
         return (dynamicBaselineMs + PROCESSING_DYNAMIC_SAFETY_MARGIN_MS)
             .coerceIn(profile.minTimeoutMs, profile.maxTimeoutMs)
     }
@@ -85,17 +94,21 @@ object AsrTimeoutCalculator {
          *
          * 该会话级熔断同时覆盖识别与 AI 后处理；不追加这段预算会直接挤占润色时间。
          */
-        extraAiBudgetMs: Long = 0L
+        extraAiBudgetMs: Long = 0L,
+        primaryProviderId: ProviderId? = null,
+        backupProviderId: ProviderId? = null
     ): Long {
         val primaryTimeoutMs = calculateProcessingTimeoutMs(
             audioMs = audioMs,
             vendor = primaryVendor,
-            statsSnapshot = primaryStatsSnapshot
+            statsSnapshot = primaryStatsSnapshot,
+            providerId = primaryProviderId
         )
         val retryAllowanceMs = progressiveRetryAllowanceMs(
             pendingRetryCount = pendingRetryCount,
             primaryVendor = primaryVendor,
-            primaryStatsSnapshot = primaryStatsSnapshot
+            primaryStatsSnapshot = primaryStatsSnapshot,
+            providerId = primaryProviderId
         )
         val primaryTimeoutWithRetriesMs = saturatedAdd(primaryTimeoutMs, retryAllowanceMs)
         val baseTimeoutMs = when (backupStrategy) {
@@ -103,7 +116,8 @@ object AsrTimeoutCalculator {
                 val backupProcessingTimeoutMs = calculateProcessingTimeoutMs(
                     audioMs = audioMs,
                     vendor = backupVendor,
-                    statsSnapshot = backupStatsSnapshot
+                    statsSnapshot = backupStatsSnapshot,
+                    providerId = backupProviderId
                 )
                 saturatedAdd(
                     maxOf(primaryTimeoutWithRetriesMs, backupProcessingTimeoutMs),
@@ -114,21 +128,22 @@ object AsrTimeoutCalculator {
                 // Processing timeout is the final session fuse. It must leave room after
                 // the switch deadline for lazy backup startup and inference; it does not
                 // decide whether backup is allowed to win.
-                val primaryVendorForPlan = primaryVendor ?: backupVendor ?: AsrVendor.Volc
                 val switchPlan = calculateBackupSwitchPlan(
                     audioMs = audioMs,
-                    primaryVendor = primaryVendorForPlan,
+                    primaryVendor = primaryVendor,
                     primaryStreaming = primaryStreaming,
                     primaryStatsSnapshot = primaryStatsSnapshot,
                     backupStrategy = AsrParallelEngineDecision.UseLazyLocalBackup,
                     backupStatsSnapshot = backupStatsSnapshot,
                     sensitivityTier = sensitivityTier,
-                    pendingRetryCount = pendingRetryCount
+                    pendingRetryCount = pendingRetryCount,
+                    primaryProviderId = primaryProviderId
                 )
                 val backupInferenceMs = calculateProcessingTimeoutMs(
                     audioMs = audioMs,
                     vendor = backupVendor,
-                    statsSnapshot = backupStatsSnapshot
+                    statsSnapshot = backupStatsSnapshot,
+                    providerId = backupProviderId
                 )
                 maxOf(
                     saturatedAdd(primaryTimeoutWithRetriesMs, BACKUP_PROCESSING_MARGIN_MS),
@@ -148,18 +163,20 @@ object AsrTimeoutCalculator {
 
     internal fun calculateBackupSwitchPlan(
         audioMs: Long,
-        primaryVendor: AsrVendor,
+        primaryVendor: AsrVendor?,
         primaryStreaming: Boolean,
         sensitivityTier: Int,
         primaryStatsSnapshot: AsrRuntimeVendorSnapshot? = null,
         backupStrategy: AsrParallelEngineDecision? = null,
         backupStatsSnapshot: AsrRuntimeVendorSnapshot? = null,
-        pendingRetryCount: Int = 0
+        pendingRetryCount: Int = 0,
+        primaryProviderId: ProviderId? = null
     ): BackupSwitchPlan {
         val staticBaselineMs = staticSwitchDeadlineBaseMs(sensitivityTier)
         val audioLengthAdjustmentMs = switchDeadlineAudioLengthAdjustmentMs(audioMs)
         val primaryModeAdjustmentMs = switchDeadlinePrimaryModeAdjustmentMs(
             primaryVendor = primaryVendor,
+            primaryProviderId = primaryProviderId,
             primaryStreaming = primaryStreaming
         )
         val staticFallbackMs = staticBaselineMs +
@@ -176,14 +193,15 @@ object AsrTimeoutCalculator {
         } else {
             staticFallbackMs
         }
-        val profile = profileFor(primaryVendor)
+        val profile = profileFor(primaryVendor, primaryProviderId)
         val baseSwitchDeadlineMs = (dynamicBaselineMs ?: staticFallbackMs)
             .coerceAtLeast(minDeadlineMs)
             .coerceAtMost(profile.maxTimeoutMs)
         val retryAllowanceMs = progressiveRetryAllowanceMs(
             pendingRetryCount = pendingRetryCount,
             primaryVendor = primaryVendor,
-            primaryStatsSnapshot = primaryStatsSnapshot
+            primaryStatsSnapshot = primaryStatsSnapshot,
+            providerId = primaryProviderId
         )
         val switchDeadlineMs = saturatedAdd(baseSwitchDeadlineMs, retryAllowanceMs)
         val lazyEstimatedBackupReadyMs = estimatedLazyBackupReadyMs(backupStatsSnapshot)
@@ -216,11 +234,12 @@ object AsrTimeoutCalculator {
     private fun progressiveRetryAllowanceMs(
         pendingRetryCount: Int,
         primaryVendor: AsrVendor?,
-        primaryStatsSnapshot: AsrRuntimeVendorSnapshot?
+        primaryStatsSnapshot: AsrRuntimeVendorSnapshot?,
+        providerId: ProviderId? = null
     ): Long {
         val retryCount = pendingRetryCount.coerceAtLeast(0)
         if (retryCount == 0) return 0L
-        val profile = profileFor(primaryVendor)
+        val profile = profileFor(primaryVendor, providerId)
         val perRetryMs = primaryStatsSnapshot
             ?.takeIf { it.hasEnoughRequestSamples }
             ?.p90RequestMs
@@ -267,10 +286,12 @@ object AsrTimeoutCalculator {
     }
 
     private fun switchDeadlinePrimaryModeAdjustmentMs(
-        primaryVendor: AsrVendor,
+        primaryVendor: AsrVendor?,
+        primaryProviderId: ProviderId?,
         primaryStreaming: Boolean
     ): Long {
-        val localPrimary = isLocalAsrVendor(primaryVendor)
+        val localPrimary = primaryVendor?.let(::isLocalAsrVendor) == true ||
+            (primaryProviderId != null && isLocalAsrProvider(primaryProviderId))
         return when {
             localPrimary && primaryStreaming -> SWITCH_DEADLINE_LOCAL_STREAM_ADJUSTMENT_MS
             localPrimary -> SWITCH_DEADLINE_LOCAL_FILE_ADJUSTMENT_MS
@@ -292,7 +313,12 @@ object AsrTimeoutCalculator {
         else -> LAZY_RESIDENCY_FACTOR_BALANCED
     }
 
-    private fun profileFor(vendor: AsrVendor?): TimeoutProfile = when (vendor) {
+    private fun profileFor(vendor: AsrVendor?, providerId: ProviderId? = null): TimeoutProfile {
+        val resolvedVendor = vendor ?: providerId?.let(LegacyVendorIdMapper::legacyVendorFor)
+        return profileForVendor(resolvedVendor)
+    }
+
+    private fun profileForVendor(vendor: AsrVendor?): TimeoutProfile = when (vendor) {
         // X-ASR 为本地流式，其余三个为设备侧整段推理，分别使用独立超时范围。
         AsrVendor.XAsr -> TimeoutProfile(minTimeoutMs = 10_000L, maxTimeoutMs = 40_000L)
         AsrVendor.SenseVoice -> TimeoutProfile(minTimeoutMs = 10_000L, maxTimeoutMs = 40_000L)

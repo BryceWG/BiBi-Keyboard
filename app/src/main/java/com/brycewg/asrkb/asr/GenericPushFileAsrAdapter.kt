@@ -10,8 +10,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 通用的“推送 PCM”-> 非流式识别 适配器。
@@ -37,7 +39,8 @@ internal class GenericPushFileAsrAdapter(
     SessionEmptyAudioConsumer,
     CancelableAsrEngine,
     SessionAudioSourceOwner,
-    ProgressiveRetryStatusOwner {
+    ProgressiveRetryStatusOwner,
+    MeasuredRequestDurationSource {
 
     private class ProgressiveChunk(
         val pcm: ByteArray,
@@ -72,6 +75,8 @@ internal class GenericPushFileAsrAdapter(
 
     override fun peekPendingRetryCount(): Int = pendingRetrySegments.get()
 
+    override fun measuredRequestDurationMs(): Long? = progressiveRecognizer?.measuredRequestDurationMs() ?: (recognizer as? MeasuredRequestDurationSource)?.measuredRequestDurationMs()
+
     override var emptyAudioHandledBySession: Boolean = false
 
     override val needsVadProbabilities: Boolean
@@ -93,12 +98,17 @@ internal class GenericPushFileAsrAdapter(
         enqueuedBytes = 0L
         bos.reset()
         vadInputLeveler.reset()
+        try {
+            (recognizer as? RecordingStartAwarePcmBatchRecognizer)?.onRecordingStart()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Recording start hook failed", t)
+        }
+        progressiveRecognizer?.beginExternalProgressiveSession()
         val results = progressiveResults ?: return
         results.start()
         progressiveAudioBytes = 0
         currentStore = SessionAudioSegmentStore(context)
         pendingRetrySegments.set(0)
-        progressiveRecognizer?.beginExternalProgressiveSession()
         val window = progressiveRecognizer?.progressiveChunkWindow ?: NonStreamingChunkWindow.Online
         progressiveChunker = NonStreamingPcmChunker(
             sampleRate = 16_000,
@@ -118,8 +128,8 @@ internal class GenericPushFileAsrAdapter(
                         pendingRetrySegments.updateAndGet { (it - 1).coerceAtLeast(0) }
                     }
                     results.beginSegment(chunk.segmentIndex)
-                    recognizePcm(chunk.pcm, progressive = true, probabilities = chunk.probabilities)
-                    handleSegmentRecognitionOutcome(chunk)
+                    val retryable = recognizePcm(chunk.pcm, progressive = true, probabilities = chunk.probabilities)
+                    handleSegmentRecognitionOutcome(chunk, retryable)
                     if (results.hasFatalError) break
                 }
             } catch (t: Throwable) {
@@ -144,13 +154,17 @@ internal class GenericPushFileAsrAdapter(
                 releaseProbabilityStream()
                 val store = currentStore
                 try {
-                    progressiveRecognizer?.finishProgressiveResults(results, progressiveAudioBytes)
-                        ?: results.finish()
+                    try {
+                        progressiveRecognizer?.finishProgressiveResults(results, progressiveAudioBytes)
+                            ?: results.finish()
+                    } finally {
+                        // 终态回调期间保持 currentStore 可见，供历史捕获晋升或丢弃。
+                        if (store != null && !store.isTransferred) store.closeAndDelete()
+                        currentStore = null
+                        chunkChannel = null
+                    }
                 } finally {
-                    // 终态回调期间保持 currentStore 可见，供历史捕获晋升或丢弃。
-                    if (store != null && !store.isTransferred) store.closeAndDelete()
-                    currentStore = null
-                    chunkChannel = null
+                    closeRecognizerSession()
                     recognitionJob = null
                 }
             }
@@ -206,10 +220,14 @@ internal class GenericPushFileAsrAdapter(
             try {
                 recognizePcm(data, probabilities = probabilities)
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 Log.e(TAG, "recognizeFromPcm failed", t)
                 try {
                     listener.onError(recognitionError(t))
                 } catch (_: Throwable) { }
+            } finally {
+                closeRecognizerSession()
+                recognitionJob = null
             }
         }
     }
@@ -288,10 +306,20 @@ internal class GenericPushFileAsrAdapter(
         chunkChannel?.trySend(ProgressiveChunk(chunk, segmentIndex, attempt = 0, probabilities = probabilities))
     }
 
-    /** 段识别返回后的失败处置：首次失败调度 10s 重试，重试耗尽升级为会话级错误。 */
-    private fun handleSegmentRecognitionOutcome(chunk: ProgressiveChunk) {
+    /** 段识别返回后的失败处置：首次失败调度 10s 重试，retryable=false 或重试耗尽升级为会话级错误。 */
+    private fun handleSegmentRecognitionOutcome(chunk: ProgressiveChunk, retryable: Boolean?) {
         val results = progressiveResults ?: return
         if (!results.segmentFailed(chunk.segmentIndex)) return
+        if (retryable == false) {
+            results.failSegment(chunk.segmentIndex)
+            DebugLogManager.logBase(
+                context,
+                "asr",
+                "segment_retry_exhausted",
+                mapOf("segment" to chunk.segmentIndex, "retryable" to false)
+            )
+            return
+        }
         if (chunk.attempt == 0 && chunk.segmentIndex >= 0) {
             pendingRetrySegments.incrementAndGet()
             retryScheduler?.scheduleRetry(chunk.segmentIndex)
@@ -322,15 +350,35 @@ internal class GenericPushFileAsrAdapter(
         }
     }
 
-    private suspend fun recognizePcm(data: ByteArray, progressive: Boolean = false, probabilities: VadProbabilities? = null) {
+    private suspend fun recognizePcm(
+        data: ByteArray,
+        progressive: Boolean = false,
+        probabilities: VadProbabilities? = null
+    ): Boolean? {
         // applyAudioPreprocess=false 表示主备封装已完成人声过滤。
-        val processed = if (applyAudioPreprocess) preprocessForRecognition(data, probabilities) ?: return else null
+        val processed = if (applyAudioPreprocess) preprocessForRecognition(data, probabilities) ?: return null else null
         val audio = processed?.pcm ?: data
         val analysis = processed?.probabilities ?: probabilities
         if (progressiveRecognizer != null) {
             progressiveRecognizer.recognizeWithVad(audio, analysis, progressive)
-        } else {
-            recognizer.recognizeFromPcm(audio)
+            return null
+        }
+        val retryable = recognizer as? RetryablePcmBatchRecognizer
+        if (retryable != null) {
+            return retryable.recognizeFromPcmWithRetryable(audio)
+        }
+        recognizer.recognizeFromPcm(audio)
+        return null
+    }
+
+    private suspend fun closeRecognizerSession() {
+        val closeable = recognizer as? SuspendCloseablePcmBatchRecognizer ?: return
+        withContext(NonCancellable) {
+            try {
+                closeable.closeSession()
+            } catch (t: Throwable) {
+                Log.w(TAG, "close recognizer session failed", t)
+            }
         }
     }
 

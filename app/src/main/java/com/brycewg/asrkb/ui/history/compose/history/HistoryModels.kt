@@ -5,6 +5,7 @@
  */
 package com.brycewg.asrkb.ui.history.compose.history
 
+import com.brycewg.asrkb.asr.provider.normalizeKnownProviderId
 import com.brycewg.asrkb.store.AsrHistoryStore
 import java.util.Calendar
 
@@ -55,9 +56,11 @@ fun filterHistoryRecords(
     val twoHoursMs = 2 * 60 * 60 * 1000L
     val weekMs = 7 * 24 * 60 * 60 * 1000L
     val monthMs = 30 * 24 * 60 * 60 * 1000L
+    val selectedVendorIds = filterState.vendorIds.mapTo(HashSet()) { normalizeKnownProviderId(it) }
 
     return records.filter { record ->
-        val okVendor = filterState.vendorIds.isEmpty() || record.vendorId in filterState.vendorIds
+        val okVendor = selectedVendorIds.isEmpty() ||
+            normalizeKnownProviderId(record.vendorId) in selectedVendorIds
         val okSource = filterState.sources.isEmpty() || record.source in filterState.sources
         val okText = trimmedQuery.isEmpty() ||
             record.text.contains(trimmedQuery, ignoreCase = true) ||

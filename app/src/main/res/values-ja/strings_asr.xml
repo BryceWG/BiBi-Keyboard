@@ -11,8 +11,6 @@
     <string name="feature_auto_stop_silence_on_desc">しばらく話し声が検出されないと録音を自動停止するため、手動で止める必要がありません。待ち時間と検出感度を調整できます。</string>
 
     <!-- Backup ASR engine -->
-    <string name="feature_backup_asr_off_desc">オフの場合、音声入力はメインのプロバイダーのみを使用します。</string>
-    <string name="feature_backup_asr_on_desc">メインのサービスが利用できない、認識に失敗する、または時間がかかりすぎる場合に、バックアップを使用できます。設定により、メインと同時に開始するか、必要になった時点で開始します。</string>
 
     <!-- Provider tags (for selector UI) -->
     <string name="asr_vendor_tag_streaming">ストリーミング</string>
@@ -26,4 +24,6 @@
     <string name="asr_vendor_tag_accurate">高精度</string>
     <string name="asr_vendor_group_configured">設定済み</string>
     <string name="asr_vendor_group_unconfigured">未設定</string>
+    <string name="asr_provider_not_installed">未インストール：%1$s</string>
+    <string name="asr_provider_unavailable_message">このプロバイダーはインストールされていないか、利用できません。別のプロバイダーを選択してください。</string>
 </resources>

@@ -24,6 +24,17 @@ configurations.configureEach {
     resolutionStrategy.force("androidx.compose.material3:material3-window-size-class:1.5.0")
 }
 
+// Local JVM unit tests run on the host and need the desktop QuickJS native library.
+// Keep the Android AAR on compile classpaths, and swap in the same-version JVM artifact
+// only when resolving unit-test runtime classpaths so there are no duplicate classes.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("io.github.dokar3:quickjs-kt-android"))
+            .using(module("io.github.dokar3:quickjs-kt-jvm:1.1.4"))
+            .because("JVM unit tests load the host QuickJS native library")
+    }
+}
+
 android {
     namespace = "com.brycewg.asrkb"
     compileSdk {
@@ -123,9 +134,7 @@ android {
             excludes += listOf(
                 "META-INF/services/lombok.*",
                 "README.md",
-                "META-INF/README.md",
-                // DashScope local tokenization is not used by the ASR integrations.
-                "qwen.tiktoken"
+                "META-INF/README.md"
             )
         }
     }
@@ -189,13 +198,13 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
-    implementation("com.alibaba:dashscope-sdk-java:2.23.1")
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc06")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
+    implementation("io.github.dokar3:quickjs-kt-android:1.1.4")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_config_select_custom">Custom…</string>
+    <string name="plugin_config_custom_value">Custom value</string>
+    <string name="plugin_config_secret_list_add">Add item</string>
+    <string name="plugin_config_secret_list_item">%1$s %2$d</string>
+    <string name="plugin_config_secret_list_remove_item">Remove item %1$d</string>
+    <string name="plugin_config_required">Required</string>
+    <string name="plugin_config_invalid_format">Invalid format</string>
+    <string name="plugin_config_decrease">Decrease</string>
+    <string name="plugin_config_increase">Increase</string>
+    <string name="plugin_config_multi_select_max">Select at most %1$d items</string>
+    <string name="plugin_config_error_title">Configuration error</string>
+    <string name="plugin_config_loading">Loading configuration…</string>
+    <string name="plugin_config_retry">Retry</string>
+    <string name="plugin_config_load_failed">Couldn’t load configuration.</string>
+    <string name="plugin_config_save_failed">Couldn’t save configuration.</string>
+    <string name="plugin_config_profile_title">Channels</string>
+    <string name="plugin_config_profile_select_title">Select channel</string>
+    <string name="plugin_config_profile_create_title">New channel</string>
+    <string name="plugin_config_profile_name_label">Channel name</string>
+    <string name="plugin_config_profile_create_action">Add channel</string>
+    <string name="plugin_config_profile_delete_action">Delete channel</string>
+    <string name="plugin_config_profile_delete_title">Delete channel</string>
+    <string name="plugin_config_profile_delete_message">Delete \"%1$s\"?</string>
+    <string name="plugin_config_profile_delete_last_blocked">Keep at least one channel</string>
+    <string name="plugin_config_profile_switch_failed">Couldn’t switch channel.</string>
+    <string name="plugin_config_profile_create_failed">Couldn’t create channel.</string>
+    <string name="plugin_config_profile_rename_failed">Couldn’t save the channel name.</string>
+    <string name="plugin_config_profile_delete_failed">Couldn’t delete channel.</string>
+    <string name="plugin_config_profile_untitled">Untitled channel</string>
+</resources>

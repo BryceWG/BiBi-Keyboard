@@ -13,24 +13,30 @@ internal data class AsrLocalModelCatalogEntry(
 )
 
 internal object AsrLocalModelCatalog {
-    private val entryByVendor: Map<AsrVendor, AsrLocalModelCatalogEntry> by lazy {
-        listOf(
-            entry(AsrVendor.SenseVoice, R.string.error_sensevoice_model_missing),
-            entry(AsrVendor.FunAsrNano, R.string.error_funasr_model_missing),
-            entry(AsrVendor.Qwen3Asr, R.string.error_qwen3_asr_model_missing),
-            entry(AsrVendor.Parakeet, R.string.error_parakeet_model_missing),
-            entry(AsrVendor.GigaAm, R.string.error_giga_am_model_missing),
-            entry(AsrVendor.FireRedAsr, R.string.error_firered_asr_model_missing),
-            entry(AsrVendor.XAsr, R.string.error_x_asr_model_missing)
-        ).associateBy { it.vendor }
+    private val missingModelErrorResByVendor: Map<AsrVendor, Int> = mapOf(
+        AsrVendor.SenseVoice to R.string.error_sensevoice_model_missing,
+        AsrVendor.FunAsrNano to R.string.error_funasr_model_missing,
+        AsrVendor.Qwen3Asr to R.string.error_qwen3_asr_model_missing,
+        AsrVendor.Parakeet to R.string.error_parakeet_model_missing,
+        AsrVendor.GigaAm to R.string.error_giga_am_model_missing,
+        AsrVendor.FireRedAsr to R.string.error_firered_asr_model_missing,
+        AsrVendor.XAsr to R.string.error_x_asr_model_missing
+    )
+
+    fun all(): List<AsrLocalModelCatalogEntry> = missingModelErrorResByVendor.keys.mapNotNull(::entryFor)
+
+    fun entryFor(vendor: AsrVendor): AsrLocalModelCatalogEntry? {
+        val missingRes = missingModelErrorResByVendor[vendor] ?: return null
+        val lifecycle = AsrLocalVendorLifecycles.lifecycleFor(vendor) ?: return null
+        return AsrLocalModelCatalogEntry(
+            vendor = vendor,
+            lifecycle = lifecycle,
+            missingModelErrorRes = missingRes
+        )
     }
 
-    fun all(): List<AsrLocalModelCatalogEntry> = entryByVendor.values.toList()
-
-    fun entryFor(vendor: AsrVendor): AsrLocalModelCatalogEntry? = entryByVendor[vendor]
-
     @StringRes
-    fun missingModelErrorRes(vendor: AsrVendor): Int? = entryFor(vendor)?.missingModelErrorRes
+    fun missingModelErrorRes(vendor: AsrVendor): Int? = missingModelErrorResByVendor[vendor]
 
     fun modelStatus(context: Context, prefs: Prefs, vendor: AsrVendor): LocalModelCheck<*>? = entryFor(vendor)?.lifecycle?.modelStatus(context, prefs)
 
@@ -41,15 +47,4 @@ internal object AsrLocalModelCatalog {
         lifecycle.unload()
         return true
     }
-
-    private fun entry(
-        vendor: AsrVendor,
-        @StringRes missingModelErrorRes: Int
-    ): AsrLocalModelCatalogEntry = AsrLocalModelCatalogEntry(
-        vendor = vendor,
-        lifecycle = requireNotNull(AsrLocalVendorLifecycles.lifecycleFor(vendor)) {
-            "Missing local ASR lifecycle for model catalog $vendor"
-        },
-        missingModelErrorRes = missingModelErrorRes
-    )
 }

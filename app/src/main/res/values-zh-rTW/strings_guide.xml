@@ -66,8 +66,6 @@
 
     <string name="onboarding_asr_title">語音辨識服務選擇</string>
     <string name="onboarding_asr_desc">選擇你偏好的辨識模式，後續可在設定中隨時切換。</string>
-    <string name="onboarding_asr_btn_apply">套用選擇</string>
-    <string name="onboarding_asr_btn_skip">稍後設定</string>
 
     <string name="onboarding_privacy_title">隱私與資料</string>
     <string name="onboarding_privacy_desc">你可以決定是否啟用匿名資料蒐集來幫助改善產品體驗。</string>

@@ -5,6 +5,13 @@
  */
 package com.brycewg.asrkb.ui.settings.compose.core
 
+enum class AsrPluginEditorMode {
+    NEW_BATCH,
+    NEW_STREAMING,
+    CLONE,
+    EDIT
+}
+
 sealed interface BibiSettingsRoute {
     val id: String
 
@@ -42,6 +49,22 @@ sealed interface BibiSettingsRoute {
 
     data object Asr : BibiSettingsRoute {
         override val id: String = "asr"
+    }
+
+    data object AsrProviderManager : BibiSettingsRoute {
+        override val id: String = "asr_provider_manager"
+    }
+
+    data class AsrPluginEditor(
+        val mode: AsrPluginEditorMode,
+        val sourceProviderId: String? = null,
+        val requestId: Long = 0L
+    ) : BibiSettingsRoute {
+        override val id: String = "asr_plugin_editor"
+    }
+
+    data object AsrPluginMarket : BibiSettingsRoute {
+        override val id: String = "asr_plugin_market"
     }
 
     data object Translation : BibiSettingsRoute {
@@ -104,6 +127,8 @@ sealed interface BibiSettingsRoute {
             FloatingWriteCompatibility.id -> FloatingWriteCompatibility
             FloatingMenuEditor.id -> FloatingMenuEditor
             Asr.id -> Asr
+            AsrProviderManager.id -> AsrProviderManager
+            AsrPluginMarket.id -> AsrPluginMarket
             Ai.id -> Ai
             Translation.id -> Translation
             PromptSelection.id -> PromptSelection

@@ -2,6 +2,22 @@
 package com.brycewg.asrkb.asr
 
 import android.content.Context
+import com.brycewg.asrkb.asr.provider.AsrProvider
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderEngineRequest
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderSource
+import com.brycewg.asrkb.store.DashScopePrefsCompat
+import com.brycewg.asrkb.store.KEY_ELEVEN_STREAMING_ENABLED
+import com.brycewg.asrkb.store.KEY_OA_ASR_STREAMING_ENABLED
+import com.brycewg.asrkb.store.KEY_OA_ASR_USE_COMPLETIONS
+import com.brycewg.asrkb.store.KEY_SONIOX_STREAMING_ENABLED
+import com.brycewg.asrkb.store.KEY_STEPAUDIO_CUSTOM_MODEL
+import com.brycewg.asrkb.store.KEY_STEPAUDIO_MODEL
+import com.brycewg.asrkb.store.KEY_TENCENT_ENGINE_CATEGORY
+import com.brycewg.asrkb.store.KEY_TENCENT_ENGINE_TYPE
+import com.brycewg.asrkb.store.KEY_VOLC_ASR_MODEL
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.CoroutineScope
 
@@ -15,7 +31,8 @@ internal data class AsrDirectMicrophoneEngineRequest(
     val source: AsrEngineConstructionSource = AsrEngineConstructionSource.App,
     val onRequestDuration: ((Long) -> Unit)? = null,
     val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
-    val nativeVoiceEditSourceText: String? = null
+    val nativeVoiceEditSourceText: String? = null,
+    val siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null
 )
 
 internal data class AsrDirectMicrophoneEnginePlan(
@@ -67,17 +84,7 @@ internal enum class AsrDirectMicrophoneEngineConstructorKey(
     val family: AsrDirectMicrophoneEngineFamily
 ) {
     FileRecognizer("SharedFileRecognizer", AsrDirectMicrophoneEngineFamily.File),
-    VolcStream("VolcStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    ElevenLabsStream("ElevenLabsStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    OpenAiRealtime("OpenAiRealtimeAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    DashscopeStream("DashscopeStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    SonioxStream("SonioxStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    StepAudioStream("StepAudioStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    SenseVoicePseudoStream("SenseVoicePseudoStreamAsrEngine", AsrDirectMicrophoneEngineFamily.LocalPseudoStream),
-    FireRedAsrPseudoStream("FireRedAsrPseudoStreamAsrEngine", AsrDirectMicrophoneEngineFamily.LocalPseudoStream),
-    XAsrStream("XAsrStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    TencentStream("TencentStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream),
-    GeminiLive("GeminiLiveAsrEngine", AsrDirectMicrophoneEngineFamily.Stream)
+    XAsrStream("XAsrStreamAsrEngine", AsrDirectMicrophoneEngineFamily.Stream)
 }
 
 internal class AsrDirectMicrophoneEngineFactory(
@@ -91,6 +98,33 @@ internal class AsrDirectMicrophoneEngineFactory(
         return create(request)
     }
 
+    fun create(request: ProviderEngineRequest): StreamingAsrEngine {
+        val provider = AsrProviderRegistry.findById(request.providerId)
+            ?: error("Unknown ASR provider: ${request.providerId}")
+        return create(request, provider)
+    }
+
+    fun create(request: ProviderEngineRequest, provider: AsrProvider): StreamingAsrEngine {
+        if (provider.descriptor.id != request.providerId) {
+            error("Provider '${provider.descriptor.id}' does not match request '${request.providerId}'")
+        }
+        return provider.createStreamingEngine(request.copy(externalPcm = false))
+            ?: error("Provider '${request.providerId}' has no direct microphone engine")
+    }
+
+    fun createOrNull(request: ProviderEngineRequest): StreamingAsrEngine? {
+        val provider = AsrProviderRegistry.findById(request.providerId) ?: return null
+        return createOrNull(request, provider)
+    }
+
+    fun createOrNull(request: ProviderEngineRequest, provider: AsrProvider): StreamingAsrEngine? {
+        if (provider.descriptor.id != request.providerId) return null
+        if (!checkAsrProviderAvailability(provider, request.context, request.config).isUsable) {
+            return null
+        }
+        return provider.createStreamingEngine(request.copy(externalPcm = false))
+    }
+
     fun create(
         context: Context,
         scope: CoroutineScope,
@@ -101,7 +135,8 @@ internal class AsrDirectMicrophoneEngineFactory(
         source: AsrEngineConstructionSource = AsrEngineConstructionSource.App,
         onRequestDuration: ((Long) -> Unit)? = null,
         modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
-        nativeVoiceEditSourceText: String? = null
+        nativeVoiceEditSourceText: String? = null,
+        siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null
     ): StreamingAsrEngine = create(
         AsrDirectMicrophoneEngineRequest(
             context = context,
@@ -113,7 +148,8 @@ internal class AsrDirectMicrophoneEngineFactory(
             source = source,
             onRequestDuration = onRequestDuration,
             modelOverride = modelOverride,
-            nativeVoiceEditSourceText = nativeVoiceEditSourceText
+            nativeVoiceEditSourceText = nativeVoiceEditSourceText,
+            siliconFlowServiceModeOverride = siliconFlowServiceModeOverride
         )
     )
 
@@ -126,7 +162,8 @@ internal class AsrDirectMicrophoneEngineFactory(
         preferences: AsrEngineModePreferences = prefs.asrEngineModePreferencesSnapshot(),
         source: AsrEngineConstructionSource = AsrEngineConstructionSource.App,
         onRequestDuration: ((Long) -> Unit)? = null,
-        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null
     ): StreamingAsrEngine? = createOrNull(
         AsrDirectMicrophoneEngineRequest(
             context = context,
@@ -137,7 +174,8 @@ internal class AsrDirectMicrophoneEngineFactory(
             preferences = preferences,
             source = source,
             onRequestDuration = onRequestDuration,
-            modelOverride = modelOverride
+            modelOverride = modelOverride,
+            siliconFlowServiceModeOverride = siliconFlowServiceModeOverride
         )
     )
 
@@ -157,6 +195,21 @@ internal class AsrDirectMicrophoneEngineFactory(
             constructorKey = constructorKeyFor(resolution),
             fileRecognizerKey = fileRecognizerKeyOrNull(resolution)
         )
+    }
+
+    fun resolvePlan(
+        providerId: ProviderId,
+        preferences: AsrEngineModePreferences,
+        source: AsrEngineConstructionSource = AsrEngineConstructionSource.App
+    ): AsrDirectMicrophoneEnginePlan? {
+        val provider = AsrProviderRegistry.findById(providerId) ?: return null
+        val vendor = when (provider.descriptor.source) {
+            ProviderSource.NATIVE_BUILTIN,
+            ProviderSource.LEGACY_ONLINE -> LegacyVendorIdMapper.legacyVendorFor(providerId)
+            ProviderSource.JS_BUILTIN,
+            ProviderSource.JS_USER -> null
+        } ?: return null
+        return resolvePlan(vendor, preferences, source)
     }
 
     private fun constructorKeyFor(
@@ -199,38 +252,31 @@ internal class AsrDirectMicrophoneEngineFactory(
     private fun streamConstructorKeyFor(
         vendor: AsrVendor
     ): AsrDirectMicrophoneEngineConstructorKey = when (vendor) {
-        AsrVendor.Volc -> AsrDirectMicrophoneEngineConstructorKey.VolcStream
-        AsrVendor.ElevenLabs -> AsrDirectMicrophoneEngineConstructorKey.ElevenLabsStream
-        AsrVendor.OpenAI -> AsrDirectMicrophoneEngineConstructorKey.OpenAiRealtime
-        AsrVendor.DashScope -> AsrDirectMicrophoneEngineConstructorKey.DashscopeStream
-        AsrVendor.Soniox -> AsrDirectMicrophoneEngineConstructorKey.SonioxStream
-        AsrVendor.StepAudio -> AsrDirectMicrophoneEngineConstructorKey.StepAudioStream
         AsrVendor.XAsr -> AsrDirectMicrophoneEngineConstructorKey.XAsrStream
-        AsrVendor.Tencent -> AsrDirectMicrophoneEngineConstructorKey.TencentStream
-        AsrVendor.Gemini -> AsrDirectMicrophoneEngineConstructorKey.GeminiLive
         else -> error("$vendor has no direct stream engine")
     }
 
     private fun pseudoStreamConstructorKeyFor(
         vendor: AsrVendor
-    ): AsrDirectMicrophoneEngineConstructorKey = when (vendor) {
-        AsrVendor.SenseVoice -> AsrDirectMicrophoneEngineConstructorKey.SenseVoicePseudoStream
-        AsrVendor.FireRedAsr -> AsrDirectMicrophoneEngineConstructorKey.FireRedAsrPseudoStream
-        else -> error("$vendor has no direct pseudo stream engine")
-    }
+    ): AsrDirectMicrophoneEngineConstructorKey = error("$vendor has no direct pseudo stream engine")
 
     private fun isRequestAvailable(request: AsrDirectMicrophoneEngineRequest): Boolean = isDirectMicrophoneFactoryVendorAvailable(
         vendor = request.vendor,
         invocationMode = AsrEngineInvocationMode.DirectMicrophoneCapture,
         checkers = AsrVendorAvailabilityCheckers(
             onlineConfiguration = { checkedVendor ->
-                isOnlineAsrVendorConfigured(
-                    checkedVendor,
-                    AsrOnlineConfigurationChecks(
-                        hasSfKeys = { request.prefs.hasSfKeys() },
-                        hasVendorKeys = { request.prefs.hasVendorKeys(it) }
+                val siliconFlowMode = request.siliconFlowServiceModeOverride
+                if (checkedVendor == AsrVendor.SiliconFlow && siliconFlowMode != null) {
+                    isSiliconFlowServiceModeConfigured(request.prefs, siliconFlowMode)
+                } else {
+                    isOnlineAsrVendorConfigured(
+                        checkedVendor,
+                        AsrOnlineConfigurationChecks(
+                            hasSfKeys = { request.prefs.hasSfKeys() },
+                            hasVendorKeys = { request.prefs.hasVendorKeys(it) }
+                        )
                     )
-                )
+                }
             },
             localModelReadiness = { checkedVendor ->
                 AsrLocalVendorLifecycles.isModelReady(
@@ -276,35 +322,8 @@ internal object RealAsrDirectMicrophoneEngineConstructorTable : AsrDirectMicroph
                 plan.fileRecognizerKey ?: error("Direct file construction requires a file recognizer key"),
                 request.toFileRecognizerRequest()
             )
-        AsrDirectMicrophoneEngineConstructorKey.VolcStream ->
-            VolcStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.ElevenLabsStream ->
-            ElevenLabsStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.OpenAiRealtime ->
-            OpenAiRealtimeAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.DashscopeStream ->
-            DashscopeStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.SonioxStream ->
-            SonioxStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.StepAudioStream ->
-            StepAudioStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.SenseVoicePseudoStream ->
-            SenseVoicePseudoStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrDirectMicrophoneEngineConstructorKey.FireRedAsrPseudoStream ->
-            FireRedAsrPseudoStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
         AsrDirectMicrophoneEngineConstructorKey.XAsrStream ->
             XAsrStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
-        AsrDirectMicrophoneEngineConstructorKey.GeminiLive ->
-            GeminiLiveAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                onRequestDuration = request.onRequestDuration,
-                nativeVoiceEditSourceText = request.nativeVoiceEditSourceText
-            )
-        AsrDirectMicrophoneEngineConstructorKey.TencentStream ->
-            TencentStreamAsrEngine(request.context, request.scope, request.prefs, request.listener)
     }
 }
 
@@ -314,18 +333,22 @@ private fun AsrFileRecognizerFamily.toDirectMicrophoneFamily(): AsrDirectMicroph
 }
 
 internal fun Prefs.asrEngineModePreferencesSnapshot(): AsrEngineModePreferences {
-    val volcModel = VolcAsrModelCatalog.fromIdOrDefault(volcAsrModel)
+    val volcModel = VolcAsrModelCatalog.fromIdOrDefault(getPrefString(KEY_VOLC_ASR_MODEL, "").trim())
     return AsrEngineModePreferences(
         volcStreamingEnabled = volcModel.streaming,
         volcStandardFileEnabled = volcModel.protocol == VolcAsrProtocolKind.StandardFile,
-        elevenStreamingEnabled = elevenStreamingEnabled,
-        openAiStreamingEnabled = isOpenAiStreamingEffective(),
-        dashScopeStreamingEnabled = isDashStreamingModelSelected(),
-        sonioxStreamingEnabled = sonioxStreamingEnabled,
-        stepAudioStreamingEnabled = stepAudioStreamingEnabled,
+        elevenStreamingEnabled = getPrefBoolean(KEY_ELEVEN_STREAMING_ENABLED, true),
+        openAiStreamingEnabled = !getPrefBoolean(KEY_OA_ASR_USE_COMPLETIONS, false) &&
+            getPrefBoolean(KEY_OA_ASR_STREAMING_ENABLED, true),
+        dashScopeStreamingEnabled = DashScopePrefsCompat.isStreamingModel(dashAsrModel),
+        sonioxStreamingEnabled = getPrefBoolean(KEY_SONIOX_STREAMING_ENABLED, true),
+        stepAudioStreamingEnabled = !getPrefBoolean(KEY_STEPAUDIO_CUSTOM_MODEL, false) &&
+            getPrefString(KEY_STEPAUDIO_MODEL, Prefs.DEFAULT_STEPAUDIO_ASR_MODEL) == Prefs.STEPAUDIO_ASR_MODEL_STREAM,
         senseVoicePseudoStreamEnabled = svPseudoStreamEnabled,
         fireRedPseudoStreamEnabled = frPseudoStreamEnabled,
-        tencentStreamingEnabled = tencentStreamingEnabled,
-        geminiStreamingEnabled = geminiAsrMode == GeminiAsrMode.Transcribe && isGeminiTranscribeLiveApiEnabled()
+        tencentStreamingEnabled = TencentAsrModelCatalog.resolveSelection(
+            categoryId = getPrefString(KEY_TENCENT_ENGINE_CATEGORY, ""),
+            modelId = getPrefString(KEY_TENCENT_ENGINE_TYPE, "")
+        ).streaming
     )
 }

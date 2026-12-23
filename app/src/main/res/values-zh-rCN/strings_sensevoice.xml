@@ -1,44 +1,13 @@
 <resources>
     <!-- SenseVoice 本地 ASR 配置字符串 -->
-    <string name="sensevoice_section_title">SenseVoice 本地 ASR</string>
     <string name="vendor_sensevoice">SenseVoice</string>
 
     <!-- SenseVoice local settings -->
-    <string name="label_sv_threads">线程数（1-8）</string>
-    <string name="label_sv_language">识别语言</string>
-    <string name="sv_lang_auto">自动</string>
-    <string name="sv_lang_zh">中文 (zh)</string>
-    <string name="sv_lang_en">英语 (en)</string>
-    <string name="sv_lang_ja">日语 (ja)</string>
-    <string name="sv_lang_ko">韩语 (ko)</string>
-    <string name="sv_lang_yue">粤语 (yue)</string>
-    <string name="label_sv_use_itn">启用 ITN（数字智能识别）</string>
-    <string name="btn_sv_download_model">一键下载模型</string>
-    <string name="btn_sv_download_model_int8">一键下载模型</string>
-    <string name="btn_sv_download_model_full">一键下载模型</string>
-    <string name="btn_sv_import_model">从本地导入模型</string>
-    <string name="btn_sv_clear_model">清除已下载模型</string>
-    <string name="sv_download_status_downloading">下载中… %1$d%%</string>
-    <string name="sv_download_status_extracting_progress">解压中… %1$d%%</string>
-    <string name="sv_download_status_done">模型已安装</string>
-    <string name="sv_download_status_failed">下载或解压失败</string>
-    <string name="sv_download_started_in_bg">已开始后台下载，请到通知栏查看进度</string>
-    <string name="sv_import_started_in_bg">已开始后台导入，请到通知栏查看进度</string>
-    <string name="sv_import_success">模型导入成功：%1$s</string>
-    <string name="sv_import_failed">模型导入失败：%1$s</string>
-    <string name="sv_import_status_extracting">导入中… %1$d%%</string>
-    <string name="sv_clear_confirm_title">确认清除模型？</string>
-    <string name="sv_clear_confirm_message">将删除已下载的模型文件，可稍后重新下载。是否继续？</string>
-    <string name="sv_clear_done">已清除模型</string>
     <string name="sv_clear_failed">清除失败</string>
-    <string name="label_sv_model_variant">模型版本</string>
-    <string name="sv_model_small_int8">Small（int8）\n约 160MB · 轻量模型</string>
-    <string name="sv_model_small_full">Small（fp32）\n约 850MB · 建议 12GB+ 内存设备</string>
     <string name="sv_loading_model">本地模型加载中…</string>
     <string name="sv_loading_model_while_listening">正在聆听…本地模型后台加载中…</string>
     <string name="sv_model_ready">本地模型加载完成</string>
     <string name="sv_model_ready_with_ms">本地模型加载完成（%1$d ms）</string>
-    <string name="label_sv_preload">积极加载模型</string>
     <string name="label_sv_keep_alive">模型卸载策略</string>
     <string name="sv_keep_alive_immediate">不保留（识别后立即卸载）</string>
     <string name="sv_keep_alive_5m">5 分钟</string>
@@ -47,12 +16,11 @@
     <string name="sv_keep_alive_always">始终保持（直到参数变更）</string>
 
     <!-- Error messages -->
+    <string name="error_local_sherpa_unsupported">当前应用版本不支持该本地模型，请更新应用后再试</string>
     <string name="error_local_asr_not_ready">本地引擎未就绪，请在后续集成 sherpa‑onnx 依赖与模型后再试</string>
     <string name="error_sensevoice_model_missing">缺少 SenseVoice 模型文件，请稍后在设置中配置或下载</string>
 
     <!-- Model download notifications -->
-    <string name="notif_model_title_small_int8">SenseVoice 模型（Small int8）</string>
-    <string name="notif_model_title_small_full">SenseVoice 模型（Small fp32）</string>
 
     <!-- ============================================== -->
     <!-- SenseVoice - 功能说明 -->
@@ -60,15 +28,8 @@
     <!-- ============================================== -->
 
     <!-- 使用 ITN - Use ITN -->
-    <string name="feature_sv_use_itn_off_desc">保留口语写法，例如“一千二百三十四”。</string>
-    <string name="feature_sv_use_itn_on_desc">自动把支持的中文数字、日期和时间改成常用书面写法，例如将“一千二百三十四”写成“1234”。</string>
 
     <!-- 预加载模型 - Preload model -->
-    <string name="feature_sv_preload_off_desc">仅在需要时加载模型，首次使用可能有延迟。</string>
-    <string name="feature_sv_preload_on_desc">键盘显示时预加载模型，减少首次使用延迟。</string>
 
     <!-- 伪流式模式 - Pseudo streaming -->
-    <string name="label_sv_pseudo_stream">启用伪流式预览（固定时长分句）</string>
-    <string name="feature_sv_pseudo_stream_off_desc">不进行分句预览，整段录音结束后一次性识别，效果与传统本地识别相同。</string>
-    <string name="feature_sv_pseudo_stream_on_desc">按固定时长将语音拆成小段，先给出本地预览结果，整段录音结束后再统一识别并覆盖预览文本。</string>
 </resources>

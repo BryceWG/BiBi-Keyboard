@@ -151,9 +151,7 @@
   <string name="section_settings_items">الإعدادات الرئيسية</string>
   <string name="section_general">إبقاء التطبيق في الخلفية</string>
 
-  <string name="label_app_key">X-Api-App-Key</string>
-  <string name="label_access_key">X-Api-Access-Key</string>
-  <string name="label_asr_vendor">مزود التعرّف على الكلام</string>
+  <string name="label_asr_vendor">محرك التعرّف على الكلام</string>
   <string name="label_backup_asr_engine">محرك التعرّف الاحتياطي</string>
   <string name="label_backup_asr_enabled">تفعيل المحرك الاحتياطي</string>
   <string name="label_backup_asr_vendor">المزود الاحتياطي</string>
@@ -214,7 +212,6 @@
   <string name="toast_preset_deleted">تم حذف القالب</string>
   <string name="untitled_preset">قالب بدون عنوان</string>
   <string name="switched_preset">تم التبديل: %1$s</string>
-  <string name="toast_search_changed_asr_vendor">تم تبديل مزود ASR: %1$s</string>
   <string name="toast_search_changed_llm_vendor">تم تبديل مزود نموذج التلميع: %1$s</string>
 
   <!-- ============================================== -->
@@ -301,8 +298,6 @@
   <string name="toast_setup_choose_keyboard">يرجى اختيار «BiBi Keyboard» كطريقة الإدخال الحالية</string>
   <string name="toast_setup_aborted">أُلغي الإعداد: %1$s</string>
   <string name="setup_abort_reason_ime_timeout">انتهت مهلة اختيار طريقة الإدخال</string>
-  <string name="btn_get_api_key_guide">عرض دليل الإعداد</string>
-  <string name="btn_local_model_guide">عرض دليل الإعداد</string>
 
   <!-- ============================================== -->
   <!-- Silence Auto-stop Settings -->
@@ -338,8 +333,6 @@
   <string name="external_aidl_guide_open_failed">تعذّر فتح المتصفح، زر الموقع يدوياً</string>
 
   <!-- Model Selection Guide -->
-  <string name="model_guide_title">اختر نموذج التعرّف على الكلام</string>
-  <string name="model_guide_message">لاستخدام BiBi Keyboard، اختر نوع نموذج التعرّف:</string>
   <string name="model_guide_option_sf_free">⭐ خدمة سحابية مجانية (موصى بها)</string>
   <string name="model_guide_option_sf_free_desc">بدون إعداد، مدعومة من SiliconFlow. تتضمن ASR مجاني وتحسين نص بالذكاء الاصطناعي.</string>
   <string name="model_guide_option_sf_free_action">جاهز للاستخدام فوراً، حصة مجانية محدودة</string>
@@ -350,9 +343,7 @@
   <string name="model_guide_option_custom">اختيار خدمة أخرى للتعرّف على الكلام</string>
   <string name="model_guide_option_custom_desc">اضبط خدمة عبر الإنترنت أو نزّل نموذجًا محليًا آخر</string>
   <string name="model_guide_option_custom_action">افتح إعدادات التعرّف على الكلام لاختيار مزوّد وإكمال الإعداد</string>
-  <string name="model_guide_select_prompt">يرجى اختيار نوع النموذج</string>
   <string name="model_guide_downloading">جارٍ تنزيل النموذج، انتظر…</string>
-  <string name="model_guide_download_complete">اكتمل تنزيل النموذج</string>
   <string name="label_return_prev_ime_on_hide">التبديل إلى IME محدد عند الإخفاء</string>
   <string name="toast_bt_connect_permission_required">يلزم إذن اتصال Bluetooth لاستخدام ميكروفون السماعة</string>
   <string name="toast_bt_connect_permission_denied">رُفض إذن اتصال Bluetooth؛ أُوقف أولوية السماعة</string>
@@ -363,12 +354,9 @@
   <string name="label_disable_asr_history">تعطيل سجل ASR</string>
   <string name="label_disable_usage_stats">تعطيل إحصاءات الاستخدام</string>
   <string name="label_data_collection">جمع بيانات مجهولة</string>
-  <string name="dialog_disable_asr_history_title">تعطيل سجل ASR؟</string>
-  <string name="dialog_disable_asr_history_message">سيُمسح السجل الحالي ويتوقف حفظ سجل ASR جديد. هل تؤكد التعطيل؟</string>
   <string name="dialog_disable_usage_stats_title">تعطيل إحصاءات الاستخدام؟</string>
   <string name="dialog_disable_usage_stats_message">سيُمسح الإحصاءات (إجمالي الأحرف والإحصاءات المجمّعة) ويتوقف تسجيل إحصاءات جديدة. هل تؤكد التعطيل؟</string>
   <string name="btn_confirm">تأكيد</string>
-  <string name="btn_skip_guide">تخطّي الآن، سأضبط لاحقاً</string>
   <string name="toast_cleared_history">تم مسح السجل</string>
   <string name="btn_clear_clipboard_history">مسح سجل الحافظة</string>
   <string name="dialog_clear_clipboard_history_title">مسح سجل الحافظة؟</string>

@@ -68,6 +68,7 @@ internal fun SettingsSliderPreference(
     topPadding: Dp? = null,
     bottomPadding: Dp? = null,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit = { _ -> }
 ) {
@@ -131,6 +132,7 @@ internal fun SettingsSliderPreference(
             when (uiMode) {
                 BibiUiMode.Material -> Slider(
                     value = sliderValue,
+                    enabled = enabled,
                     onValueChange = { next ->
                         isEditing = true
                         sliderValue = snapSliderValue(next, keyPoints, magnetThreshold)
@@ -154,6 +156,7 @@ internal fun SettingsSliderPreference(
 
                 BibiUiMode.Miuix -> MiuixSlider(
                     value = sliderValue,
+                    enabled = enabled,
                     onValueChange = { next ->
                         // Miuix 无障碍 setProgress 只回调 onValueChange，不回调
                         // onValueChangeFinished。手指拖动时指针已按下，仍只预览；

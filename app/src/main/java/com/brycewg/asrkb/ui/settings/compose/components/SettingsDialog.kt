@@ -9,9 +9,12 @@ package com.brycewg.asrkb.ui.settings.compose.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -26,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +52,13 @@ internal data class SettingsMessageDialogState(
     val confirmText: String,
     val dismissText: String? = null,
     val onDismissAction: (() -> Unit)? = null,
-    val onConfirm: (() -> Unit)? = null
+    val onConfirm: (() -> Unit)? = null,
+    val optionalCheckboxText: String? = null,
+    val onConfirmWithCheckbox: ((Boolean) -> Unit)? = null,
+    val optionalCheckboxDescription: String? = null,
+    val optionalSecondCheckboxText: String? = null,
+    val optionalSecondCheckboxDescription: String? = null,
+    val onConfirmWithCheckboxes: ((Boolean, Boolean) -> Unit)? = null
 )
 
 internal data class SettingsProgressDialogState(
@@ -72,6 +82,8 @@ internal fun SettingsMessageDialog(
     val visibleState = state ?: return
     var show by remember(visibleState) { mutableStateOf(true) }
     var afterDismiss by remember(visibleState) { mutableStateOf<(() -> Unit)?>(null) }
+    var checkboxChecked by remember(visibleState) { mutableStateOf(false) }
+    var secondCheckboxChecked by remember(visibleState) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val dismiss: (() -> Unit) -> Unit = { action ->
         if (show) {
@@ -98,7 +110,11 @@ internal fun SettingsMessageDialog(
                     afterDismiss?.invoke()
                     onDismiss()
                 }
-            }
+            },
+            checkboxChecked = checkboxChecked,
+            onCheckboxChange = { checkboxChecked = it },
+            secondCheckboxChecked = secondCheckboxChecked,
+            onSecondCheckboxChange = { secondCheckboxChecked = it }
         )
 
         BibiUiMode.Miuix -> MiuixMessageDialog(
@@ -109,7 +125,11 @@ internal fun SettingsMessageDialog(
             onDismissFinished = {
                 afterDismiss?.invoke()
                 onDismiss()
-            }
+            },
+            checkboxChecked = checkboxChecked,
+            onCheckboxChange = { checkboxChecked = it },
+            secondCheckboxChecked = secondCheckboxChecked,
+            onSecondCheckboxChange = { secondCheckboxChecked = it }
         )
     }
 }
@@ -120,10 +140,13 @@ internal fun SettingsProgressDialog(
     uiMode: BibiUiMode,
     onDismiss: () -> Unit
 ) {
-    val visibleState = state ?: return
     when (uiMode) {
-        BibiUiMode.Material -> MaterialProgressDialog(visibleState, onDismiss)
-        BibiUiMode.Miuix -> MiuixProgressDialog(visibleState, onDismiss)
+        BibiUiMode.Material -> {
+            val visibleState = state ?: return
+            MaterialProgressDialog(visibleState, onDismiss)
+        }
+
+        BibiUiMode.Miuix -> MiuixProgressDialog(state, onDismiss)
     }
 }
 
@@ -167,7 +190,11 @@ private fun MaterialMessageDialog(
     state: SettingsMessageDialogState,
     show: Boolean,
     onDismiss: () -> Unit,
-    onDismissAfter: (() -> Unit) -> Unit
+    onDismissAfter: (() -> Unit) -> Unit,
+    checkboxChecked: Boolean,
+    onCheckboxChange: (Boolean) -> Unit,
+    secondCheckboxChecked: Boolean,
+    onSecondCheckboxChange: (Boolean) -> Unit
 ) {
     val alpha by animateFloatAsState(
         targetValue = if (show) 1f else 0f,
@@ -178,7 +205,24 @@ private fun MaterialMessageDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.graphicsLayer(alpha = alpha),
         title = state.title,
-        text = { MaterialText(state.message) },
+        text = {
+            Column {
+                MaterialText(state.message)
+                val hasCheckbox = !state.optionalCheckboxText.isNullOrBlank() ||
+                    !state.optionalSecondCheckboxText.isNullOrBlank()
+                if (hasCheckbox) {
+                    Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
+                    MessageDialogCheckboxOptions(
+                        state = state,
+                        uiMode = BibiUiMode.Material,
+                        firstChecked = checkboxChecked,
+                        onFirstChange = onCheckboxChange,
+                        secondChecked = secondCheckboxChecked,
+                        onSecondChange = onSecondCheckboxChange
+                    )
+                }
+            }
+        },
         buttons = {
             MaterialSettingsDialogButtonRow(
                 actions = listOfNotNull(
@@ -193,7 +237,12 @@ private fun MaterialMessageDialog(
                     MaterialSettingsDialogAction(
                         text = state.confirmText,
                         onClick = {
-                            onDismissAfter { state.onConfirm?.invoke() }
+                            confirmMessageDialog(
+                                state = state,
+                                onDismissAfter = onDismissAfter,
+                                firstChecked = checkboxChecked,
+                                secondChecked = secondCheckboxChecked
+                            )
                         }
                     )
                 )
@@ -243,7 +292,11 @@ private fun MiuixMessageDialog(
     show: Boolean,
     onDismiss: () -> Unit,
     onDismissAfter: (() -> Unit) -> Unit,
-    onDismissFinished: () -> Unit
+    onDismissFinished: () -> Unit,
+    checkboxChecked: Boolean,
+    onCheckboxChange: (Boolean) -> Unit,
+    secondCheckboxChecked: Boolean,
+    onSecondCheckboxChange: (Boolean) -> Unit
 ) {
     OverlayDialog(
         show = show,
@@ -253,6 +306,15 @@ private fun MiuixMessageDialog(
     ) {
         MiuixDialogTitle(text = state.title)
         MiuixDialogSummary(text = state.message)
+        MessageDialogCheckboxOptions(
+            state = state,
+            uiMode = BibiUiMode.Miuix,
+            firstChecked = checkboxChecked,
+            onFirstChange = onCheckboxChange,
+            secondChecked = secondCheckboxChecked,
+            onSecondChange = onSecondCheckboxChange,
+            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
+        )
         SettingsDialogActionRow(
             uiMode = BibiUiMode.Miuix,
             actions = listOfNotNull(
@@ -267,12 +329,76 @@ private fun MiuixMessageDialog(
                 SettingsDialogAction(
                     text = state.confirmText,
                     onClick = {
-                        onDismissAfter { state.onConfirm?.invoke() }
+                        confirmMessageDialog(
+                            state = state,
+                            onDismissAfter = onDismissAfter,
+                            firstChecked = checkboxChecked,
+                            secondChecked = secondCheckboxChecked
+                        )
                     },
                     primary = true
                 )
             )
         )
+    }
+}
+
+private fun confirmMessageDialog(
+    state: SettingsMessageDialogState,
+    onDismissAfter: (() -> Unit) -> Unit,
+    firstChecked: Boolean,
+    secondChecked: Boolean
+) {
+    val withCheckboxes = state.onConfirmWithCheckboxes
+    val withCheckbox = state.onConfirmWithCheckbox
+    when {
+        withCheckboxes != null -> onDismissAfter {
+            withCheckboxes(firstChecked, secondChecked)
+        }
+
+        withCheckbox != null -> onDismissAfter {
+            withCheckbox(firstChecked)
+        }
+
+        else -> onDismissAfter { state.onConfirm?.invoke() }
+    }
+}
+
+@Composable
+private fun MessageDialogCheckboxOptions(
+    state: SettingsMessageDialogState,
+    uiMode: BibiUiMode,
+    firstChecked: Boolean,
+    onFirstChange: (Boolean) -> Unit,
+    secondChecked: Boolean,
+    onSecondChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val firstText = state.optionalCheckboxText
+    val secondText = state.optionalSecondCheckboxText
+    if (firstText.isNullOrBlank() && secondText.isNullOrBlank()) return
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (!firstText.isNullOrBlank()) {
+            DontShowAgainRow(
+                text = firstText,
+                uiMode = uiMode,
+                checked = firstChecked,
+                onCheckedChange = onFirstChange,
+                description = state.optionalCheckboxDescription
+            )
+        }
+        if (!secondText.isNullOrBlank()) {
+            DontShowAgainRow(
+                text = secondText,
+                uiMode = uiMode,
+                checked = secondChecked,
+                onCheckedChange = onSecondChange,
+                description = state.optionalSecondCheckboxDescription
+            )
+        }
     }
 }
 
@@ -343,19 +469,31 @@ private fun MaterialProgressDialog(
 
 @Composable
 private fun MiuixProgressDialog(
-    state: SettingsProgressDialogState,
+    state: SettingsProgressDialogState?,
     onDismiss: () -> Unit
 ) {
+    var lastState by remember { mutableStateOf<SettingsProgressDialogState?>(null) }
+    if (state != null) {
+        lastState = state
+    }
+    val currentState by rememberUpdatedState(state)
+    val renderState = state ?: lastState
     OverlayDialog(
-        show = true,
+        show = state != null,
         onDismissRequest = null,
+        onDismissFinished = {
+            if (currentState == null) {
+                lastState = null
+            }
+        },
         insideMargin = DpSize(SettingsLayoutMetrics.ComponentSpacing, SettingsLayoutMetrics.ComponentSpacing)
     ) {
+        val visibleState = renderState ?: return@OverlayDialog
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    bottom = if (state.cancelText == null) {
+                    bottom = if (visibleState.cancelText == null) {
                         0.dp
                     } else {
                         SettingsLayoutMetrics.DialogContentBottomPadding
@@ -368,18 +506,18 @@ private fun MiuixProgressDialog(
             )
             Spacer(modifier = Modifier.width(SettingsLayoutMetrics.DialogProgressMiuixSpacing))
             MiuixText(
-                text = state.message,
+                text = visibleState.message,
                 fontWeight = FontWeight.Medium
             )
         }
-        state.cancelText?.let { cancelText ->
+        visibleState.cancelText?.let { cancelText ->
             SettingsDialogActionRow(
                 uiMode = BibiUiMode.Miuix,
                 actions = listOf(
                     SettingsDialogAction(
                         text = cancelText,
                         onClick = {
-                            state.onCancel?.invoke() ?: onDismiss()
+                            visibleState.onCancel?.invoke() ?: onDismiss()
                         }
                     )
                 )

@@ -1,24 +1,3 @@
 <resources>
     <string name="vendor_stepaudio">StepAudio</string>
-    <string name="stepaudio_section_title">StepAudio API Settings</string>
-    <string name="label_stepaudio_api_key">StepFun API Key</string>
-    <string name="label_stepaudio_endpoint">StepAudio Endpoint</string>
-    <string name="label_stepaudio_endpoint_preset">Request endpoint</string>
-    <string name="stepaudio_endpoint_paygo">Pay-as-you-go</string>
-    <string name="stepaudio_endpoint_coding_plan">Coding Plan</string>
-    <string name="stepaudio_endpoint_custom">Custom</string>
-    <string name="label_stepaudio_model">Recognition model</string>
-    <string name="stepaudio_model_25_asr">stepaudio-2.5-asr (Non-streaming)</string>
-    <string name="stepaudio_model_3_asr_max">stepaudio-3-asr-max (Non-streaming)</string>
-    <string name="label_stepaudio_stream_endpoint">StepAudio (wss://)</string>
-    <string name="stepaudio_model_stream">stepaudio-2.5-asr-stream (Streaming)</string>
-    <string name="stepaudio_model_custom">Custom (Non-streaming)</string>
-    <string name="label_stepaudio_custom_model">Custom recognition model</string>
-    <string name="label_stepaudio_language">Recognition language</string>
-    <string name="stepaudio_lang_zh">Chinese</string>
-    <string name="stepaudio_lang_en">English</string>
-    <string name="stepaudio_lang_auto">Auto</string>
-    <string name="label_stepaudio_use_itn">Enable ITN (smart number recognition)</string>
-    <string name="feature_stepaudio_use_itn_off_desc">Keeps spoken forms, such as “one thousand two hundred thirty-four”.</string>
-    <string name="feature_stepaudio_use_itn_on_desc">Converts supported Chinese numbers, dates, and times to common written forms, such as “1234”.</string>
 </resources>

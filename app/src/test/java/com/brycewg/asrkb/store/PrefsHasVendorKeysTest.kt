@@ -28,116 +28,128 @@ class PrefsHasVendorKeysTest {
 
     @Test
     fun openAiOfficialEndpointRequiresApiKey() {
-        prefs.oaAsrEndpoint = Prefs.DEFAULT_OA_ASR_ENDPOINT
-        prefs.oaAsrModel = Prefs.DEFAULT_OA_ASR_MODEL
-        prefs.oaAsrApiKey = ""
+        prefs.setPrefString(KEY_OA_ASR_ENDPOINT, Prefs.DEFAULT_OA_ASR_ENDPOINT)
+        prefs.setPrefString(KEY_OA_ASR_MODEL, Prefs.DEFAULT_OA_ASR_MODEL)
+        prefs.setPrefString(KEY_OA_ASR_API_KEY, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.OpenAI))
 
-        prefs.oaAsrApiKey = "oa-key"
+        prefs.setPrefString(KEY_OA_ASR_API_KEY, "oa-key")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.OpenAI))
     }
 
     @Test
     fun openAiCustomEndpointAllowsMissingApiKeyButRequiresEndpointAndModel() {
-        prefs.oaAsrEndpoint = "https://example.test/v1/audio/transcriptions"
-        prefs.oaAsrModel = Prefs.DEFAULT_OA_ASR_MODEL
-        prefs.oaAsrApiKey = ""
+        prefs.setPrefString(KEY_OA_ASR_ENDPOINT, "https://example.test/v1/audio/transcriptions")
+        prefs.setPrefString(KEY_OA_ASR_MODEL, Prefs.DEFAULT_OA_ASR_MODEL)
+        prefs.setPrefString(KEY_OA_ASR_API_KEY, "")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.OpenAI))
 
-        prefs.oaAsrModel = ""
+        prefs.setPrefString(KEY_OA_ASR_MODEL, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.OpenAI))
 
-        prefs.oaAsrModel = Prefs.DEFAULT_OA_ASR_MODEL
-        prefs.oaAsrEndpoint = ""
+        prefs.setPrefString(KEY_OA_ASR_MODEL, Prefs.DEFAULT_OA_ASR_MODEL)
+        prefs.setPrefString(KEY_OA_ASR_ENDPOINT, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.OpenAI))
     }
 
     @Test
     fun openRouterRequiresApiKey() {
-        prefs.openRouterAsrEndpoint = Prefs.DEFAULT_OPENROUTER_ASR_ENDPOINT
-        prefs.openRouterAsrModel = Prefs.DEFAULT_OPENROUTER_ASR_MODEL
-        prefs.openRouterAsrApiKey = ""
+        prefs.setPrefString(KEY_OPENROUTER_ASR_ENDPOINT, Prefs.DEFAULT_OPENROUTER_ASR_ENDPOINT)
+        prefs.setPrefString(KEY_OPENROUTER_ASR_MODEL, Prefs.DEFAULT_OPENROUTER_ASR_MODEL)
+        prefs.setPrefString(KEY_OPENROUTER_ASR_API_KEY, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.OpenRouter))
 
-        prefs.openRouterAsrApiKey = "or-key"
+        prefs.setPrefString(KEY_OPENROUTER_ASR_API_KEY, "or-key")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.OpenRouter))
     }
 
     @Test
     fun mimoCustomPresetRequiresEffectiveEndpoint() {
-        prefs.mimoAsrEndpointPreset = Prefs.MIMO_ENDPOINT_PRESET_CUSTOM
-        prefs.mimoAsrApiKey = "mimo-key"
-        prefs.mimoAsrEndpoint = ""
+        prefs.setPrefString(KEY_MIMO_ASR_ENDPOINT_PRESET, Prefs.MIMO_ENDPOINT_PRESET_CUSTOM)
+        prefs.setPrefString(KEY_MIMO_ASR_API_KEY, "mimo-key")
+        prefs.setPrefString(KEY_MIMO_ASR_ENDPOINT, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.MiMo))
 
-        prefs.mimoAsrEndpoint = "https://example.test/v1/chat/completions"
+        prefs.setPrefString(KEY_MIMO_ASR_ENDPOINT, "https://example.test/v1/chat/completions")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.MiMo))
     }
 
     @Test
     fun stepAudioEndpointPresetResolvesEffectiveEndpoint() {
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_PAYGO
+        prefs.setPrefString(KEY_STEPAUDIO_API_KEY, "step-key")
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_PAYGO)
 
-        assertEquals(Prefs.DEFAULT_STEPAUDIO_ASR_ENDPOINT, prefs.getEffectiveStepAudioAsrEndpoint())
+        assertTrue(prefs.hasVendorKeys(AsrVendor.StepAudio))
 
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN)
 
-        assertEquals(
-            Prefs.STEPAUDIO_ENDPOINT_PRESETS[Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN],
-            prefs.getEffectiveStepAudioAsrEndpoint()
-        )
+        assertTrue(prefs.hasVendorKeys(AsrVendor.StepAudio))
 
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM
-        prefs.stepAudioEndpoint = "https://example.test/v1/audio/asr/sse"
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM)
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT, "")
 
-        assertEquals("https://example.test/v1/audio/asr/sse", prefs.getEffectiveStepAudioAsrEndpoint())
+        assertFalse(prefs.hasVendorKeys(AsrVendor.StepAudio))
+
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT, "https://example.test/v1/audio/asr/sse")
+
+        assertTrue(prefs.hasVendorKeys(AsrVendor.StepAudio))
     }
 
     @Test
     fun stepAudioCustomPresetRequiresEffectiveEndpoint() {
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM
-        prefs.stepAudioApiKey = "step-key"
-        prefs.stepAudioEndpoint = ""
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM)
+        prefs.setPrefString(KEY_STEPAUDIO_API_KEY, "step-key")
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.StepAudio))
 
-        prefs.stepAudioEndpoint = "https://example.test/v1/audio/asr/sse"
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT, "https://example.test/v1/audio/asr/sse")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.StepAudio))
     }
 
     @Test
     fun mimoAndStepAudioKeepApiKeysPerEndpointPreset() {
-        prefs.mimoAsrEndpointPreset = Prefs.MIMO_ENDPOINT_PRESET_PAYGO
-        prefs.mimoAsrApiKey = "mimo-paygo"
-        prefs.mimoAsrEndpointPreset = Prefs.MIMO_ENDPOINT_PRESET_CN
-        prefs.mimoAsrApiKey = "mimo-cn"
+        prefs.setPrefString(
+            KEY_MIMO_ASR_API_KEYS_JSON,
+            PrefsEndpointPresetApiKeyStore.encodeKeys(
+                mapOf(
+                    Prefs.MIMO_ENDPOINT_PRESET_PAYGO to "mimo-paygo",
+                    Prefs.MIMO_ENDPOINT_PRESET_CN to "mimo-cn"
+                )
+            )
+        )
+        prefs.setPrefString(KEY_MIMO_ASR_ENDPOINT_PRESET, Prefs.MIMO_ENDPOINT_PRESET_PAYGO)
+        assertTrue(prefs.hasVendorKeys(AsrVendor.MiMo))
+        prefs.setPrefString(KEY_MIMO_ASR_ENDPOINT_PRESET, Prefs.MIMO_ENDPOINT_PRESET_CN)
+        assertTrue(prefs.hasVendorKeys(AsrVendor.MiMo))
+        prefs.setPrefString(KEY_MIMO_ASR_ENDPOINT_PRESET, Prefs.MIMO_ENDPOINT_PRESET_SGP)
+        assertFalse(prefs.hasVendorKeys(AsrVendor.MiMo))
 
-        prefs.mimoAsrEndpointPreset = Prefs.MIMO_ENDPOINT_PRESET_PAYGO
-        assertEquals("mimo-paygo", prefs.mimoAsrApiKey)
-
-        prefs.mimoAsrEndpointPreset = Prefs.MIMO_ENDPOINT_PRESET_CN
-        assertEquals("mimo-cn", prefs.mimoAsrApiKey)
-
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_PAYGO
-        prefs.stepAudioApiKey = "step-paygo"
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN
-        prefs.stepAudioApiKey = "step-plan"
-
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_PAYGO
-        assertEquals("step-paygo", prefs.stepAudioApiKey)
-
-        prefs.stepAudioEndpointPreset = Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN
-        assertEquals("step-plan", prefs.stepAudioApiKey)
+        prefs.setPrefString(
+            KEY_STEPAUDIO_API_KEYS_JSON,
+            PrefsEndpointPresetApiKeyStore.encodeKeys(
+                mapOf(
+                    Prefs.STEPAUDIO_ENDPOINT_PRESET_PAYGO to "step-paygo",
+                    Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN to "step-plan"
+                )
+            )
+        )
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_PAYGO)
+        assertTrue(prefs.hasVendorKeys(AsrVendor.StepAudio))
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN)
+        assertTrue(prefs.hasVendorKeys(AsrVendor.StepAudio))
+        prefs.setPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, Prefs.STEPAUDIO_ENDPOINT_PRESET_CUSTOM)
+        assertFalse(prefs.hasVendorKeys(AsrVendor.StepAudio))
     }
 
     @Test
@@ -158,41 +170,48 @@ class PrefsHasVendorKeysTest {
 
     @Test
     fun volcOldAuthRequiresAppKeyAndAccessKey() {
-        prefs.volcUseNewAuth = false
-        prefs.appKey = "app-key"
-        prefs.accessKey = ""
+        prefs.setPrefBoolean(KEY_VOLC_USE_NEW_AUTH, false)
+        prefs.setPrefString(KEY_APP_KEY, "app-key")
+        prefs.setPrefString(KEY_ACCESS_KEY, "")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.Volc))
 
-        prefs.accessKey = "access-key"
+        prefs.setPrefString(KEY_ACCESS_KEY, "access-key")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.Volc))
     }
 
     @Test
     fun volcNewAuthRequiresOnlyApiKey() {
-        prefs.volcUseNewAuth = true
-        prefs.volcApiKey = ""
-        prefs.appKey = ""
-        prefs.accessKey = "legacy-access-key"
+        prefs.setPrefBoolean(KEY_VOLC_USE_NEW_AUTH, true)
+        prefs.setPrefString(KEY_VOLC_API_KEY, "")
+        prefs.setPrefString(KEY_APP_KEY, "")
+        prefs.setPrefString(KEY_ACCESS_KEY, "legacy-access-key")
 
         assertFalse(prefs.hasVendorKeys(AsrVendor.Volc))
 
-        prefs.volcApiKey = "api-key"
+        prefs.setPrefString(KEY_VOLC_API_KEY, "api-key")
 
         assertTrue(prefs.hasVendorKeys(AsrVendor.Volc))
     }
 
     @Test
     fun cohereRequiresApiKeyAndModelButUsesSchemaDefaults() {
-        assertEquals(Prefs.DEFAULT_COHERE_ASR_MODEL, prefs.cohereAsrModel)
-        assertEquals(Prefs.DEFAULT_COHERE_ASR_LANGUAGE, prefs.cohereAsrLanguage)
+        val cohereFields = PrefsAsrVendorFields.fieldsFor(AsrVendor.Cohere)
+        assertEquals(
+            Prefs.DEFAULT_COHERE_ASR_MODEL,
+            cohereFields.first { it.key == KEY_COHERE_ASR_MODEL }.default
+        )
+        assertEquals(
+            Prefs.DEFAULT_COHERE_ASR_LANGUAGE,
+            cohereFields.first { it.key == KEY_COHERE_ASR_LANGUAGE }.default
+        )
         assertFalse(prefs.hasVendorKeys(AsrVendor.Cohere))
 
-        prefs.cohereApiKey = "cohere-key"
+        prefs.setPrefString(KEY_COHERE_API_KEY, "cohere-key")
         assertTrue(prefs.hasVendorKeys(AsrVendor.Cohere))
 
-        prefs.cohereAsrModel = ""
+        prefs.setPrefString(KEY_COHERE_ASR_MODEL, "")
         assertFalse(prefs.hasVendorKeys(AsrVendor.Cohere))
     }
 }

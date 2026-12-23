@@ -155,6 +155,10 @@ private fun SearchResultList(
                         append("#asr=")
                         append(entry.forceAsrVendorId)
                     }
+                    if (!entry.forceProviderId.isNullOrBlank()) {
+                        append("#provider=")
+                        append(entry.forceProviderId)
+                    }
                     if (!entry.forceLlmVendorId.isNullOrBlank()) {
                         append("#llm=")
                         append(entry.forceLlmVendorId)

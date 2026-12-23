@@ -5,8 +5,8 @@ import android.util.Log
 import android.view.inputmethod.InputConnection
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.LlmPostProcessor
-import com.brycewg.asrkb.asr.fitsGeminiVoiceEditSource
-import com.brycewg.asrkb.asr.usesGeminiNativeVoiceEdit
+import com.brycewg.asrkb.asr.fitsNativeVoiceEditSource
+import com.brycewg.asrkb.asr.resolveNativeVoiceEditSpec
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.util.AsrFinalFilters
 import com.brycewg.asrkb.util.TextSanitizer
@@ -71,8 +71,11 @@ internal class AiEditUseCase(
             }
         }
 
-        val nativeVoiceEdit = prefs.usesGeminiNativeVoiceEdit()
-        if (nativeVoiceEdit && !targetText.fitsGeminiVoiceEditSource()) {
+        val nativeVoiceEditSpec = resolveNativeVoiceEditSpec(context, prefs)
+        val nativeVoiceEdit = nativeVoiceEditSpec != null
+        if (nativeVoiceEditSpec != null &&
+            !targetText.fitsNativeVoiceEditSource(nativeVoiceEditSpec.maxSourceBytes)
+        ) {
             uiListenerProvider()?.onStatusMessage(
                 context.getString(R.string.status_ai_edit_source_too_long)
             )

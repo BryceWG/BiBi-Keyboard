@@ -21,9 +21,9 @@ import com.brycewg.asrkb.asr.GeminiAsrMode
 import com.brycewg.asrkb.asr.GeminiTranscribeModelCatalog
 import com.brycewg.asrkb.asr.LlmReasoningThreshold
 import com.brycewg.asrkb.asr.LlmVendor
-import com.brycewg.asrkb.asr.TencentAsrModelCatalog
-import com.brycewg.asrkb.asr.TencentAsrSelection
-import com.brycewg.asrkb.asr.VolcAsrModelCatalog
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderConfigStore
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.clipboard.ClipboardSyncReceiveMode
 import com.brycewg.asrkb.imebridge.ImeBridgeRuntimeShutdown
 import kotlin.reflect.KProperty
@@ -43,6 +43,23 @@ internal fun resolveRecordingAutoStopMode(
         }
     }
     return Prefs.RecordingAutoStopMode.fromId(storedModeId)
+}
+
+internal enum class ProviderHideResult {
+    HIDDEN,
+    BLOCKED_PRIMARY,
+    CONFIRM_DISABLE_BACKUP
+}
+
+// 统一的新旧 ProviderId 解析口径：合法未安装 ID 保留，格式损坏的 ID 视同缺失。
+internal fun parseProviderIdOrNull(raw: String?): ProviderId? {
+    val normalized = raw?.trim().orEmpty()
+    if (normalized.isEmpty()) return null
+    return try {
+        ProviderId(normalized)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 }
 
 class Prefs(context: Context) {
@@ -127,6 +144,8 @@ class Prefs(context: Context) {
     // 直接从 SP 读取字符串，供通用导入/导出和校验使用
     internal fun getPrefString(key: String, default: String = ""): String = sp.getString(key, default) ?: default
 
+    internal fun containsPref(key: String): Boolean = sp.contains(key)
+
     internal fun setPrefString(key: String, value: String) {
         sp.edit { putString(key, value.trim()) }
     }
@@ -141,6 +160,12 @@ class Prefs(context: Context) {
 
     internal fun setPrefInt(key: String, value: Int) {
         sp.edit { putInt(key, value) }
+    }
+
+    internal fun getPrefFloat(key: String, default: Float): Float = sp.getFloat(key, default)
+
+    internal fun setPrefFloat(key: String, value: Float) {
+        sp.edit { putFloat(key, value) }
     }
 
     /** Internal runtime cache; deliberately excluded from backup/import/export. */
@@ -217,13 +242,6 @@ class Prefs(context: Context) {
             .map { buildDefaultPromptPresets(createContextForLanguageTag(it)) }
             .distinctBy { list -> list.map { Triple(it.title, it.content, it.skill) } }
     }
-
-    // 火山引擎凭证
-    var appKey: String by stringPref(KEY_APP_KEY, "")
-
-    var accessKey: String by stringPref(KEY_ACCESS_KEY, "")
-
-    var volcApiKey: String by stringPref(KEY_VOLC_API_KEY, "")
 
     var trimFinalTrailingPunct: Boolean
         get() = sp.getBoolean(KEY_TRIM_FINAL_TRAILING_PUNCT, true)
@@ -590,6 +608,16 @@ class Prefs(context: Context) {
         onChange
     )
 
+    internal fun observePrimaryAsrProvider(onChange: () -> Unit): () -> Unit = observeSettingsPreferences(
+        setOf(KEY_PRIMARY_PROVIDER_ID, KEY_ASR_VENDOR, KEY_SF_FREE_ASR_ENABLED),
+        onChange
+    )
+
+    internal fun observeHiddenAsrProviders(onChange: () -> Unit): () -> Unit = observeSettingsPreferences(
+        setOf(KEY_HIDDEN_PROVIDER_IDS),
+        onChange
+    )
+
     private fun observeSettingsPreferences(keys: Set<String>, onChange: () -> Unit): () -> Unit {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key in keys) onChange()
@@ -923,45 +951,6 @@ class Prefs(context: Context) {
 
     fun getActiveLlmProvider(): LlmProvider? = PrefsLlmProviderStore.getActiveLlmProvider(this, json)
 
-    var openAiAsrProvidersJson: String
-        get() = sp.getString(KEY_OA_ASR_PROVIDERS, "") ?: ""
-        set(value) = sp.edit { putString(KEY_OA_ASR_PROVIDERS, value) }
-
-    var activeOpenAiAsrProviderId: String
-        get() = sp.getString(KEY_OA_ASR_ACTIVE_ID, "") ?: ""
-        set(value) = sp.edit { putString(KEY_OA_ASR_ACTIVE_ID, value) }
-
-    fun getOpenAiAsrProviders(): List<OpenAiAsrProvider> = PrefsOpenAiAsrProviderStore.getOpenAiAsrProviders(this, json)
-
-    fun setOpenAiAsrProviders(list: List<OpenAiAsrProvider>) = PrefsOpenAiAsrProviderStore.setOpenAiAsrProviders(this, json, list)
-
-    fun getActiveOpenAiAsrProvider(): OpenAiAsrProvider? = PrefsOpenAiAsrProviderStore.getActiveOpenAiAsrProvider(this, json)
-
-    fun selectOpenAiAsrProvider(id: String): Boolean {
-        val exists = getOpenAiAsrProviders().any { it.id == id }
-        if (!exists) return false
-        activeOpenAiAsrProviderId = id
-        syncLegacyOpenAiAsrFields(getActiveOpenAiAsrProvider())
-        return true
-    }
-
-    fun updateActiveOpenAiAsrProvider(mutator: (OpenAiAsrProvider) -> OpenAiAsrProvider) {
-        val list = getOpenAiAsrProviders().toMutableList()
-        val activeId = activeOpenAiAsrProviderId
-        val idx = list.indexOfFirst { it.id == activeId }
-        if (idx >= 0) {
-            list[idx] = normalizeOpenAiAsrProvider(mutator(list[idx]))
-        } else if (list.isNotEmpty()) {
-            list[0] = normalizeOpenAiAsrProvider(mutator(list[0]))
-            activeOpenAiAsrProviderId = list[0].id
-        } else {
-            val created = normalizeOpenAiAsrProvider(mutator(buildLegacyOpenAiAsrProvider()))
-            list.add(created)
-            activeOpenAiAsrProviderId = created.id
-        }
-        setOpenAiAsrProviders(list)
-    }
-
     // 已弃用：单一提示词。保留用于向后兼容/迁移。
     var llmPrompt: String
         get() = sp.getString(KEY_LLM_PROMPT, "") ?: ""
@@ -1289,561 +1278,62 @@ class Prefs(context: Context) {
         val reasoningParamsOffJson: String
     )
 
-    // 阿里千问（DashScope 协议）凭证
-    var dashApiKey: String by stringPref(KEY_DASH_API_KEY, "")
+    // --- Pro 热词同步兼容只读入口（旧在线配置已迁入 ProviderConfigStore） ---
 
-    // DashScope：自定义识别上下文（提示词）
-    var dashPrompt: String by stringPref(KEY_DASH_PROMPT, "")
+    private fun readProviderActiveString(providerId: ProviderId, key: String): String? = ProviderConfigStore(appContext).readActiveString(providerId, key)?.takeIf { it.isNotBlank() }
 
-    // DashScope：识别语言（逗号分隔；空字符串表示自动/未指定）
-    var dashLanguage: String
-        get() = sp.getString(KEY_DASH_LANGUAGE, "") ?: ""
-        set(value) = sp.edit {
-            putString(KEY_DASH_LANGUAGE, DashScopePrefsCompat.serializeDashLanguages(listOf(value)))
+    val dashApiKey: String
+        get() = readProviderActiveString(ProviderId.DASHSCOPE, "apiKey")
+            ?: sp.getString(KEY_DASH_API_KEY, "").orEmpty()
+
+    val dashRegion: String
+        get() = readProviderActiveString(ProviderId.DASHSCOPE, "region")
+            ?: sp.getString(KEY_DASH_REGION, "cn").orEmpty().ifBlank { "cn" }
+
+    val dashAsrModel: String
+        get() {
+            readProviderActiveString(ProviderId.DASHSCOPE, "model")?.let {
+                return DashScopePrefsCompat.normalizeDashAsrModel(it)
+            }
+            val legacy = sp.getString(KEY_DASH_ASR_MODEL, "").orEmpty().trim()
+            if (legacy.isNotBlank()) return DashScopePrefsCompat.normalizeDashAsrModel(legacy)
+            return DashScopePrefsCompat.deriveDashAsrModelFromLegacyFlags(sp)
         }
 
-    fun getDashLanguages(): List<String> = DashScopePrefsCompat.parseDashLanguages(dashLanguage)
-
-    fun setDashLanguages(languages: List<String>) {
-        dashLanguage = languages.joinToString(",")
+    fun getDashHttpBaseUrl(): String {
+        val customEndpoint = readProviderActiveString(ProviderId.DASHSCOPE, "customEndpoint")
+            ?: sp.getString(KEY_DASH_CUSTOM_ENDPOINT, "").orEmpty()
+        return DashScopePrefsCompat.getDashHttpBaseUrl(dashRegion, customEndpoint)
     }
-
-    // Qwen-Audio 3.1：保留方言表达（keep_dialect）。默认关闭，将方言转写为普通话。
-    var dashKeepDialect: Boolean
-        get() = sp.getBoolean(KEY_DASH_KEEP_DIALECT, false)
-        set(value) = sp.edit { putBoolean(KEY_DASH_KEEP_DIALECT, value) }
-
-    // Qwen-Audio 3.1 flash / message：自动润色（disfluency_removal_enabled）。默认开启。
-    var dashAutoPolish: Boolean
-        get() = sp.getBoolean(KEY_DASH_AUTO_POLISH, true)
-        set(value) = sp.edit { putBoolean(KEY_DASH_AUTO_POLISH, value) }
-
-    // DashScope：地域（cn=中国大陆，intl=国际，custom=自定义主机）。默认 cn
-    var dashRegion: String by stringPref(KEY_DASH_REGION, "cn")
-
-    // DashScope：自定义请求端点，仅地域为 custom 时参与请求。默认空。
-    var dashCustomEndpoint: String by stringPref(KEY_DASH_CUSTOM_ENDPOINT, "")
-
-    fun getDashHttpBaseUrl(): String = DashScopePrefsCompat.getDashHttpBaseUrl(dashRegion, dashCustomEndpoint)
-
-    fun getDashCompatibleModeChatEndpoint(): String = DashScopePrefsCompat.getDashCompatibleModeChatEndpoint(
-        dashRegion,
-        dashCustomEndpoint
-    )
-
-    fun getDashMultimodalGenerationEndpoint(): String = DashScopePrefsCompat.getDashMultimodalGenerationEndpoint(
-        dashRegion,
-        dashCustomEndpoint
-    )
-
-    fun getDashWebsocketRealtimeUrl(): String = DashScopePrefsCompat.getDashWebsocketRealtimeUrl(
-        dashRegion,
-        dashCustomEndpoint
-    )
-
-    fun getDashWebsocketInferenceUrl(): String = DashScopePrefsCompat.getDashWebsocketInferenceUrl(
-        dashRegion,
-        dashCustomEndpoint
-    )
-
-    private fun isDashStreamingModelId(modelId: String): Boolean = DashScopePrefsCompat.isStreamingModel(modelId)
-
-    fun isDashOmniModelId(modelId: String): Boolean = DashScopePrefsCompat.isOmniModel(modelId)
-
-    fun isDashGenerationAsrModelId(modelId: String): Boolean = DashScopePrefsCompat.isGenerationAsrModel(modelId)
-
-    // DashScope：ASR 模型选择（用于替代“流式开关 + Fun-ASR 开关”的组合）
-    // - fun-asr-flash-2026-06-15：非流式
-    // - qwen-audio-3.1-asr-flash / qwen-audio-3.0-asr-flash：非流式
-    // - qwen3-asr-flash：非流式
-    // - qwen3.8-omni-flash / qwen3.5-omni-flash / qwen3.5-omni-plus：非流式多模态转写
-    // - fun-asr-realtime：流式（Fun-ASR）
-    // - qwen-audio-3.1-asr-flash-message：流式 Recognition
-    // - qwen-audio-3.1-asr-flash-streaming / qwen-audio-3.0-asr-flash-streaming：流式（Qwen-Audio）
-    // - qwen3-asr-flash-realtime：流式（Qwen3）
-    val dashAsrModelStored: String
-        get() = (sp.getString(KEY_DASH_ASR_MODEL, "") ?: "").trim()
-
-    var dashAsrModel: String
-        get() {
-            val v = dashAsrModelStored
-            if (v.isNotBlank()) {
-                val normalized = DashScopePrefsCompat.normalizeDashAsrModel(v)
-                if (normalized != v) {
-                    try {
-                        sp.edit { putString(KEY_DASH_ASR_MODEL, normalized) }
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "Failed to normalize DashScope model", t)
-                    }
-                }
-                return normalized
-            }
-
-            val derived = DashScopePrefsCompat.deriveDashAsrModelFromLegacyFlags(sp)
-            // 迁移：写回新 key，后续直接读取
-            try {
-                sp.edit { putString(KEY_DASH_ASR_MODEL, derived) }
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed to migrate DashScope model to dash_asr_model", t)
-            }
-            return derived
-        }
-        set(value) {
-            val model = DashScopePrefsCompat.normalizeDashAsrModel(value)
-            sp.edit {
-                putString(KEY_DASH_ASR_MODEL, model)
-                // 同步旧开关，便于兼容旧版本导入/导出
-                putBoolean(
-                    KEY_DASH_STREAMING_ENABLED,
-                    isDashStreamingModelId(model)
-                )
-                putBoolean(KEY_DASH_FUNASR_ENABLED, model.equals(DASH_MODEL_FUN_ASR_REALTIME, ignoreCase = true))
-            }
-        }
-
-    fun isDashStreamingModelSelected(): Boolean = isDashStreamingModelId(dashAsrModel)
-
-    fun isDashOmniModelSelected(): Boolean = isDashOmniModelId(dashAsrModel)
-
-    fun isDashPromptSupportedByModel(): Boolean = DashScopePrefsCompat.isPromptSupported(dashAsrModel)
-
-    fun isDashLanguageSupportedByModel(): Boolean = DashScopePrefsCompat.isLanguageSupported(dashAsrModel)
-
-    // DashScope: streaming toggle（legacy，已由 dashAsrModel 替代）
-    var dashStreamingEnabled: Boolean
-        get() = sp.getBoolean(KEY_DASH_STREAMING_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_DASH_STREAMING_ENABLED, value) }
-
-    // DashScope: streaming 使用 Fun-ASR 模型（legacy，已由 dashAsrModel 替代）
-    var dashFunAsrEnabled: Boolean
-        get() = sp.getBoolean(KEY_DASH_FUNASR_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_DASH_FUNASR_ENABLED, value) }
-
-    // ElevenLabs凭证
-    var elevenApiKey: String by stringPref(KEY_ELEVEN_API_KEY, "")
-
-    // ElevenLabs：流式识别开关
-    var elevenStreamingEnabled: Boolean
-        get() = sp.getBoolean(KEY_ELEVEN_STREAMING_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_ELEVEN_STREAMING_ENABLED, value) }
-
-    // OpenAI 语音转文字（ASR）配置
-    private var oaAsrEndpointLegacy: String by stringPref(KEY_OA_ASR_ENDPOINT, DEFAULT_OA_ASR_ENDPOINT)
-
-    private var oaAsrApiKeyLegacy: String by stringPref(KEY_OA_ASR_API_KEY, "")
-
-    private var oaAsrModelLegacy: String by stringPref(KEY_OA_ASR_MODEL, DEFAULT_OA_ASR_MODEL)
-
-    var oaAsrEndpoint: String
-        get() = getActiveOpenAiAsrProvider()?.endpoint ?: oaAsrEndpointLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(endpoint = value) }
-        }
-
-    var oaAsrApiKey: String
-        get() = getActiveOpenAiAsrProvider()?.apiKey ?: oaAsrApiKeyLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(apiKey = value) }
-        }
-
-    var oaAsrModel: String
-        get() = getActiveOpenAiAsrProvider()?.model ?: oaAsrModelLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(model = value) }
-        }
-
-    // OpenAI：Realtime WebSocket 流式识别开关（默认开启）
-    private var oaAsrStreamingEnabledLegacy: Boolean
-        get() = sp.getBoolean(KEY_OA_ASR_STREAMING_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_OA_ASR_STREAMING_ENABLED, value) }
-
-    var oaAsrStreamingEnabled: Boolean
-        get() = getActiveOpenAiAsrProvider()?.streamingEnabled ?: oaAsrStreamingEnabledLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(streamingEnabled = value) }
-        }
-
-    fun isOpenAiStreamingEffective(): Boolean = !oaAsrUseCompletions && oaAsrStreamingEnabled
-
-    // OpenAI：使用 Chat Completions 多模态识别（固定非流式）
-    private var oaAsrUseCompletionsLegacy: Boolean
-        get() = sp.getBoolean(KEY_OA_ASR_USE_COMPLETIONS, false)
-        set(value) = sp.edit { putBoolean(KEY_OA_ASR_USE_COMPLETIONS, value) }
-
-    var oaAsrUseCompletions: Boolean
-        get() = getActiveOpenAiAsrProvider()?.useCompletions ?: oaAsrUseCompletionsLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(useCompletions = value) }
-        }
-
-    // OpenAI：是否启用自定义 Prompt（部分模型不支持）
-    private var oaAsrUsePromptLegacy: Boolean
-        get() = sp.getBoolean(KEY_OA_ASR_USE_PROMPT, false)
-        set(value) = sp.edit { putBoolean(KEY_OA_ASR_USE_PROMPT, value) }
-
-    var oaAsrUsePrompt: Boolean
-        get() = getActiveOpenAiAsrProvider()?.usePrompt ?: oaAsrUsePromptLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(usePrompt = value) }
-        }
-
-    // OpenAI：自定义识别 Prompt（可选）
-    private var oaAsrPromptLegacy: String by stringPref(KEY_OA_ASR_PROMPT, "")
-
-    var oaAsrPrompt: String
-        get() = getActiveOpenAiAsrProvider()?.prompt ?: oaAsrPromptLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(prompt = value) }
-        }
-
-    // OpenAI：识别语言（空字符串表示不指定）
-    private var oaAsrLanguageLegacy: String
-        get() = sp.getString(KEY_OA_ASR_LANGUAGE, "") ?: ""
-        set(value) = sp.edit { putString(KEY_OA_ASR_LANGUAGE, value.trim()) }
-
-    var oaAsrLanguage: String
-        get() = getActiveOpenAiAsrProvider()?.language ?: oaAsrLanguageLegacy
-        set(value) {
-            updateActiveOpenAiAsrProvider { it.copy(language = value) }
-        }
-
-    // OpenRouter 语音转文字（ASR）配置
-    var openRouterAsrEndpoint: String by stringPref(
-        KEY_OPENROUTER_ASR_ENDPOINT,
-        DEFAULT_OPENROUTER_ASR_ENDPOINT
-    )
-
-    var openRouterAsrApiKey: String by stringPref(KEY_OPENROUTER_ASR_API_KEY, "")
-
-    var openRouterAsrModel: String by stringPref(
-        KEY_OPENROUTER_ASR_MODEL,
-        DEFAULT_OPENROUTER_ASR_MODEL
-    )
-
-    // 小米 MiMo ASR（走 Chat Completions 端点）
-    var mimoAsrApiKeysJson: String by stringPref(KEY_MIMO_ASR_API_KEYS_JSON, "")
-
-    var mimoAsrApiKey: String
-        get() {
-            val result = PrefsEndpointPresetApiKeyStore.getApiKey(
-                keysJson = mimoAsrApiKeysJson,
-                legacyApiKey = sp.getString(KEY_MIMO_ASR_API_KEY, "").orEmpty(),
-                preset = mimoAsrEndpointPreset
-            )
-            result.migratedKeysJson?.let { mimoAsrApiKeysJson = it }
-            return result.apiKey
-        }
-        set(value) {
-            mimoAsrApiKeysJson = PrefsEndpointPresetApiKeyStore.setApiKey(
-                keysJson = mimoAsrApiKeysJson,
-                preset = mimoAsrEndpointPreset,
-                apiKey = value
-            )
-            sp.edit { putString(KEY_MIMO_ASR_API_KEY, value) }
-        }
-
-    var mimoAsrEndpoint: String by stringPref(
-        KEY_MIMO_ASR_ENDPOINT,
-        DEFAULT_MIMO_ASR_ENDPOINT
-    )
-
-    var mimoAsrEndpointPreset: String by stringPref(
-        KEY_MIMO_ASR_ENDPOINT_PRESET,
-        MIMO_ENDPOINT_PRESET_PAYGO
-    )
-
-    var mimoAsrModel: String by stringPref(KEY_MIMO_ASR_MODEL, "")
-
-    var mimoAsrLanguage: String by stringPref(KEY_MIMO_ASR_LANGUAGE, DEFAULT_MIMO_ASR_LANGUAGE)
-    var mimoAsrPrompt: String by stringPref(KEY_MIMO_ASR_PROMPT, "请将以下音频准确转写为文字")
-    var mimoAsrDisableThinking: Boolean
-        get() = sp.getBoolean(KEY_MIMO_ASR_DISABLE_THINKING, false)
-        set(value) = sp.edit { putBoolean(KEY_MIMO_ASR_DISABLE_THINKING, value) }
-
-    fun getEffectiveMimoAsrEndpoint(): String {
-        val preset = mimoAsrEndpointPreset
-        return if (preset == MIMO_ENDPOINT_PRESET_CUSTOM) {
-            mimoAsrEndpoint.trim()
-        } else {
-            MIMO_ENDPOINT_PRESETS[preset] ?: mimoAsrEndpoint.trim()
-        }
-    }
-
-    // Google Gemini 语音理解（通过提示词转写）
-    var gemEndpoint: String by stringPref(KEY_GEM_ENDPOINT, DEFAULT_GEM_ENDPOINT)
-
-    var gemApiKey: String by stringPref(KEY_GEM_API_KEY, "")
-
-    fun getGeminiApiKeys(): List<String> = gemApiKey.split("\n").map {
-        it.trim()
-    }.filter { it.isNotBlank() }
-
-    var gemModel: String by stringPref(KEY_GEM_MODEL, DEFAULT_GEM_MODEL)
-
-    var gemPrompt: String
-        get() {
-            val fallback = getLocalizedString(R.string.prompt_default_gem)
-            return sp.getString(KEY_GEM_PROMPT, fallback) ?: fallback
-        }
-        set(value) = sp.edit { putString(KEY_GEM_PROMPT, value) }
-
-    var geminiDisableThinking: Boolean
-        get() = sp.getBoolean(KEY_GEMINI_DISABLE_THINKING, false)
-        set(value) = sp.edit { putBoolean(KEY_GEMINI_DISABLE_THINKING, value) }
-
-    internal var geminiAsrMode: GeminiAsrMode
-        get() = GeminiAsrMode.fromId(sp.getString(KEY_GEMINI_ASR_MODE, null))
-        set(value) = sp.edit { putString(KEY_GEMINI_ASR_MODE, value.id) }
-
-    var gemTranscribeApiKey: String by stringPref(KEY_GEM_TRANSCRIBE_API_KEY, "")
-    var gemTranscribeEndpoint: String by stringPref(
-        KEY_GEM_TRANSCRIBE_ENDPOINT,
-        DEFAULT_GEM_ENDPOINT
-    )
-    var gemTranscribeModel: String by stringPref(
-        KEY_GEM_TRANSCRIBE_MODEL,
-        DEFAULT_GEM_TRANSCRIBE_MODEL
-    )
-    var gemTranscribeCustomModel: Boolean
-        get() = sp.getBoolean(
-            KEY_GEM_TRANSCRIBE_CUSTOM_MODEL,
-            GeminiTranscribeModelCatalog.isLegacyCustomModel(gemTranscribeModel)
-        )
-        set(value) = sp.edit { putBoolean(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL, value) }
-
-    var gemTranscribeLiveEnabled: Boolean
-        get() = sp.getBoolean(KEY_GEM_TRANSCRIBE_LIVE_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_GEM_TRANSCRIBE_LIVE_ENABLED, value) }
-
-    fun getEffectiveGemTranscribeModel(): String {
-        val stored = gemTranscribeModel.trim()
-        return if (gemTranscribeCustomModel) {
-            stored
-        } else {
-            stored.ifBlank { DEFAULT_GEM_TRANSCRIBE_MODEL }
-        }
-    }
-
-    fun isGeminiTranscribeLiveApiEnabled(): Boolean = GeminiTranscribeModelCatalog.usesLiveApi(
-        storedModel = gemTranscribeModel,
-        customSelected = gemTranscribeCustomModel,
-        liveEnabled = gemTranscribeLiveEnabled
-    )
-
-    private var gemTranscribeLanguageRaw: String by stringPref(KEY_GEM_TRANSCRIBE_LANGUAGE, "")
-
-    internal var gemTranscribeLanguages: GeminiTranscribeLanguages
-        get() = GeminiTranscribeLanguages.decode(gemTranscribeLanguageRaw)
-        set(value) {
-            gemTranscribeLanguageRaw = value.encode()
-        }
-    var gemTranscribeSmartEnabled: Boolean
-        get() = sp.getBoolean(KEY_GEM_TRANSCRIBE_SMART_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_GEM_TRANSCRIBE_SMART_ENABLED, value) }
-
-    // Soniox 语音识别
-    var sonioxApiKey: String by stringPref(KEY_SONIOX_API_KEY, "")
-
-    // Soniox：流式识别开关（默认开启）
-    var sonioxStreamingEnabled: Boolean
-        get() = sp.getBoolean(KEY_SONIOX_STREAMING_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_SONIOX_STREAMING_ENABLED, value) }
-
-    // Soniox：服务端 endpoint 判停灵敏度档位。0=低延迟(+1.0)，10=官方默认(0.0)，20=高精度(-1.0)
-    var sonioxEndpointSensitivityLevel: Int
-        get() = sp.getInt(
-            KEY_SONIOX_ENDPOINT_SENSITIVITY_LEVEL,
-            DEFAULT_SONIOX_ENDPOINT_SENSITIVITY_LEVEL
-        ).coerceIn(SONIOX_ENDPOINT_SENSITIVITY_LEVEL_MIN, SONIOX_ENDPOINT_SENSITIVITY_LEVEL_MAX)
-        set(value) = sp.edit {
-            putInt(
-                KEY_SONIOX_ENDPOINT_SENSITIVITY_LEVEL,
-                value.coerceIn(
-                    SONIOX_ENDPOINT_SENSITIVITY_LEVEL_MIN,
-                    SONIOX_ENDPOINT_SENSITIVITY_LEVEL_MAX
-                )
-            )
-        }
-
-    val sonioxEndpointSensitivity: Float?
-        get() = when (val level = sonioxEndpointSensitivityLevel) {
-            DEFAULT_SONIOX_ENDPOINT_SENSITIVITY_LEVEL -> null
-            else -> (DEFAULT_SONIOX_ENDPOINT_SENSITIVITY_LEVEL - level) /
-                DEFAULT_SONIOX_ENDPOINT_SENSITIVITY_LEVEL.toFloat()
-        }
-
-    // Soniox：识别语言提示（language_hints）；空字符串表示不设置（多语言自动）
-    var sonioxLanguage: String
-        get() = sp.getString(KEY_SONIOX_LANGUAGE, "") ?: ""
-        set(value) = sp.edit { putString(KEY_SONIOX_LANGUAGE, value.trim()) }
-
-    // Soniox：多语言提示（JSON 数组字符串），优先于单一字段
-    var sonioxLanguagesJson: String by stringPref(KEY_SONIOX_LANGUAGES, "")
-
-    // Soniox：语言严格限制（language_hints_strict）；默认关闭
-    var sonioxLanguageHintsStrict: Boolean
-        get() = sp.getBoolean(KEY_SONIOX_LANGUAGE_HINTS_STRICT, false)
-        set(value) = sp.edit { putBoolean(KEY_SONIOX_LANGUAGE_HINTS_STRICT, value) }
-
-    // StepAudio（阶跃星辰）在线 ASR
-    var stepAudioApiKeysJson: String by stringPref(KEY_STEPAUDIO_API_KEYS_JSON, "")
-
-    var stepAudioApiKey: String
-        get() {
-            val result = PrefsEndpointPresetApiKeyStore.getApiKey(
-                keysJson = stepAudioApiKeysJson,
-                legacyApiKey = sp.getString(KEY_STEPAUDIO_API_KEY, "").orEmpty(),
-                preset = stepAudioEndpointPreset
-            )
-            result.migratedKeysJson?.let { stepAudioApiKeysJson = it }
-            return result.apiKey
-        }
-        set(value) {
-            stepAudioApiKeysJson = PrefsEndpointPresetApiKeyStore.setApiKey(
-                keysJson = stepAudioApiKeysJson,
-                preset = stepAudioEndpointPreset,
-                apiKey = value
-            )
-            sp.edit { putString(KEY_STEPAUDIO_API_KEY, value) }
-        }
-
-    var stepAudioEndpoint: String by stringPref(
-        KEY_STEPAUDIO_ENDPOINT,
-        DEFAULT_STEPAUDIO_ASR_ENDPOINT
-    )
-
-    var stepAudioEndpointPreset: String by stringPref(
-        KEY_STEPAUDIO_ENDPOINT_PRESET,
-        STEPAUDIO_ENDPOINT_PRESET_PAYGO
-    )
-
-    var stepAudioStreamEndpoint: String by stringPref(KEY_STEPAUDIO_STREAM_ENDPOINT, "")
-
-    var stepAudioCustomModel: Boolean
-        get() = sp.getBoolean(KEY_STEPAUDIO_CUSTOM_MODEL, false)
-        set(value) = sp.edit { putBoolean(KEY_STEPAUDIO_CUSTOM_MODEL, value) }
-
-    val stepAudioStreamingEnabled: Boolean
-        get() = !stepAudioCustomModel && stepAudioModel == STEPAUDIO_ASR_MODEL_STREAM
-
-    var stepAudioModel: String by stringPref(
-        KEY_STEPAUDIO_MODEL,
-        DEFAULT_STEPAUDIO_ASR_MODEL
-    )
-
-    var stepAudioLanguage: String by stringPref(KEY_STEPAUDIO_LANGUAGE, "zh")
-
-    var stepAudioUseItn: Boolean
-        get() = sp.getBoolean(KEY_STEPAUDIO_USE_ITN, true)
-        set(value) = sp.edit { putBoolean(KEY_STEPAUDIO_USE_ITN, value) }
-
-    fun getEffectiveStepAudioAsrEndpoint(): String {
-        val preset = stepAudioEndpointPreset
-        if (stepAudioStreamingEnabled) {
-            return when (preset) {
-                STEPAUDIO_ENDPOINT_PRESET_CUSTOM -> stepAudioStreamEndpoint.trim()
-                STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN -> "wss://api.stepfun.com/step_plan/v1/realtime/asr/stream"
-                else -> "wss://api.stepfun.com/v1/realtime/asr/stream"
-            }
-        }
-        return if (preset == STEPAUDIO_ENDPOINT_PRESET_CUSTOM) {
-            stepAudioEndpoint.trim()
-        } else {
-            STEPAUDIO_ENDPOINT_PRESETS[preset] ?: stepAudioEndpoint.trim()
-        }
-    }
-
-    // 智谱 GLM ASR
-    var zhipuApiKey: String by stringPref(KEY_ZHIPU_API_KEY, "")
-
-    // 智谱 GLM：temperature 参数（0.0-1.0，默认 0.95）
-    var zhipuTemperature: Float
-        get() = sp.getFloat(KEY_ZHIPU_TEMPERATURE, DEFAULT_ZHIPU_TEMPERATURE).coerceIn(0f, 1f)
-        set(value) = sp.edit { putFloat(KEY_ZHIPU_TEMPERATURE, value.coerceIn(0f, 1f)) }
-
-    // 智谱 GLM：上下文提示（prompt），用于长文本场景的前文上下文，建议小于8000字
-    var zhipuPrompt: String by stringPref(KEY_ZHIPU_PROMPT, "")
-
-    // DeepSeek ASR（与 LLM 配置独立）
-    var deepSeekAsrApiKey: String by stringPref(KEY_DEEPSEEK_ASR_API_KEY, "")
-
-    // Cohere Transcribe
-    var cohereApiKey: String by stringPref(KEY_COHERE_API_KEY, "")
-    var cohereAsrModel: String by stringPref(KEY_COHERE_ASR_MODEL, DEFAULT_COHERE_ASR_MODEL)
-    var cohereAsrLanguage: String by stringPref(
-        KEY_COHERE_ASR_LANGUAGE,
-        DEFAULT_COHERE_ASR_LANGUAGE
-    )
-
-    fun getSonioxLanguages(): List<String> = SonioxLanguagesStore.getSonioxLanguages(this, json)
-
-    fun setSonioxLanguages(list: List<String>) = SonioxLanguagesStore.setSonioxLanguages(this, json, list)
-
-    // 火山引擎：canonical 模型选择（运行时主状态；旧三开关仅兼容备份/降级）
-    val volcAsrModelStored: String
-        get() = (sp.getString(KEY_VOLC_ASR_MODEL, null) ?: "").trim()
-
-    var volcAsrModel: String
-        get() {
-            val raw = volcAsrModelStored
-            if (raw.isEmpty()) return VolcAsrModelCatalog.DEFAULT_ID
-            return VolcAsrModelCatalog.fromIdOrDefault(raw).id
-        }
-        set(value) {
-            val model = VolcAsrModelCatalog.fromIdOrDefault(value.trim())
-            val flags = VolcAsrModelCatalog.legacyFlags(model.id)
-            sp.edit {
-                putString(KEY_VOLC_ASR_MODEL, model.id)
-                putBoolean(KEY_VOLC_STREAMING_ENABLED, flags.streamingEnabled)
-                putBoolean(KEY_VOLC_FILE_STANDARD_ENABLED, flags.fileStandardEnabled)
-                putBoolean(KEY_VOLC_MODEL_V2_ENABLED, flags.modelV2Enabled)
-            }
-        }
-
-    // 火山引擎：流式识别开关（与文件模式共享凭证）
-    var volcStreamingEnabled: Boolean
-        get() = sp.getBoolean(KEY_VOLC_STREAMING_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_STREAMING_ENABLED, value) }
-
-    // 火山引擎：语义顺滑开关（enable_ddc）
-    var volcDdcEnabled: Boolean
-        get() = sp.getBoolean(KEY_VOLC_DDC_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_DDC_ENABLED, value) }
-
-    // 火山引擎：VAD 分句开关（控制判停参数）
-    var volcVadEnabled: Boolean
-        get() = sp.getBoolean(KEY_VOLC_VAD_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_VAD_ENABLED, value) }
-
-    // 火山引擎：二遍识别开关（enable_nonstream）
-    var volcNonstreamEnabled: Boolean
-        get() = sp.getBoolean(KEY_VOLC_NONSTREAM_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_NONSTREAM_ENABLED, value) }
-
-    // 火山引擎：识别语言（nostream 支持；空=自动中英/方言）
-    var volcLanguage: String
-        get() = sp.getString(KEY_VOLC_LANGUAGE, "") ?: ""
-        set(value) = sp.edit { putString(KEY_VOLC_LANGUAGE, value.trim()) }
-
-    // 火山引擎：文件识别标准版开关（submit/query）
-    var volcFileStandardEnabled: Boolean
-        get() = sp.getBoolean(KEY_VOLC_FILE_STANDARD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_FILE_STANDARD_ENABLED, value) }
-
-    // 火山引擎：使用 2.0 模型（默认 true）
-    var volcModelV2Enabled: Boolean
-        get() = sp.getBoolean(KEY_VOLC_MODEL_V2_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_MODEL_V2_ENABLED, value) }
-
-    // 火山引擎：新版控制台鉴权只需要 X-Api-Key，默认保留旧版双参数鉴权
-    var volcUseNewAuth: Boolean
-        get() = sp.getBoolean(KEY_VOLC_USE_NEW_AUTH, false)
-        set(value) = sp.edit { putBoolean(KEY_VOLC_USE_NEW_AUTH, value) }
 
     // 选中的ASR供应商（默认使用 SiliconFlow 免费服务）
     var asrVendor: AsrVendor
         get() = AsrVendor.fromId(sp.getString(KEY_ASR_VENDOR, AsrVendor.SiliconFlow.id))
-        set(value) = sp.edit { putString(KEY_ASR_VENDOR, value.id) }
+        set(value) {
+            val providerId = applySiliconFlowProviderMode(
+                LegacyVendorIdMapper.providerIdFor(value),
+                sfFreeAsrEnabled
+            )
+            sp.edit {
+                putString(KEY_ASR_VENDOR, value.id)
+                putString(KEY_PRIMARY_PROVIDER_ID, providerId.value)
+            }
+        }
+
+    // 主 ASR 供应商 ProviderId：显式新键优先，其次旧 asr_vendor；合法未安装 ID 原样保留，损坏 ID 视同缺失。
+    internal var primaryProviderId: ProviderId
+        get() = parseProviderIdOrNull(sp.getString(KEY_PRIMARY_PROVIDER_ID, null))
+            ?: mapLegacyVendorIdToProviderId(
+                raw = sp.getString(KEY_ASR_VENDOR, null),
+                freeEnabled = sfFreeAsrEnabled
+            )
+            ?: defaultPrimaryProviderId(sfFreeAsrEnabled)
+        set(value) {
+            sp.edit {
+                putString(KEY_PRIMARY_PROVIDER_ID, value.value)
+                syncLegacySelectionForProviderId(value, isPrimary = true)
+            }
+        }
 
     // 备用 ASR 引擎：开关（默认关闭）
     var backupAsrEnabled: Boolean
@@ -1856,7 +1346,175 @@ class Prefs(context: Context) {
             val stored = sp.getString(KEY_BACKUP_ASR_VENDOR, null)
             return if (stored.isNullOrBlank()) asrVendor else AsrVendor.fromId(stored)
         }
-        set(value) = sp.edit { putString(KEY_BACKUP_ASR_VENDOR, value.id) }
+        set(value) {
+            val providerId = applySiliconFlowProviderMode(
+                LegacyVendorIdMapper.providerIdFor(value),
+                sfFreeAsrEnabled
+            )
+            sp.edit {
+                putString(KEY_BACKUP_ASR_VENDOR, value.id)
+                putString(KEY_BACKUP_PROVIDER_ID, providerId.value)
+            }
+        }
+
+    // 备用 ASR 供应商 ProviderId：显式新键优先，其次旧 backup_asr_vendor；均缺失时才动态跟随主选择。
+    internal var backupProviderId: ProviderId
+        get() = parseProviderIdOrNull(sp.getString(KEY_BACKUP_PROVIDER_ID, null))
+            ?: mapLegacyVendorIdToProviderId(
+                raw = sp.getString(KEY_BACKUP_ASR_VENDOR, null),
+                freeEnabled = sfFreeAsrEnabled
+            )
+            ?: primaryProviderId
+        set(value) {
+            sp.edit {
+                putString(KEY_BACKUP_PROVIDER_ID, value.value)
+                syncLegacySelectionForProviderId(value, isPrimary = false)
+            }
+        }
+
+    private fun mapLegacyVendorIdToProviderId(raw: String?, freeEnabled: Boolean): ProviderId? {
+        val normalized = LegacyVendorIdMapper.normalize(raw) ?: return null
+        LegacyVendorIdMapper.findProviderId(normalized)?.let { mapped ->
+            return applySiliconFlowProviderMode(mapped, freeEnabled)
+        }
+        return parseProviderIdOrNull(normalized)
+    }
+
+    private fun defaultPrimaryProviderId(freeEnabled: Boolean): ProviderId = applySiliconFlowProviderMode(ProviderId.SILICONFLOW, freeEnabled)
+
+    private fun applySiliconFlowProviderMode(providerId: ProviderId, freeEnabled: Boolean): ProviderId = if (providerId == ProviderId.SILICONFLOW) {
+        if (freeEnabled) ProviderId.SILICONFLOW_FREE else ProviderId.SILICONFLOW
+    } else {
+        providerId
+    }
+
+    private fun SharedPreferences.Editor.syncLegacySelectionForProviderId(
+        providerId: ProviderId,
+        isPrimary: Boolean
+    ) {
+        val legacyKey = if (isPrimary) KEY_ASR_VENDOR else KEY_BACKUP_ASR_VENDOR
+        when (providerId) {
+            ProviderId.SILICONFLOW_FREE -> {
+                putString(legacyKey, AsrVendor.SiliconFlow.id)
+                if (isPrimary) putBoolean(KEY_SF_FREE_ASR_ENABLED, true)
+            }
+            ProviderId.SILICONFLOW -> {
+                putString(legacyKey, AsrVendor.SiliconFlow.id)
+                if (isPrimary) putBoolean(KEY_SF_FREE_ASR_ENABLED, false)
+            }
+            else -> LegacyVendorIdMapper.legacyVendorFor(providerId)?.let { putString(legacyKey, it.id) }
+        }
+    }
+
+    internal fun hasExplicitPrimaryProviderId(): Boolean = parseProviderIdOrNull(sp.getString(KEY_PRIMARY_PROVIDER_ID, null)) != null
+
+    internal fun hasExplicitBackupProviderId(): Boolean = parseProviderIdOrNull(sp.getString(KEY_BACKUP_PROVIDER_ID, null)) != null
+
+    internal fun hasConfiguredLegacyBackupProvider(): Boolean = mapLegacyVendorIdToProviderId(
+        raw = sp.getString(KEY_BACKUP_ASR_VENDOR, null),
+        freeEnabled = sp.getBoolean(KEY_SF_FREE_ASR_ENABLED, true)
+    ) != null
+
+    internal fun hasConfiguredBackupProviderSelection(): Boolean = hasExplicitBackupProviderId() || hasConfiguredLegacyBackupProvider()
+
+    internal fun clearBackupProviderSelection() {
+        sp.edit {
+            remove(KEY_BACKUP_PROVIDER_ID)
+            remove(KEY_BACKUP_ASR_VENDOR)
+        }
+    }
+
+    internal fun legacyVendorProviderId(vendor: AsrVendor): ProviderId = applySiliconFlowProviderMode(
+        LegacyVendorIdMapper.providerIdFor(vendor),
+        sfFreeAsrEnabled
+    )
+
+    internal fun providerPickerOrder(): List<ProviderId> = sp.getString(KEY_PROVIDER_PICKER_ORDER, null)
+        .orEmpty()
+        .split(',')
+        .mapNotNull(::parseProviderIdOrNull)
+
+    internal fun setProviderPickerOrder(providerIds: List<ProviderId>) {
+        sp.edit { putString(KEY_PROVIDER_PICKER_ORDER, providerIds.distinct().joinToString(",") { it.value }) }
+    }
+
+    internal fun hiddenProviderIds(): Set<ProviderId> = readHiddenProviderIdValues().mapTo(linkedSetOf()) {
+        ProviderId(it)
+    }
+
+    internal fun isProviderHidden(providerId: ProviderId): Boolean = providerId.value in readHiddenProviderIdValues()
+
+    internal fun hideProvider(providerId: ProviderId): ProviderHideResult {
+        if (primaryProviderId == providerId) return ProviderHideResult.BLOCKED_PRIMARY
+        if (backupAsrEnabled && backupProviderId == providerId) {
+            return ProviderHideResult.CONFIRM_DISABLE_BACKUP
+        }
+        val hidden = readHiddenProviderIdValues() + providerId.value
+        sp.edit { putHiddenProviderIdValues(this, hidden) }
+        return ProviderHideResult.HIDDEN
+    }
+
+    internal fun hideProviderAfterBackupConfirmation(providerId: ProviderId): Boolean {
+        if (primaryProviderId == providerId) return false
+        val disableBackup = backupAsrEnabled && backupProviderId == providerId
+        val hidden = readHiddenProviderIdValues() + providerId.value
+        sp.edit {
+            putHiddenProviderIdValues(this, hidden)
+            if (disableBackup) putBoolean(KEY_BACKUP_ASR_ENABLED, false)
+        }
+        return true
+    }
+
+    internal fun showProvider(providerId: ProviderId) {
+        val hidden = readHiddenProviderIdValues()
+        if (providerId.value !in hidden) return
+        sp.edit { putHiddenProviderIdValues(this, hidden - providerId.value) }
+    }
+
+    internal fun replaceHiddenProviderIds(providerIds: Collection<String>) {
+        val sanitized = providerIds.mapNotNullTo(linkedSetOf()) { parseProviderIdOrNull(it)?.value }
+        sanitized.remove(primaryProviderId.value)
+        if (backupAsrEnabled) sanitized.remove(backupProviderId.value)
+        sp.edit { putHiddenProviderIdValues(this, sanitized) }
+    }
+
+    private fun readHiddenProviderIdValues(): Set<String> = sp.getStringSet(KEY_HIDDEN_PROVIDER_IDS, emptySet())
+        .orEmpty()
+        .mapNotNullTo(linkedSetOf()) { parseProviderIdOrNull(it)?.value }
+
+    private fun putHiddenProviderIdValues(
+        editor: SharedPreferences.Editor,
+        providerIds: Set<String>
+    ) {
+        if (providerIds.isEmpty()) {
+            editor.remove(KEY_HIDDEN_PROVIDER_IDS)
+        } else {
+            editor.putStringSet(KEY_HIDDEN_PROVIDER_IDS, providerIds)
+        }
+    }
+
+    internal fun commitProviderConfigMigration(
+        primaryProviderId: ProviderId?,
+        backupProviderId: ProviderId?,
+        markDone: Boolean,
+        migratedSteps: Set<String>? = null
+    ): Boolean {
+        val editor = sp.edit()
+        primaryProviderId?.let { editor.putString(KEY_PRIMARY_PROVIDER_ID, it.value) }
+        backupProviderId?.let { editor.putString(KEY_BACKUP_PROVIDER_ID, it.value) }
+        if (markDone) editor.putBoolean(KEY_PROVIDER_CONFIG_MIGRATION_DONE, true)
+        migratedSteps?.let { editor.putStringSet(KEY_PROVIDER_CONFIG_MIGRATED_STEPS, it) }
+        return editor.commit()
+    }
+
+    internal fun providerConfigMigratedSteps(): Set<String> = sp.getStringSet(KEY_PROVIDER_CONFIG_MIGRATED_STEPS, emptySet()).orEmpty().toSet()
+
+    internal fun commitProviderConfigMigrationStep(step: String, completedSteps: Set<String>): Boolean = commitProviderConfigMigration(
+        primaryProviderId = null,
+        backupProviderId = null,
+        markDone = false,
+        migratedSteps = completedSteps + step
+    )
 
     // 备用 ASR 引擎：主引擎超时阈值敏感度（0/1/2，默认 1=均衡）
     var backupAsrTimeoutSensitivity: Int
@@ -1890,246 +1548,39 @@ class Prefs(context: Context) {
         )
         set(value) = sp.edit { putString(KEY_BACKUP_ASR_LOCAL_RESIDENCY, value.id) }
 
-    // ElevenLabs：语言代码（空=自动识别）
-    var elevenLanguageCode: String
-        get() = sp.getString(KEY_ELEVEN_LANGUAGE_CODE, "") ?: ""
-        set(value) = sp.edit { putString(KEY_ELEVEN_LANGUAGE_CODE, value.trim()) }
+    // --- Pro 连续对话/热词同步兼容只读入口（旧本地/腾讯配置已迁入 ProviderConfigStore） ---
 
-    // SenseVoice（本地 ASR）设置
-    var svModelDir: String
-        get() = sp.getString(KEY_SV_MODEL_DIR, "") ?: ""
-        set(value) = sp.edit { putString(KEY_SV_MODEL_DIR, value.trim()) }
+    val svPseudoStreamEnabled: Boolean
+        get() = ProviderConfigStore(appContext).readActiveBoolean(ProviderId.SENSEVOICE, "pseudoStream")
+            ?: sp.getBoolean(KEY_SV_PSEUDO_STREAM_ENABLED, false)
 
-    // SenseVoice 模型版本：small-int8 / small-full（默认 small-int8）
-    var svModelVariant: String
-        get() = sp.getString(KEY_SV_MODEL_VARIANT, "small-int8") ?: "small-int8"
-        set(
-        value
-        ) = sp.edit {
-            putString(KEY_SV_MODEL_VARIANT, value.trim().ifBlank { "small-int8" })
-        }
+    val frPseudoStreamEnabled: Boolean
+        get() = ProviderConfigStore(appContext).readActiveBoolean(ProviderId.FIRERED_ASR, "pseudoStream")
+            ?: sp.getBoolean(KEY_FR_PSEUDO_STREAM_ENABLED, false)
 
-    var svNumThreads: Int
-        get() = sp.getInt(KEY_SV_NUM_THREADS, 2).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_SV_NUM_THREADS, value.coerceIn(1, 8)) }
+    val tencentAppId: String
+        get() = readProviderActiveString(ProviderId.TENCENT, "appId")
+            ?: sp.getString(KEY_TENCENT_APP_ID, "").orEmpty()
 
-    // SenseVoice：语言（auto/zh/en/ja/ko/yue）与 ITN 开关
-    var svLanguage: String
-        get() = sp.getString(KEY_SV_LANGUAGE, "auto") ?: "auto"
-        set(value) = sp.edit { putString(KEY_SV_LANGUAGE, value.trim().ifBlank { "auto" }) }
+    val tencentSecretId: String
+        get() = readProviderActiveString(ProviderId.TENCENT, "secretId")
+            ?: sp.getString(KEY_TENCENT_SECRET_ID, "").orEmpty()
 
-    var svUseItn: Boolean
-        get() = sp.getBoolean(KEY_SV_USE_ITN, true)
-        set(value) = sp.edit { putBoolean(KEY_SV_USE_ITN, value) }
-
-    // SenseVoice：首次显示时预加载（默认关闭）
-    var svPreloadEnabled: Boolean
-        get() = sp.getBoolean(KEY_SV_PRELOAD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_SV_PRELOAD_ENABLED, value) }
-
-    // SenseVoice：模型保留时长（分钟）。-1=始终保持；0=识别后立即卸载。
-    var svKeepAliveMinutes: Int
-        get() = sp.getInt(KEY_SV_KEEP_ALIVE_MINUTES, -1)
-        set(value) = sp.edit { putInt(KEY_SV_KEEP_ALIVE_MINUTES, value) }
-
-    // SenseVoice：伪流式模式开关（基于 VAD 分句预览）
-    var svPseudoStreamEnabled: Boolean
-        get() = sp.getBoolean(KEY_SV_PSEUDO_STREAM_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_SV_PSEUDO_STREAM_ENABLED, value) }
-
-    // FunASR Nano（本地 ASR）
-    var fnModelVariant: String
-        get() = sp.getString(KEY_FN_MODEL_VARIANT, "nano-int8") ?: "nano-int8"
-        set(
-        value
-        ) = sp.edit {
-            putString(KEY_FN_MODEL_VARIANT, value.trim().ifBlank { "nano-int8" })
-        }
-
-    var fnNumThreads: Int
-        get() = sp.getInt(KEY_FN_NUM_THREADS, 4).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_FN_NUM_THREADS, value.coerceIn(1, 8)) }
-
-    var fnUseItn: Boolean
-        get() = sp.getBoolean(KEY_FN_USE_ITN, true)
-        set(value) = sp.edit { putBoolean(KEY_FN_USE_ITN, value) }
-
-    // FunASR Nano：LLM user prompt（用于引导转写格式/语言等；较长可能拖慢推理）
-    var fnUserPrompt: String
-        get() = sp.getString(KEY_FN_USER_PROMPT, "语音转写：") ?: "语音转写："
-        set(value) = sp.edit { putString(KEY_FN_USER_PROMPT, value.trim()) }
-
-    // FunASR Nano：识别语种。空字符串表示不指定，由 sherpa/FunASR 自行处理。
-    var fnLanguage: String
-        get() = sp.getString(KEY_FN_LANGUAGE, "") ?: ""
-        set(value) = sp.edit { putString(KEY_FN_LANGUAGE, value.trim()) }
-
-    var fnPreloadEnabled: Boolean
-        get() = sp.getBoolean(KEY_FN_PRELOAD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_FN_PRELOAD_ENABLED, value) }
-
-    var fnKeepAliveMinutes: Int
-        get() = sp.getInt(KEY_FN_KEEP_ALIVE_MINUTES, -1)
-        set(value) = sp.edit { putInt(KEY_FN_KEEP_ALIVE_MINUTES, value) }
-
-    // Qwen3-ASR（本地 ASR）
-    var qwModelVariant: String
-        get() = sp.getString(KEY_QW_MODEL_VARIANT, "qwen3-0.6b-int8") ?: "qwen3-0.6b-int8"
-        set(value) = sp.edit {
-            putString(KEY_QW_MODEL_VARIANT, value.trim().ifBlank { "qwen3-0.6b-int8" })
-        }
-
-    var qwNumThreads: Int
-        get() = sp.getInt(KEY_QW_NUM_THREADS, 3).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_QW_NUM_THREADS, value.coerceIn(1, 8)) }
-
-    var qwPreloadEnabled: Boolean
-        get() = sp.getBoolean(KEY_QW_PRELOAD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_QW_PRELOAD_ENABLED, value) }
-
-    var qwKeepAliveMinutes: Int
-        get() = sp.getInt(KEY_QW_KEEP_ALIVE_MINUTES, -1)
-        set(value) = sp.edit { putInt(KEY_QW_KEEP_ALIVE_MINUTES, value) }
-
-    // Qwen3-ASR：规则 ITN 开关（使用 ChineseItn 做识别后文本规范化）
-    var qwUseItn: Boolean
-        get() = sp.getBoolean(KEY_QW_USE_ITN, true)
-        set(value) = sp.edit { putBoolean(KEY_QW_USE_ITN, value) }
-
-    // Parakeet（本地 ASR）
-    var pkModelVariant: String
-        get() = sp.getString(KEY_PK_MODEL_VARIANT, "0.6b-v3-int8") ?: "0.6b-v3-int8"
-        set(value) = sp.edit {
-            putString(KEY_PK_MODEL_VARIANT, value.trim().ifBlank { "0.6b-v3-int8" })
-        }
-
-    var pkNumThreads: Int
-        get() = sp.getInt(KEY_PK_NUM_THREADS, 3).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_PK_NUM_THREADS, value.coerceIn(1, 8)) }
-
-    var pkPreloadEnabled: Boolean
-        get() = sp.getBoolean(KEY_PK_PRELOAD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_PK_PRELOAD_ENABLED, value) }
-
-    var pkKeepAliveMinutes: Int
-        get() = sp.getInt(KEY_PK_KEEP_ALIVE_MINUTES, -1)
-        set(value) = sp.edit { putInt(KEY_PK_KEEP_ALIVE_MINUTES, value) }
-
-    // GigaAM（本地 ASR）
-    var gigaAmModelVariant: String
-        get() = sp.getString(KEY_GIGA_AM_MODEL_VARIANT, "giga-v3") ?: "giga-v3"
-        set(@Suppress("UNUSED_PARAMETER") value) = sp.edit { putString(KEY_GIGA_AM_MODEL_VARIANT, "giga-v3") }
-
-    var gigaAmNumThreads: Int
-        get() = sp.getInt(KEY_GIGA_AM_NUM_THREADS, 3).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_GIGA_AM_NUM_THREADS, value.coerceIn(1, 8)) }
-
-    var gigaAmPreloadEnabled: Boolean
-        get() = sp.getBoolean(KEY_GIGA_AM_PRELOAD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_GIGA_AM_PRELOAD_ENABLED, value) }
-
-    var gigaAmKeepAliveMinutes: Int
-        get() = sp.getInt(KEY_GIGA_AM_KEEP_ALIVE_MINUTES, -1)
-        set(value) = sp.edit { putInt(KEY_GIGA_AM_KEEP_ALIVE_MINUTES, value) }
-
-    // FireRedASR（本地 ASR）
-    var frModelVariant: String
-        get() = sp.getString(KEY_FR_MODEL_VARIANT, "ctc-int8") ?: "ctc-int8"
-        set(@Suppress("UNUSED_PARAMETER") value) = sp.edit { putString(KEY_FR_MODEL_VARIANT, "ctc-int8") }
-
-    var frNumThreads: Int
-        get() = sp.getInt(KEY_FR_NUM_THREADS, 2).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_FR_NUM_THREADS, value.coerceIn(1, 8)) }
-
-    var frKeepAliveMinutes: Int
-        get() = sp.getInt(KEY_FR_KEEP_ALIVE_MINUTES, -1)
-        set(value) = sp.edit { putInt(KEY_FR_KEEP_ALIVE_MINUTES, value) }
-
-    var frPreloadEnabled: Boolean
-        get() = sp.getBoolean(KEY_FR_PRELOAD_ENABLED, true)
-        set(value) = sp.edit { putBoolean(KEY_FR_PRELOAD_ENABLED, value) }
-
-    // FireRedASR：ITN 开关（反向文本规范化）
-    var frUseItn: Boolean
-        get() = sp.getBoolean(KEY_FR_USE_ITN, true)
-        set(value) = sp.edit { putBoolean(KEY_FR_USE_ITN, value) }
-
-    // FireRedASR：伪流式模式开关（基于 VAD 分句预览）
-    var frPseudoStreamEnabled: Boolean
-        get() = sp.getBoolean(KEY_FR_PSEUDO_STREAM_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_FR_PSEUDO_STREAM_ENABLED, value) }
-
-    // X-ASR（本地 ASR）
-    var xAsrModelVariant: String
-        get() = sp.getString(KEY_X_ASR_MODEL_VARIANT, null)
-            ?: sp.getString(LEGACY_KEY_X_ASR_MODEL_VARIANT, null)
-            ?: "x-asr-480ms"
-        set(
-        value
-        ) = sp.edit {
-            putString(KEY_X_ASR_MODEL_VARIANT, value.trim().ifBlank { "x-asr-480ms" })
-        }
-
-    var xAsrNumThreads: Int
-        get() = (
-            if (sp.contains(KEY_X_ASR_NUM_THREADS)) {
-                sp.getInt(KEY_X_ASR_NUM_THREADS, 2)
-            } else {
-                sp.getInt(LEGACY_KEY_X_ASR_NUM_THREADS, 2)
-            }
-            ).coerceIn(1, 8)
-        set(value) = sp.edit { putInt(KEY_X_ASR_NUM_THREADS, value.coerceIn(1, 8)) }
-
-    var xAsrKeepAliveMinutes: Int
-        get() = if (sp.contains(KEY_X_ASR_KEEP_ALIVE_MINUTES)) {
-            sp.getInt(KEY_X_ASR_KEEP_ALIVE_MINUTES, -1)
-        } else {
-            sp.getInt(LEGACY_KEY_X_ASR_KEEP_ALIVE_MINUTES, -1)
-        }
-        set(value) = sp.edit { putInt(KEY_X_ASR_KEEP_ALIVE_MINUTES, value) }
-
-    var xAsrPreloadEnabled: Boolean
-        get() = if (sp.contains(KEY_X_ASR_PRELOAD_ENABLED)) {
-            sp.getBoolean(KEY_X_ASR_PRELOAD_ENABLED, true)
-        } else {
-            sp.getBoolean(LEGACY_KEY_X_ASR_PRELOAD_ENABLED, true)
-        }
-        set(value) = sp.edit { putBoolean(KEY_X_ASR_PRELOAD_ENABLED, value) }
-
-    // X-ASR: ITN 开关（反向文本规范化）
-    var xAsrUseItn: Boolean
-        get() = if (sp.contains(KEY_X_ASR_USE_ITN)) {
-            sp.getBoolean(KEY_X_ASR_USE_ITN, true)
-        } else {
-            sp.getBoolean(LEGACY_KEY_X_ASR_USE_ITN, true)
-        }
-        set(value) = sp.edit { putBoolean(KEY_X_ASR_USE_ITN, value) }
-
-    // 腾讯云 ASR
-    var tencentAppId: String by stringPref(KEY_TENCENT_APP_ID, "")
-    var tencentSecretId: String by stringPref(KEY_TENCENT_SECRET_ID, "")
-    var tencentSecretKey: String by stringPref(KEY_TENCENT_SECRET_KEY, "")
-    var tencentEngineType: String by stringPref(KEY_TENCENT_ENGINE_TYPE, "")
-    var tencentEngineCategory: String by stringPref(KEY_TENCENT_ENGINE_CATEGORY, "")
-
-    /** 设置里保存的大类与引擎 ID 联合解析结果；旧版本只存 engine type 时按流式优先兼容。 */
-    internal val tencentSelection: TencentAsrSelection
-        get() = TencentAsrModelCatalog.resolveSelection(tencentEngineCategory, tencentEngineType)
-
-    val tencentStreamingEnabled: Boolean
-        get() = tencentSelection.streaming
-    var tencentVadEnabled: Boolean
-        get() = sp.getBoolean(KEY_TENCENT_VAD_ENABLED, false)
-        set(value) = sp.edit { putBoolean(KEY_TENCENT_VAD_ENABLED, value) }
+    val tencentSecretKey: String
+        get() = readProviderActiveString(ProviderId.TENCENT, "secretKey")
+            ?: sp.getString(KEY_TENCENT_SECRET_KEY, "").orEmpty()
 
     // Zipformer 模型清理标记（移除 Zipformer 支持后仅执行一次）
     var zipformerCleanupDone: Boolean
         get() = sp.getBoolean(KEY_ZIPFORMER_CLEANUP_DONE, false)
         set(value) = sp.edit { putBoolean(KEY_ZIPFORMER_CLEANUP_DONE, value) }
 
-    // --- 供应商配置通用化 ---
-    internal val vendorFields: Map<AsrVendor, List<VendorField>> = PrefsAsrVendorFields.vendorFields
+    // 旧 ASR 配置迁移到 ProviderConfigStore 的完成标记（仅在配置文件和主备 ID 写入成功后设置）
+    var providerConfigMigrationDone: Boolean
+        get() = sp.getBoolean(KEY_PROVIDER_CONFIG_MIGRATION_DONE, false)
+        set(value) = sp.edit { putBoolean(KEY_PROVIDER_CONFIG_MIGRATION_DONE, value) }
 
+    // --- 供应商配置通用化（旧配置读取兼容） ---
     fun hasVendorKeys(v: AsrVendor): Boolean {
         if (v == AsrVendor.SiliconFlow) {
             return hasSfKeys()
@@ -2138,36 +1589,60 @@ class Prefs(context: Context) {
             return hasOpenAiAsrConfigured()
         }
         if (v == AsrVendor.OpenRouter) {
-            val endpoint = openRouterAsrEndpoint.ifBlank { DEFAULT_OPENROUTER_ASR_ENDPOINT }.trim()
-            val model = openRouterAsrModel.ifBlank { DEFAULT_OPENROUTER_ASR_MODEL }.trim()
-            return endpoint.isNotBlank() && model.isNotBlank() && openRouterAsrApiKey.isNotBlank()
+            val endpoint = getPrefString(KEY_OPENROUTER_ASR_ENDPOINT, DEFAULT_OPENROUTER_ASR_ENDPOINT)
+                .ifBlank { DEFAULT_OPENROUTER_ASR_ENDPOINT }
+                .trim()
+            val model = getPrefString(KEY_OPENROUTER_ASR_MODEL, DEFAULT_OPENROUTER_ASR_MODEL)
+                .ifBlank { DEFAULT_OPENROUTER_ASR_MODEL }
+                .trim()
+            return endpoint.isNotBlank() &&
+                model.isNotBlank() &&
+                getPrefString(KEY_OPENROUTER_ASR_API_KEY, "").isNotBlank()
         }
         if (v == AsrVendor.MiMo) {
-            return mimoAsrApiKey.isNotBlank() && getEffectiveMimoAsrEndpoint().isNotBlank()
+            return legacyMimoApiKey().isNotBlank() && legacyEffectiveMimoEndpoint().isNotBlank()
         }
         if (v == AsrVendor.StepAudio) {
-            return stepAudioApiKey.isNotBlank() && getEffectiveStepAudioAsrEndpoint().isNotBlank()
+            return legacyStepAudioApiKey().isNotBlank() && legacyEffectiveStepAudioEndpoint().isNotBlank()
         }
         if (v == AsrVendor.Gemini) {
-            return when (geminiAsrMode) {
-                GeminiAsrMode.Gemini -> getGeminiApiKeys().isNotEmpty() &&
-                    gemEndpoint.trim().isNotBlank() &&
-                    gemModel.trim().isNotBlank()
-                GeminiAsrMode.Transcribe -> gemTranscribeApiKey.trim().isNotBlank() &&
-                    gemTranscribeEndpoint.trim().isNotBlank() &&
-                    getEffectiveGemTranscribeModel().isNotBlank()
+            return when (GeminiAsrMode.fromId(sp.getString(KEY_GEMINI_ASR_MODE, null))) {
+                GeminiAsrMode.Gemini -> {
+                    val hasApiKey = getPrefString(KEY_GEM_API_KEY, "")
+                        .split("\n")
+                        .map { it.trim() }
+                        .any { it.isNotBlank() }
+                    hasApiKey &&
+                        getPrefString(KEY_GEM_ENDPOINT, DEFAULT_GEM_ENDPOINT).trim().isNotBlank() &&
+                        getPrefString(KEY_GEM_MODEL, DEFAULT_GEM_MODEL).trim().isNotBlank()
+                }
+
+                GeminiAsrMode.Transcribe -> {
+                    val storedModel = getPrefString(KEY_GEM_TRANSCRIBE_MODEL, DEFAULT_GEM_TRANSCRIBE_MODEL).trim()
+                    val customModel = if (sp.contains(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL)) {
+                        sp.getBoolean(KEY_GEM_TRANSCRIBE_CUSTOM_MODEL, false)
+                    } else {
+                        GeminiTranscribeModelCatalog.isLegacyCustomModel(storedModel)
+                    }
+                    val effectiveModel = if (customModel) storedModel else storedModel.ifBlank { DEFAULT_GEM_TRANSCRIBE_MODEL }
+                    getPrefString(KEY_GEM_TRANSCRIBE_API_KEY, "").trim().isNotBlank() &&
+                        getPrefString(KEY_GEM_TRANSCRIBE_ENDPOINT, DEFAULT_GEM_ENDPOINT).trim().isNotBlank() &&
+                        effectiveModel.isNotBlank()
+                }
             }
         }
         if (v == AsrVendor.Volc) {
-            return if (volcUseNewAuth) {
-                volcApiKey.isNotBlank()
+            return if (getPrefBoolean(KEY_VOLC_USE_NEW_AUTH, false)) {
+                getPrefString(KEY_VOLC_API_KEY, "").isNotBlank()
             } else {
-                appKey.isNotBlank() && accessKey.isNotBlank()
+                getPrefString(KEY_APP_KEY, "").isNotBlank() && getPrefString(KEY_ACCESS_KEY, "").isNotBlank()
             }
         }
-        if (v == AsrVendor.Tencent) return hasTencentKeys()
+        if (v == AsrVendor.Tencent) {
+            return tencentAppId.isNotBlank() && tencentSecretId.isNotBlank() && tencentSecretKey.isNotBlank()
+        }
         val fields = PrefsAsrVendorFields.requiredStringFieldsForValidation(v)
-        if (fields.isEmpty() && !vendorFields.containsKey(v)) return false
+        if (fields.isEmpty() && !PrefsAsrVendorFields.vendorFields.containsKey(v)) return false
         return fields.all { f ->
             getPrefString(f.key, f.default).isNotBlank()
         }
@@ -2179,29 +1654,66 @@ class Prefs(context: Context) {
      * - 自定义（OpenAI 兼容）endpoint 允许空 API Key
      */
     private fun hasOpenAiAsrConfigured(): Boolean {
-        val endpoint = oaAsrEndpoint.trim()
-        val model = oaAsrModel.trim()
+        val endpoint = getPrefString(KEY_OA_ASR_ENDPOINT, DEFAULT_OA_ASR_ENDPOINT).trim()
+        val model = getPrefString(KEY_OA_ASR_MODEL, DEFAULT_OA_ASR_MODEL).trim()
         if (endpoint.isBlank() || model.isBlank()) return false
         return if (isOpenAiOfficialTranscriptionsEndpoint(endpoint)) {
-            oaAsrApiKey.isNotBlank()
+            getPrefString(KEY_OA_ASR_API_KEY, "").isNotBlank()
         } else {
             true
         }
     }
 
-    fun hasVolcKeys(): Boolean = hasVendorKeys(AsrVendor.Volc)
+    private fun legacyMimoApiKey(): String {
+        val preset = getPrefString(KEY_MIMO_ASR_ENDPOINT_PRESET, MIMO_ENDPOINT_PRESET_PAYGO)
+        return PrefsEndpointPresetApiKeyStore.getApiKey(
+            keysJson = getPrefString(KEY_MIMO_ASR_API_KEYS_JSON, ""),
+            legacyApiKey = getPrefString(KEY_MIMO_ASR_API_KEY, ""),
+            preset = preset
+        ).apiKey
+    }
+
+    private fun legacyEffectiveMimoEndpoint(): String {
+        val preset = getPrefString(KEY_MIMO_ASR_ENDPOINT_PRESET, MIMO_ENDPOINT_PRESET_PAYGO)
+        val endpoint = getPrefString(KEY_MIMO_ASR_ENDPOINT, DEFAULT_MIMO_ASR_ENDPOINT)
+        return if (preset == MIMO_ENDPOINT_PRESET_CUSTOM) {
+            endpoint.trim()
+        } else {
+            MIMO_ENDPOINT_PRESETS[preset] ?: endpoint.trim()
+        }
+    }
+
+    private fun legacyStepAudioApiKey(): String {
+        val preset = getPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, STEPAUDIO_ENDPOINT_PRESET_PAYGO)
+        return PrefsEndpointPresetApiKeyStore.getApiKey(
+            keysJson = getPrefString(KEY_STEPAUDIO_API_KEYS_JSON, ""),
+            legacyApiKey = getPrefString(KEY_STEPAUDIO_API_KEY, ""),
+            preset = preset
+        ).apiKey
+    }
+
+    private fun legacyEffectiveStepAudioEndpoint(): String {
+        val preset = getPrefString(KEY_STEPAUDIO_ENDPOINT_PRESET, STEPAUDIO_ENDPOINT_PRESET_PAYGO)
+        val customModel = getPrefBoolean(KEY_STEPAUDIO_CUSTOM_MODEL, false)
+        val model = getPrefString(KEY_STEPAUDIO_MODEL, DEFAULT_STEPAUDIO_ASR_MODEL)
+        val streaming = !customModel && model == STEPAUDIO_ASR_MODEL_STREAM
+        if (streaming) {
+            return when (preset) {
+                STEPAUDIO_ENDPOINT_PRESET_CUSTOM ->
+                    getPrefString(KEY_STEPAUDIO_STREAM_ENDPOINT, "").trim()
+                STEPAUDIO_ENDPOINT_PRESET_CODING_PLAN -> "wss://api.stepfun.com/step_plan/v1/realtime/asr/stream"
+                else -> "wss://api.stepfun.com/v1/realtime/asr/stream"
+            }
+        }
+        val endpoint = getPrefString(KEY_STEPAUDIO_ENDPOINT, DEFAULT_STEPAUDIO_ASR_ENDPOINT)
+        return if (preset == STEPAUDIO_ENDPOINT_PRESET_CUSTOM) {
+            endpoint.trim()
+        } else {
+            STEPAUDIO_ENDPOINT_PRESETS[preset] ?: endpoint.trim()
+        }
+    }
+
     fun hasSfKeys(): Boolean = sfFreeAsrEnabled || sfApiKey.isNotBlank() // 免费服务启用或有 API Key
-    fun hasDashKeys(): Boolean = hasVendorKeys(AsrVendor.DashScope)
-    fun hasElevenKeys(): Boolean = hasVendorKeys(AsrVendor.ElevenLabs)
-    fun hasOpenAiKeys(): Boolean = hasVendorKeys(AsrVendor.OpenAI)
-    fun hasOpenRouterKeys(): Boolean = hasVendorKeys(AsrVendor.OpenRouter)
-    fun hasGeminiKeys(): Boolean = hasVendorKeys(AsrVendor.Gemini)
-    fun hasMiMoKeys(): Boolean = hasVendorKeys(AsrVendor.MiMo)
-    fun hasSonioxKeys(): Boolean = hasVendorKeys(AsrVendor.Soniox)
-    fun hasStepAudioKeys(): Boolean = hasVendorKeys(AsrVendor.StepAudio)
-    fun hasZhipuKeys(): Boolean = hasVendorKeys(AsrVendor.Zhipu)
-    fun hasCohereKeys(): Boolean = hasVendorKeys(AsrVendor.Cohere)
-    fun hasTencentKeys(): Boolean = tencentAppId.isNotBlank() && tencentSecretId.isNotBlank() && tencentSecretKey.isNotBlank()
     fun hasAsrKeys(): Boolean = hasVendorKeys(asrVendor)
     fun hasLlmKeys(): Boolean {
         // 使用新的 getEffectiveLlmConfig 检查配置有效性
@@ -2389,6 +1901,14 @@ class Prefs(context: Context) {
         procMs: Long = 0L
     ) = UsageStatsStore.recordUsageCommit(this, json, source, vendor, audioMs, chars, procMs)
 
+    internal fun recordUsageCommit(
+        source: String,
+        vendorId: String,
+        audioMs: Long,
+        chars: Int,
+        procMs: Long = 0L
+    ) = UsageStatsStore.recordUsageCommit(this, json, source, vendorId, audioMs, chars, procMs)
+
     fun getDaysSinceFirstUse(): Long = UsageStatsStore.getDaysSinceFirstUse(this)
 
     // ===== ASR 运行耗时统计（设备本地，不参与备份/上传） =====
@@ -2400,16 +1920,34 @@ class Prefs(context: Context) {
         timestampMs: Long = System.currentTimeMillis()
     ) = AsrRuntimeStatsStore.recordRequest(this, json, vendor, audioMs, requestMs, timestampMs)
 
+    internal fun recordAsrRuntimeRequest(
+        vendorId: String,
+        audioMs: Long,
+        requestMs: Long,
+        timestampMs: Long = System.currentTimeMillis()
+    ) = AsrRuntimeStatsStore.recordRequest(this, json, vendorId, audioMs, requestMs, timestampMs)
+
     internal fun recordAsrRuntimeLoad(
         vendor: AsrVendor,
         loadMs: Long,
         timestampMs: Long = System.currentTimeMillis()
     ) = AsrRuntimeStatsStore.recordLoad(this, json, vendor, loadMs, timestampMs)
 
+    internal fun recordAsrRuntimeLoad(
+        vendorId: String,
+        loadMs: Long,
+        timestampMs: Long = System.currentTimeMillis()
+    ) = AsrRuntimeStatsStore.recordLoad(this, json, vendorId, loadMs, timestampMs)
+
     internal fun getAsrRuntimeStatsSnapshot(
         vendor: AsrVendor,
         targetAudioMs: Long
     ): AsrRuntimeVendorSnapshot = AsrRuntimeStatsStore.snapshot(this, json, vendor, targetAudioMs)
+
+    internal fun getAsrRuntimeStatsSnapshot(
+        vendorId: String,
+        targetAudioMs: Long
+    ): AsrRuntimeVendorSnapshot = AsrRuntimeStatsStore.snapshot(this, json, vendorId, targetAudioMs)
 
     internal fun resetAsrRuntimeStats() = AsrRuntimeStatsStore.clear(this)
 
@@ -2724,37 +2262,6 @@ class Prefs(context: Context) {
         const val SONIOX_WS_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
     }
 
-    internal fun buildLegacyOpenAiAsrProvider(
-        id: String = "default",
-        name: String = ""
-    ): OpenAiAsrProvider = normalizeOpenAiAsrProvider(
-        OpenAiAsrProvider(
-            id = id,
-            name = name,
-            endpoint = oaAsrEndpointLegacy,
-            apiKey = oaAsrApiKeyLegacy,
-            model = oaAsrModelLegacy,
-            streamingEnabled = oaAsrStreamingEnabledLegacy,
-            useCompletions = oaAsrUseCompletionsLegacy,
-            usePrompt = oaAsrUsePromptLegacy,
-            prompt = oaAsrPromptLegacy,
-            language = oaAsrLanguageLegacy
-        )
-    )
-
-    internal fun syncLegacyOpenAiAsrFields(provider: OpenAiAsrProvider?) {
-        if (provider == null) return
-        val normalized = normalizeOpenAiAsrProvider(provider)
-        oaAsrEndpointLegacy = normalized.endpoint
-        oaAsrApiKeyLegacy = normalized.apiKey
-        oaAsrModelLegacy = normalized.model
-        oaAsrStreamingEnabledLegacy = normalized.streamingEnabled
-        oaAsrUseCompletionsLegacy = normalized.useCompletions
-        oaAsrUsePromptLegacy = normalized.usePrompt
-        oaAsrPromptLegacy = normalized.prompt
-        oaAsrLanguageLegacy = normalized.language
-    }
-
     private fun normalizeVolumeKeyRecordingMode(value: String?): String {
         val mode = value?.trim().orEmpty()
         return if (mode in VOLUME_KEY_RECORDING_MODES) mode else VOLUME_KEY_MODE_UP_TOGGLE
@@ -2762,15 +2269,6 @@ class Prefs(context: Context) {
 
     // 上限由 IME 窗口按当前屏幕计算，避免超宽屏拖拽宽度被持久化层回缩。
     private fun normalizeImeFloatingKeyboardWidthScale(value: Float): Float = if (value.isFinite()) value.coerceAtLeast(IME_FLOATING_KEYBOARD_WIDTH_SCALE_MIN) else 1.0f
-
-    private fun normalizeOpenAiAsrProvider(provider: OpenAiAsrProvider): OpenAiAsrProvider = provider.copy(
-        name = provider.name.trim(),
-        endpoint = provider.endpoint.trim(),
-        apiKey = provider.apiKey.trim(),
-        model = provider.model.trim(),
-        prompt = provider.prompt.trim(),
-        language = provider.language.trim()
-    )
 
     // 导出全部设置为 JSON 字符串（包含密钥，仅用于本地备份/迁移）
     fun exportJsonString(): String = PrefsBackup.exportJsonString(this)

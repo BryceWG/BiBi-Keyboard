@@ -20,7 +20,6 @@ import com.brycewg.asrkb.asr.AsrParallelEngineDecision
 import com.brycewg.asrkb.asr.AsrParallelEngineFactory
 import com.brycewg.asrkb.asr.AsrPushPcmEngineFactory
 import com.brycewg.asrkb.asr.AsrPushPcmEngineFamily
-import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AudioCaptureManager
 import com.brycewg.asrkb.asr.CancelableAsrEngine
 import com.brycewg.asrkb.asr.ExternalPcmConsumer
@@ -34,9 +33,15 @@ import com.brycewg.asrkb.asr.VadProbabilities
 import com.brycewg.asrkb.asr.VadProbabilityStream
 import com.brycewg.asrkb.asr.appendPcmWithVad
 import com.brycewg.asrkb.asr.asrEngineModePreferencesSnapshot
-import com.brycewg.asrkb.asr.isAsrVendorConfigured
 import com.brycewg.asrkb.asr.pcm16MonoToWav
 import com.brycewg.asrkb.asr.preloadLocalAsrForImmediateUse
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
+import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
+import com.brycewg.asrkb.asr.provider.resolveBackupAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvePrimaryAsrEntryRoute
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.PromptPreset
 import com.brycewg.asrkb.util.AsrFinalFilters
@@ -46,6 +51,7 @@ import java.io.FileOutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,8 +68,8 @@ internal data class RecordingTestUiState(
     val isPlaying: Boolean = false,
     val isTranscribing: Boolean = false,
     val isAiProcessing: Boolean = false,
-    val currentAsrVendor: AsrVendor = AsrVendor.Volc,
-    val backupAsrVendor: AsrVendor? = null,
+    val currentProviderId: ProviderId = ProviderId.SILICONFLOW_FREE,
+    val backupProviderId: ProviderId? = null,
     val backupAsrStrategy: AsrParallelEngineDecision? = null,
     val asrMode: RecordingTestAsrMode = RecordingTestAsrMode.File,
     val selectedPromptId: String = "",
@@ -102,8 +108,8 @@ internal class RecordingTestViewModel(
 
     private val _uiState = MutableStateFlow(
         RecordingTestUiState(
-            currentAsrVendor = prefs.asrVendor,
-            backupAsrVendor = configuredBackupVendorOrNull(),
+            currentProviderId = prefs.primaryProviderId,
+            backupProviderId = configuredBackupProviderIdOrNull(),
             backupAsrStrategy = configuredBackupStrategyOrNull(),
             asrMode = configuredRecordingTestAsrMode(),
             selectedPromptId = prefs.activePromptId,
@@ -131,8 +137,8 @@ internal class RecordingTestViewModel(
     fun refreshConfiguredAsr() {
         _uiState.update {
             it.copy(
-                currentAsrVendor = prefs.asrVendor,
-                backupAsrVendor = configuredBackupVendorOrNull(),
+                currentProviderId = prefs.primaryProviderId,
+                backupProviderId = configuredBackupProviderIdOrNull(),
                 backupAsrStrategy = configuredBackupStrategyOrNull(),
                 asrMode = configuredRecordingTestAsrMode(),
                 promptPresets = prefs.getPromptPresets(),
@@ -318,8 +324,8 @@ internal class RecordingTestViewModel(
             _uiState.update {
                 it.copy(
                     statusMessage = localizedContext.getString(R.string.recording_test_error_vendor_unavailable),
-                    currentAsrVendor = prefs.asrVendor,
-                    backupAsrVendor = configuredBackupVendorOrNull(),
+                    currentProviderId = prefs.primaryProviderId,
+                    backupProviderId = configuredBackupProviderIdOrNull(),
                     backupAsrStrategy = configuredBackupStrategyOrNull(),
                     asrMode = configuredRecordingTestAsrMode()
                 )
@@ -336,8 +342,8 @@ internal class RecordingTestViewModel(
                 isRecording = true,
                 isPlaying = false,
                 isTranscribing = false,
-                currentAsrVendor = prefs.asrVendor,
-                backupAsrVendor = configuredBackupVendorOrNull(),
+                currentProviderId = prefs.primaryProviderId,
+                backupProviderId = configuredBackupProviderIdOrNull(),
                 backupAsrStrategy = configuredBackupStrategyOrNull(),
                 asrMode = configuredRecordingTestAsrMode(),
                 pressWallTimeMs = pressWallTime,
@@ -625,64 +631,90 @@ internal class RecordingTestViewModel(
     }
 
     private fun buildConfiguredPushPcmEngine(listener: StreamingAsrEngine.Listener): StreamingAsrEngine? {
-        val primaryVendor = prefs.asrVendor
-        val backupVendor = prefs.backupAsrVendor
+        val primaryRoute = resolvePrimaryAsrEntryRoute(prefs)
+        val backupRoute = resolveBackupAsrEntryRoute(prefs)
         parallelEngineFactory.createOrNull(
             context = localizedContext,
             scope = viewModelScope,
             prefs = prefs,
             listener = listener,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = true
+            primaryRoute = primaryRoute,
+            backupRoute = backupRoute,
+            externalPcmInput = true,
+            providerRequestSource = ProviderRequestSource.APP,
+            providerSessionId = UUID.randomUUID().toString()
         )?.let { return it }
 
-        if (!isAsrVendorConfigured(appContext, prefs, primaryVendor)) return null
-        return pushPcmEngineFactory.create(
-            context = localizedContext,
-            scope = viewModelScope,
-            prefs = prefs,
-            listener = listener,
-            vendor = primaryVendor,
-            invocationMode = AsrEngineInvocationMode.RecordingTest,
-            preferences = prefs.asrEngineModePreferencesSnapshot(),
-            source = AsrEngineConstructionSource.App,
-            onRequestDuration = null,
-            applyAudioPreprocess = true
-        )
+        if (!isAsrEntryRouteConfigured(appContext, prefs, primaryRoute)) return null
+        return when (primaryRoute) {
+            is AsrEntryRoute.Unavailable -> null
+            is AsrEntryRoute.Legacy -> pushPcmEngineFactory.create(
+                context = localizedContext,
+                scope = viewModelScope,
+                prefs = prefs,
+                listener = listener,
+                vendor = primaryRoute.vendor,
+                invocationMode = AsrEngineInvocationMode.RecordingTest,
+                preferences = prefs.asrEngineModePreferencesSnapshot(),
+                source = AsrEngineConstructionSource.App,
+                onRequestDuration = null,
+                applyAudioPreprocess = true,
+                siliconFlowServiceModeOverride = primaryRoute.siliconFlowServiceMode
+            )
+            is AsrEntryRoute.JsProvider -> {
+                val provider = primaryRoute.provider ?: return null
+                val request = buildProviderEngineRequest(
+                    providerId = primaryRoute.providerId,
+                    context = localizedContext,
+                    scope = viewModelScope,
+                    listener = listener,
+                    source = ProviderRequestSource.APP,
+                    sessionId = UUID.randomUUID().toString(),
+                    externalPcm = true
+                )
+                pushPcmEngineFactory.createOrNull(request, provider)
+            }
+        }
     }
 
-    private fun configuredBackupVendorOrNull(): AsrVendor? = configuredBackupPlanOrNull()?.backupVendor
+    private fun configuredBackupProviderIdOrNull(): ProviderId? = configuredBackupPlanOrNull()?.backupLeg?.providerId
 
     private fun configuredBackupStrategyOrNull(): AsrParallelEngineDecision? = configuredBackupPlanOrNull()?.decision
 
     private fun configuredBackupPlanOrNull() = parallelEngineFactory.resolvePlan(
         context = localizedContext,
         prefs = prefs,
-        primaryVendor = prefs.asrVendor,
-        backupVendor = prefs.backupAsrVendor,
+        primaryRoute = resolvePrimaryAsrEntryRoute(prefs),
+        backupRoute = resolveBackupAsrEntryRoute(prefs),
         externalPcmInput = true
-    ).takeIf { it.shouldUseBackupWrapper }
+    )?.takeIf { it.shouldUseBackupWrapper }
 
-    private fun configuredRecordingTestAsrMode(): RecordingTestAsrMode = if (configuredBackupVendorOrNull() != null || resolvesRecordingTestAsPushPcm(prefs.asrVendor)) {
+    private fun configuredRecordingTestAsrMode(): RecordingTestAsrMode = if (
+        configuredBackupProviderIdOrNull() != null ||
+        resolvesRecordingTestAsPushPcm(resolvePrimaryAsrEntryRoute(prefs))
+    ) {
         RecordingTestAsrMode.PushPcm
     } else {
         RecordingTestAsrMode.File
     }
 
-    private fun resolvesRecordingTestAsPushPcm(vendor: AsrVendor): Boolean = try {
-        when (
-            pushPcmEngineFactory.resolvePlan(
-                vendor = vendor,
-                invocationMode = AsrEngineInvocationMode.RecordingTest,
-                preferences = prefs.asrEngineModePreferencesSnapshot(),
-                source = AsrEngineConstructionSource.App
-            ).family
-        ) {
-            AsrPushPcmEngineFamily.FileAdapter -> false
-            AsrPushPcmEngineFamily.NativeStream,
-            AsrPushPcmEngineFamily.LocalStream,
-            AsrPushPcmEngineFamily.PseudoStream -> true
+    private fun resolvesRecordingTestAsPushPcm(route: AsrEntryRoute): Boolean = try {
+        when (route) {
+            is AsrEntryRoute.Unavailable -> false
+            is AsrEntryRoute.JsProvider -> true
+            is AsrEntryRoute.Legacy -> when (
+                pushPcmEngineFactory.resolvePlan(
+                    vendor = route.vendor,
+                    invocationMode = AsrEngineInvocationMode.RecordingTest,
+                    preferences = prefs.asrEngineModePreferencesSnapshot(),
+                    source = AsrEngineConstructionSource.App
+                ).family
+            ) {
+                AsrPushPcmEngineFamily.FileAdapter -> false
+                AsrPushPcmEngineFamily.NativeStream,
+                AsrPushPcmEngineFamily.LocalStream,
+                AsrPushPcmEngineFamily.PseudoStream -> true
+            }
         }
     } catch (t: Throwable) {
         Log.w(TAG, "Failed to resolve recording test ASR mode", t)

@@ -149,9 +149,7 @@
   <string name="section_settings_items">主要設定項</string>
   <string name="section_general">後臺保活</string>
 
-  <string name="label_app_key">X-Api-App-Key</string>
-  <string name="label_access_key">X-Api-Access-Key</string>
-  <string name="label_asr_vendor">語音識別服務商</string>
+  <string name="label_asr_vendor">語音識別引擎</string>
   <string name="label_backup_asr_engine">備用語音識別引擎</string>
   <string name="label_backup_asr_enabled">啟用備用引擎</string>
   <string name="label_backup_asr_vendor">備用服務商</string>
@@ -212,7 +210,6 @@
   <string name="toast_preset_deleted">已刪除預設</string>
   <string name="untitled_preset">未命名預設</string>
   <string name="switched_preset">已切換：%1$s</string>
-  <string name="toast_search_changed_asr_vendor">已切換語音辨識服務商：%1$s</string>
   <string name="toast_search_changed_llm_vendor">已切換潤飾模型供應商：%1$s</string>
 
   <!-- ============================================== -->
@@ -299,8 +296,6 @@
   <string name="toast_setup_choose_keyboard">請選擇「說點啥」為目前輸入法</string>
   <string name="toast_setup_aborted">設定已中止：%1$s</string>
   <string name="setup_abort_reason_ime_timeout">選擇輸入法逾時</string>
-  <string name="btn_get_api_key_guide">去查看配置教學</string>
-  <string name="btn_local_model_guide">去查看配置教學</string>
 
   <!-- ============================================== -->
   <!-- 錄音判停設定 -->
@@ -336,8 +331,6 @@
   <string name="external_aidl_guide_open_failed">無法開啟瀏覽器，請手動存取</string>
 
   <!-- 模型選擇引導 -->
-  <string name="model_guide_title">選擇語音識別模型</string>
-  <string name="model_guide_message">使用說點啥前，請先選擇語音識別模型類型：</string>
   <string name="model_guide_option_sf_free">⭐ 免費雲端服務（推薦）</string>
   <string name="model_guide_option_sf_free_desc">無需任何配置，由硅基流動提供支援。包含免費的語音識別和 AI 文字優化。</string>
   <string name="model_guide_option_sf_free_action">開箱即用，有免費用量限制</string>
@@ -348,9 +341,7 @@
   <string name="model_guide_option_custom">選擇其他語音辨識服務</string>
   <string name="model_guide_option_custom_desc">自行設定線上服務，或下載其他本機模型</string>
   <string name="model_guide_option_custom_action">進入語音辨識設定，選擇供應商並完成設定</string>
-  <string name="model_guide_select_prompt">請選擇一種模型類型</string>
   <string name="model_guide_downloading">正在下載模型，請稍候…</string>
-  <string name="model_guide_download_complete">模型下載完成</string>
   <string name="label_return_prev_ime_on_hide">鍵盤收起後切換到指定輸入法</string>
   <string name="toast_bt_connect_permission_required">需要藍牙連線權限以使用耳機麥克風</string>
   <string name="toast_bt_connect_permission_denied">已拒絕藍牙連線權限，將停用耳機麥克風優先</string>
@@ -361,12 +352,9 @@
   <string name="label_disable_asr_history">關閉識別歷史記錄</string>
   <string name="label_disable_usage_stats">關閉資料統計記錄</string>
   <string name="label_data_collection">匿名使用資料收集</string>
-  <string name="dialog_disable_asr_history_title">確認關閉識別歷史？</string>
-  <string name="dialog_disable_asr_history_message">關閉後將清除歷史記錄，且不再保存新的識別歷史。是否確認關閉該功能？</string>
   <string name="dialog_disable_usage_stats_title">確認關閉資料統計？</string>
   <string name="dialog_disable_usage_stats_message">關閉後將清除統計資料（總字數與使用統計），且不再記錄新的統計。是否確認關閉該功能？</string>
   <string name="btn_confirm">確認</string>
-  <string name="btn_skip_guide">暫時跳過，稍後設定</string>
   <string name="toast_cleared_history">已清除識別歷史</string>
   <string name="btn_clear_clipboard_history">清除剪貼簿記錄</string>
   <string name="dialog_clear_clipboard_history_title">清除剪貼簿記錄？</string>

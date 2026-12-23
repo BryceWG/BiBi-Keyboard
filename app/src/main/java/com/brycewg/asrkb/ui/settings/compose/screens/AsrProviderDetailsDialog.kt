@@ -1,0 +1,473 @@
+// Shared rich detail dialog for both the plugin market and provider manager screens.
+@file:Suppress("FunctionName")
+
+package com.brycewg.asrkb.ui.settings.compose.screens
+
+import android.content.Context
+import androidx.annotation.ColorRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.provider.PluginIconSpec
+import com.brycewg.asrkb.asr.provider.ProviderCapability
+import com.brycewg.asrkb.ui.AsrVendorTag
+import com.brycewg.asrkb.ui.settings.compose.components.ChoiceTags
+import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
+import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
+import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
+import com.brycewg.asrkb.ui.settings.compose.components.ProviderIconBadge
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceTag
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
+import com.brycewg.asrkb.ui.settings.compose.components.animateSettingsDialogExitAlpha
+import com.brycewg.asrkb.ui.settings.compose.components.rememberSettingsDialogExitController
+import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
+import java.util.Locale
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+internal data class ProviderDetailsDialogModel(
+    val key: Any,
+    val icon: PluginIconSpec?,
+    val isLocal: Boolean,
+    val name: String,
+    val idText: String,
+    val metaLines: List<String>,
+    val description: String?,
+    val tags: List<SettingsChoiceTag>,
+    val capabilities: List<SettingsChoiceTag>,
+    val showCapabilitiesSection: Boolean = true,
+    val footerLines: List<String> = emptyList()
+)
+
+@Composable
+internal fun ProviderDetailsDialog(
+    uiMode: BibiUiMode,
+    dialogTitle: String,
+    model: ProviderDetailsDialogModel,
+    actions: List<SettingsDialogAction>,
+    onDismiss: () -> Unit
+) {
+    val exit = rememberSettingsDialogExitController(model.key)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val wrappedActions = actions.map { action ->
+        action.copy(
+            onClick = {
+                exit.dismiss {
+                    currentOnDismiss()
+                    action.onClick()
+                }
+            }
+        )
+    }
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        ProviderDetailsDialogContent(
+            uiMode = uiMode,
+            model = model,
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(max = SettingsLayoutMetrics.DialogContentMaxHeight)
+                .verticalScroll(rememberScrollState())
+        )
+    }
+
+    when (uiMode) {
+        BibiUiMode.Material -> {
+            val alpha = animateSettingsDialogExitAlpha(
+                show = exit.show,
+                label = "ProviderDetailsDialogAlpha"
+            )
+            MaterialSettingsDialogExitEffect(show = exit.show, onFinished = exit::finish)
+            MaterialSettingsAlertDialog(
+                title = dialogTitle,
+                onDismissRequest = { exit.dismiss { currentOnDismiss() } },
+                modifier = Modifier.graphicsLayer(alpha = alpha),
+                maxWidth = 420.dp,
+                text = { content(Modifier) },
+                hasButtons = wrappedActions.isNotEmpty(),
+                buttons = {
+                    SettingsDialogActionRow(
+                        uiMode = BibiUiMode.Material,
+                        actions = wrappedActions
+                    )
+                }
+            )
+        }
+
+        BibiUiMode.Miuix -> OverlayDialog(
+            show = exit.show,
+            onDismissRequest = { exit.dismiss { currentOnDismiss() } },
+            onDismissFinished = exit::finish,
+            insideMargin = DpSize(0.dp, SettingsLayoutMetrics.ComponentSpacing)
+        ) {
+            val spacing = SettingsLayoutMetrics.ComponentSpacing
+            MiuixDialogTitle(text = dialogTitle, horizontalPadding = spacing)
+            content(Modifier.padding(horizontal = spacing))
+            if (wrappedActions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
+                SettingsDialogActionRow(
+                    uiMode = BibiUiMode.Miuix,
+                    actions = wrappedActions,
+                    modifier = Modifier.padding(horizontal = spacing)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderDetailsDialogContent(
+    uiMode: BibiUiMode,
+    model: ProviderDetailsDialogModel,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ProviderIconBadge(
+                uiMode = uiMode,
+                icon = model.icon,
+                isLocal = model.isLocal,
+                size = 48.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                DetailsTitleText(
+                    uiMode = uiMode,
+                    text = model.name,
+                    maxLines = 2
+                )
+                DetailsSecondaryText(
+                    uiMode = uiMode,
+                    text = model.idText,
+                    maxLines = 1
+                )
+            }
+        }
+        if (model.metaLines.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                model.metaLines.forEach { line ->
+                    DetailsSecondaryText(uiMode = uiMode, text = line)
+                }
+            }
+        }
+        if (!model.description.isNullOrBlank()) {
+            DetailsBodyText(uiMode = uiMode, text = model.description)
+        }
+        if (model.tags.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                DetailsSectionTitle(
+                    uiMode = uiMode,
+                    text = stringResource(R.string.asr_plugin_market_details_tags)
+                )
+                ChoiceTags(tags = model.tags, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        if (model.showCapabilitiesSection) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                DetailsSectionTitle(
+                    uiMode = uiMode,
+                    text = stringResource(R.string.asr_plugin_market_details_capabilities)
+                )
+                if (model.capabilities.isNotEmpty()) {
+                    ChoiceTags(tags = model.capabilities, modifier = Modifier.fillMaxWidth())
+                } else {
+                    DetailsSecondaryText(
+                        uiMode = uiMode,
+                        text = stringResource(R.string.asr_plugin_market_details_capabilities_none)
+                    )
+                }
+            }
+        }
+        if (model.footerLines.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                model.footerLines.forEach { line ->
+                    DetailsSecondaryText(uiMode = uiMode, text = line)
+                }
+            }
+        }
+    }
+}
+
+private data class CapabilityTagStyle(
+    @param:StringRes val labelRes: Int,
+    @param:ColorRes val bgColorResId: Int,
+    @param:ColorRes val textColorResId: Int
+)
+
+private fun capabilityTagStyleForRaw(raw: String): CapabilityTagStyle? = when (raw.trim().lowercase(Locale.ROOT)) {
+    "batch" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_batch,
+        bgColorResId = R.color.asr_tag_bg_non_streaming,
+        textColorResId = R.color.asr_tag_fg_non_streaming
+    )
+
+    "streaming" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_streaming,
+        bgColorResId = R.color.asr_tag_bg_streaming,
+        textColorResId = R.color.asr_tag_fg_streaming
+    )
+
+    "pseudo_streaming" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_pseudo_streaming,
+        bgColorResId = R.color.asr_tag_bg_pseudo_streaming,
+        textColorResId = R.color.asr_tag_fg_pseudo_streaming
+    )
+
+    "local",
+    "local_sherpa" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_local,
+        bgColorResId = R.color.asr_tag_bg_local,
+        textColorResId = R.color.asr_tag_fg_local
+    )
+
+    "hotwords" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_hotwords,
+        bgColorResId = R.color.asr_tag_bg_recommended,
+        textColorResId = R.color.asr_tag_fg_recommended
+    )
+
+    "precompiled_hotwords" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_precompiled_hotwords,
+        bgColorResId = R.color.asr_tag_bg_recommended,
+        textColorResId = R.color.asr_tag_fg_recommended
+    )
+
+    "context_prompt" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_context_prompt,
+        bgColorResId = R.color.asr_tag_bg_online,
+        textColorResId = R.color.asr_tag_fg_online
+    )
+
+    "language_hint" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_language_hint,
+        bgColorResId = R.color.asr_tag_bg_online,
+        textColorResId = R.color.asr_tag_fg_online
+    )
+
+    "voice_edit_native" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_voice_edit_native,
+        bgColorResId = R.color.asr_tag_bg_custom,
+        textColorResId = R.color.asr_tag_fg_custom
+    )
+
+    "multi_profile" -> CapabilityTagStyle(
+        labelRes = R.string.asr_plugin_market_capability_multi_profile,
+        bgColorResId = R.color.asr_tag_bg_custom,
+        textColorResId = R.color.asr_tag_fg_custom
+    )
+
+    else -> null
+}
+
+internal fun capabilityChoiceTagsFromStrings(
+    context: Context,
+    rawCapabilities: Collection<String>
+): List<SettingsChoiceTag> = rawCapabilities.mapNotNull { raw ->
+    capabilityTagStyleForRaw(raw)?.let { style ->
+        SettingsChoiceTag(
+            label = context.getString(style.labelRes),
+            bgColorResId = style.bgColorResId,
+            textColorResId = style.textColorResId
+        )
+    }
+}.distinctBy { it.label }
+
+internal fun capabilityChoiceTags(
+    context: Context,
+    capabilities: Collection<ProviderCapability>
+): List<SettingsChoiceTag> {
+    val ordered = listOf(
+        ProviderCapability.STREAMING,
+        ProviderCapability.PSEUDO_STREAMING,
+        ProviderCapability.BATCH,
+        ProviderCapability.LOCAL,
+        ProviderCapability.HOTWORDS,
+        ProviderCapability.PRECOMPILED_HOTWORDS,
+        ProviderCapability.CONTEXT_PROMPT,
+        ProviderCapability.LANGUAGE_HINT,
+        ProviderCapability.VOICE_EDIT_NATIVE,
+        ProviderCapability.MULTI_PROFILE
+    )
+    return ordered.filter { it in capabilities }.mapNotNull { cap ->
+        capabilityTagStyleForRaw(cap.name.lowercase(Locale.ROOT))?.let { style ->
+            SettingsChoiceTag(
+                label = context.getString(style.labelRes),
+                bgColorResId = style.bgColorResId,
+                textColorResId = style.textColorResId
+            )
+        }
+    }.distinctBy { it.label }
+}
+
+internal fun rawVendorTagsToChoiceTags(
+    context: Context,
+    rawTags: List<String>
+): List<SettingsChoiceTag> = rawTags.mapNotNull { raw ->
+    val text = raw.trim()
+    if (text.isEmpty()) return@mapNotNull null
+    val vendorTag = when (text.lowercase(Locale.ROOT)) {
+        "online" -> AsrVendorTag.Online
+        "local" -> AsrVendorTag.Local
+        "recommended" -> AsrVendorTag.Recommended
+        "streaming" -> AsrVendorTag.Streaming
+        "non_streaming" -> AsrVendorTag.NonStreaming
+        "pseudo_streaming" -> AsrVendorTag.PseudoStreaming
+        "custom" -> AsrVendorTag.Custom
+        "chinese_dialect" -> AsrVendorTag.ChineseDialect
+        "russian" -> AsrVendorTag.Russian
+        "accurate" -> AsrVendorTag.Accurate
+        else -> null
+    }
+    if (vendorTag != null) {
+        listOf(vendorTag).toChoiceTags(context, includeRecommended = true).firstOrNull()
+    } else {
+        SettingsChoiceTag(
+            label = text,
+            bgColorResId = R.color.asr_tag_bg_accurate,
+            textColorResId = R.color.asr_tag_fg_accurate
+        )
+    }
+}
+
+@Composable
+private fun DetailsTitleText(
+    uiMode: BibiUiMode,
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            modifier = modifier,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            style = MiuixTheme.textStyles.body1,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun DetailsBodyText(
+    uiMode: BibiUiMode,
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyLarge
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            modifier = modifier,
+            color = MiuixTheme.colorScheme.onSurface,
+            style = MiuixTheme.textStyles.body1
+        )
+    }
+}
+
+@Composable
+private fun DetailsSectionTitle(
+    uiMode: BibiUiMode,
+    text: String
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            style = MiuixTheme.textStyles.body1
+        )
+    }
+}
+
+@Composable
+private fun DetailsSecondaryText(
+    uiMode: BibiUiMode,
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = maxLines,
+            overflow = if (maxLines == Int.MAX_VALUE) {
+                TextOverflow.Clip
+            } else {
+                TextOverflow.Ellipsis
+            }
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            modifier = modifier,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.footnote1,
+            maxLines = maxLines,
+            overflow = if (maxLines == Int.MAX_VALUE) {
+                TextOverflow.Clip
+            } else {
+                TextOverflow.Ellipsis
+            }
+        )
+    }
+}

@@ -2,6 +2,12 @@
 package com.brycewg.asrkb.asr
 
 import android.content.Context
+import com.brycewg.asrkb.asr.provider.AsrProvider
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderEngineRequest
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderSource
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.CoroutineScope
 
@@ -16,7 +22,9 @@ internal data class AsrPushPcmEngineRequest(
     val source: AsrEngineConstructionSource = AsrEngineConstructionSource.ExternalIntegration,
     val onRequestDuration: ((Long) -> Unit)? = null,
     val applyAudioPreprocess: Boolean = true,
-    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+    val siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null,
+    val nativeVoiceEditSourceText: String? = null
 )
 
 internal data class AsrPushPcmEnginePlan(
@@ -56,17 +64,7 @@ internal enum class AsrPushPcmEngineConstructorKey(
     val family: AsrPushPcmEngineFamily
 ) {
     GenericFileAdapter("GenericPushFileAsrAdapter", AsrPushPcmEngineFamily.FileAdapter),
-    VolcStream("VolcStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    ElevenLabsStream("ElevenLabsStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    OpenAiRealtime("OpenAiRealtimeAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    DashscopeStream("DashscopeStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    SonioxStream("SonioxStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    StepAudioStream("StepAudioStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    SenseVoicePushPcmPseudoStream("SenseVoicePushPcmPseudoStreamAsrEngine", AsrPushPcmEngineFamily.PseudoStream),
-    FireRedAsrPushPcmPseudoStream("FireRedAsrPushPcmPseudoStreamAsrEngine", AsrPushPcmEngineFamily.PseudoStream),
-    XAsrStream("XAsrStreamAsrEngine", AsrPushPcmEngineFamily.LocalStream),
-    TencentStream("TencentStreamAsrEngine", AsrPushPcmEngineFamily.NativeStream),
-    GeminiLive("GeminiLiveAsrEngine", AsrPushPcmEngineFamily.NativeStream)
+    XAsrStream("XAsrStreamAsrEngine", AsrPushPcmEngineFamily.LocalStream)
 }
 
 internal class AsrPushPcmEngineFactory(
@@ -88,6 +86,33 @@ internal class AsrPushPcmEngineFactory(
         return create(request)
     }
 
+    fun create(request: ProviderEngineRequest): StreamingAsrEngine {
+        val provider = AsrProviderRegistry.findById(request.providerId)
+            ?: error("Unknown ASR provider: ${request.providerId}")
+        return create(request, provider)
+    }
+
+    fun create(request: ProviderEngineRequest, provider: AsrProvider): StreamingAsrEngine {
+        if (provider.descriptor.id != request.providerId) {
+            error("Provider '${provider.descriptor.id}' does not match request '${request.providerId}'")
+        }
+        return provider.createStreamingEngine(request.copy(externalPcm = true))
+            ?: error("Provider '${request.providerId}' has no Push PCM engine")
+    }
+
+    fun createOrNull(request: ProviderEngineRequest): StreamingAsrEngine? {
+        val provider = AsrProviderRegistry.findById(request.providerId) ?: return null
+        return createOrNull(request, provider)
+    }
+
+    fun createOrNull(request: ProviderEngineRequest, provider: AsrProvider): StreamingAsrEngine? {
+        if (provider.descriptor.id != request.providerId) return null
+        if (!checkAsrProviderAvailability(provider, request.context, request.config).isUsable) {
+            return null
+        }
+        return provider.createStreamingEngine(request.copy(externalPcm = true))
+    }
+
     fun create(
         context: Context,
         scope: CoroutineScope,
@@ -99,7 +124,8 @@ internal class AsrPushPcmEngineFactory(
         source: AsrEngineConstructionSource = AsrEngineConstructionSource.ExternalIntegration,
         onRequestDuration: ((Long) -> Unit)? = null,
         applyAudioPreprocess: Boolean = true,
-        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null
     ): StreamingAsrEngine = create(
         AsrPushPcmEngineRequest(
             context = context,
@@ -112,7 +138,8 @@ internal class AsrPushPcmEngineFactory(
             source = source,
             onRequestDuration = onRequestDuration,
             applyAudioPreprocess = applyAudioPreprocess,
-            modelOverride = modelOverride
+            modelOverride = modelOverride,
+            siliconFlowServiceModeOverride = siliconFlowServiceModeOverride
         )
     )
 
@@ -127,7 +154,8 @@ internal class AsrPushPcmEngineFactory(
         source: AsrEngineConstructionSource = AsrEngineConstructionSource.ExternalIntegration,
         onRequestDuration: ((Long) -> Unit)? = null,
         applyAudioPreprocess: Boolean = true,
-        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null
     ): StreamingAsrEngine? = createOrNull(
         AsrPushPcmEngineRequest(
             context = context,
@@ -140,7 +168,8 @@ internal class AsrPushPcmEngineFactory(
             source = source,
             onRequestDuration = onRequestDuration,
             applyAudioPreprocess = applyAudioPreprocess,
-            modelOverride = modelOverride
+            modelOverride = modelOverride,
+            siliconFlowServiceModeOverride = siliconFlowServiceModeOverride
         )
     )
 
@@ -165,6 +194,25 @@ internal class AsrPushPcmEngineFactory(
             constructorKey = constructorKeyFor(resolution),
             wrappedFileRecognizerKey = wrappedFileRecognizerKeyFor(resolution)
         )
+    }
+
+    fun resolvePlan(
+        providerId: ProviderId,
+        invocationMode: AsrEngineInvocationMode,
+        preferences: AsrEngineModePreferences,
+        source: AsrEngineConstructionSource = AsrEngineConstructionSource.ExternalIntegration
+    ): AsrPushPcmEnginePlan? {
+        require(invocationMode.consumesPushedPcm) {
+            "$invocationMode is outside Push PCM factory scope"
+        }
+        val provider = AsrProviderRegistry.findById(providerId) ?: return null
+        val vendor = when (provider.descriptor.source) {
+            ProviderSource.NATIVE_BUILTIN,
+            ProviderSource.LEGACY_ONLINE -> LegacyVendorIdMapper.legacyVendorFor(providerId)
+            ProviderSource.JS_BUILTIN,
+            ProviderSource.JS_USER -> null
+        } ?: return null
+        return resolvePlan(vendor, invocationMode, preferences, source)
     }
 
     private fun constructorKeyFor(
@@ -203,38 +251,31 @@ internal class AsrPushPcmEngineFactory(
     private fun streamConstructorKeyFor(
         vendor: AsrVendor
     ): AsrPushPcmEngineConstructorKey = when (vendor) {
-        AsrVendor.Volc -> AsrPushPcmEngineConstructorKey.VolcStream
-        AsrVendor.ElevenLabs -> AsrPushPcmEngineConstructorKey.ElevenLabsStream
-        AsrVendor.OpenAI -> AsrPushPcmEngineConstructorKey.OpenAiRealtime
-        AsrVendor.DashScope -> AsrPushPcmEngineConstructorKey.DashscopeStream
-        AsrVendor.Soniox -> AsrPushPcmEngineConstructorKey.SonioxStream
-        AsrVendor.StepAudio -> AsrPushPcmEngineConstructorKey.StepAudioStream
         AsrVendor.XAsr -> AsrPushPcmEngineConstructorKey.XAsrStream
-        AsrVendor.Tencent -> AsrPushPcmEngineConstructorKey.TencentStream
-        AsrVendor.Gemini -> AsrPushPcmEngineConstructorKey.GeminiLive
         else -> error("$vendor has no Push PCM native stream engine")
     }
 
     private fun pseudoStreamConstructorKeyFor(
         vendor: AsrVendor
-    ): AsrPushPcmEngineConstructorKey = when (vendor) {
-        AsrVendor.SenseVoice -> AsrPushPcmEngineConstructorKey.SenseVoicePushPcmPseudoStream
-        AsrVendor.FireRedAsr -> AsrPushPcmEngineConstructorKey.FireRedAsrPushPcmPseudoStream
-        else -> error("$vendor has no Push PCM pseudo stream engine")
-    }
+    ): AsrPushPcmEngineConstructorKey = error("$vendor has no Push PCM pseudo stream engine")
 
     private fun isRequestAvailable(request: AsrPushPcmEngineRequest): Boolean = isPushPcmFactoryVendorAvailable(
         vendor = request.vendor,
         invocationMode = request.invocationMode,
         checkers = AsrVendorAvailabilityCheckers(
             onlineConfiguration = { checkedVendor ->
-                isOnlineAsrVendorConfigured(
-                    checkedVendor,
-                    AsrOnlineConfigurationChecks(
-                        hasSfKeys = { request.prefs.hasSfKeys() },
-                        hasVendorKeys = { request.prefs.hasVendorKeys(it) }
+                val siliconFlowMode = request.siliconFlowServiceModeOverride
+                if (checkedVendor == AsrVendor.SiliconFlow && siliconFlowMode != null) {
+                    isSiliconFlowServiceModeConfigured(request.prefs, siliconFlowMode)
+                } else {
+                    isOnlineAsrVendorConfigured(
+                        checkedVendor,
+                        AsrOnlineConfigurationChecks(
+                            hasSfKeys = { request.prefs.hasSfKeys() },
+                            hasVendorKeys = { request.prefs.hasVendorKeys(it) }
+                        )
                     )
-                )
+                }
             },
             localModelReadiness = { checkedVendor ->
                 AsrLocalVendorLifecycles.isModelReady(
@@ -277,47 +318,8 @@ internal object RealAsrPushPcmEngineConstructorTable : AsrPushPcmEngineConstruct
     ): StreamingAsrEngine = when (plan.constructorKey) {
         AsrPushPcmEngineConstructorKey.GenericFileAdapter ->
             createFileAdapter(plan, request)
-        AsrPushPcmEngineConstructorKey.VolcStream ->
-            VolcStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.ElevenLabsStream ->
-            ElevenLabsStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.OpenAiRealtime ->
-            OpenAiRealtimeAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.DashscopeStream ->
-            DashscopeStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.SonioxStream ->
-            SonioxStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.StepAudioStream ->
-            StepAudioStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.SenseVoicePushPcmPseudoStream ->
-            SenseVoicePushPcmPseudoStreamAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                request.onRequestDuration
-            )
-        AsrPushPcmEngineConstructorKey.FireRedAsrPushPcmPseudoStream ->
-            FireRedAsrPushPcmPseudoStreamAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                request.onRequestDuration
-            )
         AsrPushPcmEngineConstructorKey.XAsrStream ->
             XAsrStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
-        AsrPushPcmEngineConstructorKey.GeminiLive ->
-            GeminiLiveAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                externalPcm = true,
-                onRequestDuration = request.onRequestDuration
-            )
-        AsrPushPcmEngineConstructorKey.TencentStream ->
-            TencentStreamAsrEngine(request.context, request.scope, request.prefs, request.listener, externalPcmMode = true)
     }
 
     private fun createFileRecognizer(

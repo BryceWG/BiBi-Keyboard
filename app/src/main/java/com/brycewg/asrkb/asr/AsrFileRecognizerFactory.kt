@@ -2,6 +2,8 @@
 package com.brycewg.asrkb.asr
 
 import android.content.Context
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.ProviderEngineRequest
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.CoroutineScope
 
@@ -12,7 +14,8 @@ internal data class AsrFileRecognizerRequest(
     val listener: StreamingAsrEngine.Listener,
     val onRequestDuration: ((Long) -> Unit)? = null,
     val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
-    val nativeVoiceEditSourceText: String? = null
+    val nativeVoiceEditSourceText: String? = null,
+    val siliconFlowServiceModeOverride: SiliconFlowServiceMode? = null
 )
 
 internal enum class AsrFileRecognizerFamily {
@@ -27,57 +30,23 @@ internal enum class AsrFileRecognizerKey(
     val family: AsrFileRecognizerFamily,
     val progressiveChunkingEnabled: Boolean = true
 ) {
-    VolcFile("VolcFileAsrEngine", AsrFileRecognizerFamily.File),
-    VolcStandardFile("VolcStandardFileAsrEngine", AsrFileRecognizerFamily.File),
-    SiliconFlowFile("SiliconFlowFileAsrEngine", AsrFileRecognizerFamily.File),
-    ElevenLabsFile("ElevenLabsFileAsrEngine", AsrFileRecognizerFamily.File),
-    OpenAiFile("OpenAiFileAsrEngine", AsrFileRecognizerFamily.File),
-    OpenRouterFile("OpenRouterFileAsrEngine", AsrFileRecognizerFamily.File),
-    MiMoFile("MiMoFileAsrEngine", AsrFileRecognizerFamily.File),
-    DashscopeFile("DashscopeFileAsrEngine", AsrFileRecognizerFamily.File),
-    GeminiFile("GeminiFileAsrEngine", AsrFileRecognizerFamily.File),
-    SonioxFile("SonioxFileAsrEngine", AsrFileRecognizerFamily.File),
-    StepAudioFile("StepAudioFileAsrEngine", AsrFileRecognizerFamily.File),
-    ZhipuFile("ZhipuFileAsrEngine", AsrFileRecognizerFamily.File),
-    CohereFile("CohereFileAsrEngine", AsrFileRecognizerFamily.File),
-    SenseVoiceFile("SenseVoiceFileAsrEngine", AsrFileRecognizerFamily.LocalFile),
-    FunAsrNanoFile("FunAsrNanoFileAsrEngine", AsrFileRecognizerFamily.LocalFile),
-    Qwen3AsrFile("Qwen3AsrFileAsrEngine", AsrFileRecognizerFamily.LocalFile),
-    ParakeetFile("ParakeetFileAsrEngine", AsrFileRecognizerFamily.LocalFile),
-    GigaAmFile("GigaAmFileAsrEngine", AsrFileRecognizerFamily.LocalFile),
-    FireRedAsrFile("FireRedAsrFileAsrEngine", AsrFileRecognizerFamily.LocalFile),
-    TencentFile("TencentFileAsrEngine", AsrFileRecognizerFamily.File),
-    DeepSeekFile("DeepSeekFileAsrEngine", AsrFileRecognizerFamily.File)
+    SiliconFlowFile("SiliconFlowFileAsrEngine", AsrFileRecognizerFamily.File)
 }
 
 internal fun fileRecognizerKeyFor(
     resolution: AsrEngineModeResolution
 ): AsrFileRecognizerKey = when (resolution.vendor) {
-    AsrVendor.Volc -> when (resolution.fileEngineVariant) {
-        AsrFileEngineVariant.VolcStandard -> AsrFileRecognizerKey.VolcStandardFile
-        AsrFileEngineVariant.VolcLegacy,
-        AsrFileEngineVariant.Default -> AsrFileRecognizerKey.VolcFile
-    }
     AsrVendor.SiliconFlow -> AsrFileRecognizerKey.SiliconFlowFile
-    AsrVendor.ElevenLabs -> AsrFileRecognizerKey.ElevenLabsFile
-    AsrVendor.OpenAI -> AsrFileRecognizerKey.OpenAiFile
-    AsrVendor.OpenRouter -> AsrFileRecognizerKey.OpenRouterFile
-    AsrVendor.MiMo -> AsrFileRecognizerKey.MiMoFile
-    AsrVendor.DashScope -> AsrFileRecognizerKey.DashscopeFile
-    AsrVendor.Gemini -> AsrFileRecognizerKey.GeminiFile
-    AsrVendor.Soniox -> AsrFileRecognizerKey.SonioxFile
-    AsrVendor.StepAudio -> AsrFileRecognizerKey.StepAudioFile
-    AsrVendor.Zhipu -> AsrFileRecognizerKey.ZhipuFile
-    AsrVendor.Cohere -> AsrFileRecognizerKey.CohereFile
-    AsrVendor.SenseVoice -> AsrFileRecognizerKey.SenseVoiceFile
-    AsrVendor.FunAsrNano -> AsrFileRecognizerKey.FunAsrNanoFile
-    AsrVendor.Qwen3Asr -> AsrFileRecognizerKey.Qwen3AsrFile
-    AsrVendor.Parakeet -> AsrFileRecognizerKey.ParakeetFile
-    AsrVendor.GigaAm -> AsrFileRecognizerKey.GigaAmFile
-    AsrVendor.FireRedAsr -> AsrFileRecognizerKey.FireRedAsrFile
     AsrVendor.XAsr -> error("X-ASR has no file recognizer")
-    AsrVendor.Tencent -> AsrFileRecognizerKey.TencentFile
-    AsrVendor.DeepSeek -> AsrFileRecognizerKey.DeepSeekFile
+    else -> error("${resolution.vendor} has no legacy file recognizer")
+}
+
+internal fun createProviderFileRecognizer(request: ProviderEngineRequest): PcmBatchRecognizer? {
+    val provider = AsrProviderRegistry.findById(request.providerId) ?: return null
+    if (!checkAsrProviderAvailability(request.context, request.providerId, request.config).isUsable) {
+        return null
+    }
+    return provider.createBatchRecognizer(request)
 }
 
 internal fun interface AsrFileRecognizerConstructorTable {
@@ -92,76 +61,16 @@ internal object RealAsrFileRecognizerConstructorTable : AsrFileRecognizerConstru
         key: AsrFileRecognizerKey,
         request: AsrFileRecognizerRequest
     ): PcmBatchRecognizer = when (key) {
-        AsrFileRecognizerKey.VolcFile ->
-            VolcFileAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                request.onRequestDuration,
-                modelIdOverride = request.modelOverride.volcAsrModel
-            )
-        AsrFileRecognizerKey.VolcStandardFile ->
-            VolcStandardFileAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                request.onRequestDuration,
-                modelIdOverride = request.modelOverride.volcAsrModel
-            )
         AsrFileRecognizerKey.SiliconFlowFile ->
-            SiliconFlowFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.ElevenLabsFile ->
-            ElevenLabsFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.OpenAiFile ->
-            OpenAiFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.OpenRouterFile ->
-            OpenRouterFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.MiMoFile ->
-            MiMoFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.DashscopeFile ->
-            DashscopeFileAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                request.onRequestDuration,
-                modelIdOverride = request.modelOverride.dashAsrModel
+            SiliconFlowFileAsrEngine(
+                context = request.context,
+                scope = request.scope,
+                prefs = request.prefs,
+                listener = request.listener,
+                onRequestDuration = request.onRequestDuration,
+                httpClient = null,
+                serviceModeOverride = request.siliconFlowServiceModeOverride
             )
-        AsrFileRecognizerKey.GeminiFile ->
-            GeminiFileAsrEngine(
-                request.context,
-                request.scope,
-                request.prefs,
-                request.listener,
-                request.onRequestDuration,
-                nativeVoiceEditSourceText = request.nativeVoiceEditSourceText
-            )
-        AsrFileRecognizerKey.SonioxFile ->
-            SonioxFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.StepAudioFile ->
-            StepAudioFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.ZhipuFile ->
-            ZhipuFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.CohereFile ->
-            CohereFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.SenseVoiceFile ->
-            SenseVoiceFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.FunAsrNanoFile ->
-            FunAsrNanoFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.Qwen3AsrFile ->
-            Qwen3AsrFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.ParakeetFile ->
-            ParakeetFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.GigaAmFile ->
-            GigaAmFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.FireRedAsrFile ->
-            FireRedAsrFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.TencentFile ->
-            TencentFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
-        AsrFileRecognizerKey.DeepSeekFile ->
-            DeepSeekFileAsrEngine(request.context, request.scope, request.prefs, request.listener, request.onRequestDuration)
     }
 }
 
@@ -178,7 +87,8 @@ internal fun AsrDirectMicrophoneEngineRequest.toFileRecognizerRequest(): AsrFile
     listener = listener,
     onRequestDuration = onRequestDuration,
     modelOverride = modelOverride,
-    nativeVoiceEditSourceText = nativeVoiceEditSourceText
+    nativeVoiceEditSourceText = nativeVoiceEditSourceText,
+    siliconFlowServiceModeOverride = siliconFlowServiceModeOverride
 )
 
 internal fun AsrPushPcmEngineRequest.toFileRecognizerRequest(): AsrFileRecognizerRequest = AsrFileRecognizerRequest(
@@ -187,5 +97,7 @@ internal fun AsrPushPcmEngineRequest.toFileRecognizerRequest(): AsrFileRecognize
     prefs = prefs,
     listener = listener,
     onRequestDuration = onRequestDuration,
-    modelOverride = modelOverride
+    modelOverride = modelOverride,
+    nativeVoiceEditSourceText = nativeVoiceEditSourceText,
+    siliconFlowServiceModeOverride = siliconFlowServiceModeOverride
 )

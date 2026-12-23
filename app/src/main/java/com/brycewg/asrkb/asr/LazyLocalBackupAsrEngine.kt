@@ -6,9 +6,15 @@ import android.media.AudioFormat
 import android.os.SystemClock
 import android.util.Log
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderHotword
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.getAsrRuntimeStatsSnapshotOrNull
 import java.io.ByteArrayOutputStream
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -24,6 +30,14 @@ internal interface BackupAsrStatusListener {
     fun onBackupAsrLoading(backupVendor: AsrVendor) { /* default no-op */ }
 
     fun onBackupAsrRecognizing(backupVendor: AsrVendor) { /* default no-op */ }
+
+    fun onBackupAsrLoadingForProvider(backupProviderId: ProviderId) {
+        LegacyVendorIdMapper.legacyVendorFor(backupProviderId)?.let { onBackupAsrLoading(it) }
+    }
+
+    fun onBackupAsrRecognizingForProvider(backupProviderId: ProviderId) {
+        LegacyVendorIdMapper.legacyVendorFor(backupProviderId)?.let { onBackupAsrRecognizing(it) }
+    }
 }
 
 internal data class LazyLocalBackupAsrEngineHooks(
@@ -60,8 +74,8 @@ internal class LazyLocalBackupAsrEngine(
     private val scope: CoroutineScope,
     private val prefs: Prefs,
     private val listener: StreamingAsrEngine.Listener,
-    override val primaryVendor: AsrVendor,
-    override val backupVendor: AsrVendor,
+    override val primaryVendor: AsrVendor?,
+    override val backupVendor: AsrVendor?,
     private val onPrimaryRequestDuration: ((Long) -> Unit)? = null,
     private val onBackupRequestDuration: ((Long) -> Unit)? = null,
     private val backupRequestDurationHolder: AtomicReference<Long?> = AtomicReference(null),
@@ -70,19 +84,14 @@ internal class LazyLocalBackupAsrEngine(
     private val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
     private val maxBufferedPcmBytes: Int = defaultMaxBufferedPcmBytes(),
     private val probabilityBuffer: VadProbabilityStream = VadProbabilityStream(context, SAMPLE_RATE),
-    private val hooks: LazyLocalBackupAsrEngineHooks = realHooks(
-        context = context,
-        scope = scope,
-        prefs = prefs,
-        primaryVendor = primaryVendor,
-        backupVendor = backupVendor,
-        onPrimaryRequestDuration = onPrimaryRequestDuration,
-        onBackupRequestDuration = onBackupRequestDuration,
-        backupRequestDurationHolder = backupRequestDurationHolder,
-        modePreferences = modePreferences,
-        modelOverride = modelOverride,
-        probabilityBuffer = probabilityBuffer
-    )
+    private val primarySiliconFlowServiceMode: SiliconFlowServiceMode? = null,
+    private val primaryLeg: AsrParallelLeg? = null,
+    private val backupLeg: AsrParallelLeg? = null,
+    private val providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
+    private val providerLanguage: String? = null,
+    private val providerSessionId: String? = null,
+    private val providerHotwords: List<ProviderHotword> = emptyList(),
+    hooks: LazyLocalBackupAsrEngineHooks? = null
 ) : BackupAwareAsrEngine,
     ExternalPcmConsumer,
     VadPcmConsumer,
@@ -100,6 +109,26 @@ internal class LazyLocalBackupAsrEngine(
 
     override val backupStrategy: AsrParallelEngineDecision =
         AsrParallelEngineDecision.UseLazyLocalBackup
+
+    private val resolvedPrimaryLeg: AsrParallelLeg = primaryLeg
+        ?: legacyParallelLeg(
+            primaryVendor ?: error("Missing primary vendor for lazy backup engine"),
+            primarySiliconFlowServiceMode
+        )
+
+    private val resolvedBackupLeg: AsrParallelLeg = backupLeg
+        ?: backupVendor?.let { legacyParallelLeg(it) }
+        ?: error("Lazy local backup engine requires a backup leg")
+
+    override val primaryProviderId: String
+        get() = resolvedPrimaryLeg.recordId
+
+    override val backupProviderId: String
+        get() = resolvedBackupLeg.recordId
+
+    private val providerSessionIdValue: String = providerSessionId ?: UUID.randomUUID().toString()
+
+    internal var forceProviderBatch: Boolean = false
 
     override val primaryStreamingForSwitchPlan: Boolean
         get() = isPrimaryStreamingForSwitchPlan()
@@ -135,6 +164,18 @@ internal class LazyLocalBackupAsrEngine(
         onError = ::deliverErrorFromCoordinator
     )
 
+    @Volatile private var primaryRequestDurationMs: Long? = null
+
+    @Volatile private var lastFinalDurationMs: Long? = null
+
+    @Volatile private var lastFinalProcessingMs: Long? = null
+
+    private val resolvedHooks: LazyLocalBackupAsrEngineHooks = hooks ?: buildRealHooks()
+
+    override fun lastFinalRequestDurationMs(): Long? = lastFinalDurationMs
+
+    override fun lastFinalProcessingDurationMs(): Long? = lastFinalProcessingMs
+
     private var audioJob: Job? = null
     private var emptyAudioCheckJob: Job? = null
     private var backupStartJob: Job? = null
@@ -169,11 +210,14 @@ internal class LazyLocalBackupAsrEngine(
         backupTriggered.set(false)
         backupFed.set(false)
         residencySessionFinished.set(false)
-        hooks.residencyManager.onSessionStarted()
+        resolvedHooks.residencyManager.onSessionStarted()
         stoppedNotified = false
         lastBackupStatus = null
         audioBytes.set(0L)
+        primaryRequestDurationMs = null
         backupRequestDurationHolder.set(null)
+        lastFinalDurationMs = null
+        lastFinalProcessingMs = null
         externalVadInputLeveler.reset()
         synchronized(pcmLock) {
             pcmBuffer.reset()
@@ -186,9 +230,9 @@ internal class LazyLocalBackupAsrEngine(
             0L
         }
 
-        val networkGateEvent = hooks.primaryNetworkGateEvent()
+        val networkGateEvent = resolvedHooks.primaryNetworkGateEvent()
         primaryEngine = if (networkGateEvent == null) {
-            hooks.createPrimaryEngine(primaryListener)
+            resolvedHooks.createPrimaryEngine(primaryListener)
         } else {
             null
         }
@@ -482,7 +526,7 @@ internal class LazyLocalBackupAsrEngine(
             pcmBuffer.toByteArray()
         }
         if (pcm.isEmpty()) return null
-        val processed = hooks.processBufferedPcm(pcm)
+        val processed = resolvedHooks.processBufferedPcm(pcm)
         if (processed.droppedAsEmptyAudio) {
             skipEmptySession()
             return null
@@ -495,7 +539,10 @@ internal class LazyLocalBackupAsrEngine(
             !terminalCoordinator.terminalDelivered && backupTriggered.compareAndSet(false, true)
         }
         if (!shouldStart) return
-        Log.d(TAG, "Trigger lazy local backup: reason=$reason vendor=$backupVendor")
+        Log.d(
+            TAG,
+            "Trigger lazy local backup: reason=$reason provider=${resolvedBackupLeg.recordId} vendor=$backupVendor"
+        )
         notifyBackupLoading()
         var backupLoadStartUptimeMs = 0L
         var backupLoadRecorded = false
@@ -524,7 +571,7 @@ internal class LazyLocalBackupAsrEngine(
                 false
             } else {
                 try {
-                    hooks.preloadBackupVendor(request)
+                    resolvedHooks.preloadBackupVendor(request)
                 } catch (t: Throwable) {
                     Log.e(TAG, "backup preload failed", t)
                     false
@@ -535,11 +582,12 @@ internal class LazyLocalBackupAsrEngine(
             onTerminal(Source.BACKUP, Terminal.Error("backup preload failed"))
             return
         }
-        hooks.residencyManager.onBackupUsed(
+        resolvedHooks.residencyManager.onBackupUsed(
+            primaryProviderId = resolvedPrimaryLeg.recordId,
             primaryVendor = primaryVendor,
-            mode = hooks.localBackupResidency()
+            mode = resolvedHooks.localBackupResidency()
         )
-        if (hooks.isBackupReady()) {
+        if (resolvedHooks.isBackupReady()) {
             if (!backupLoadRecorded) {
                 backupLoadRecorded = true
                 recordBackupLoadDuration(backupLoadStartUptimeMs)
@@ -555,7 +603,7 @@ internal class LazyLocalBackupAsrEngine(
         if (doneUptimeMs < startUptimeMs) return
         try {
             prefs.recordAsrRuntimeLoad(
-                vendor = backupVendor,
+                vendorId = resolvedBackupLeg.recordId,
                 loadMs = (doneUptimeMs - startUptimeMs).coerceAtLeast(1L)
             )
         } catch (t: Throwable) {
@@ -575,7 +623,7 @@ internal class LazyLocalBackupAsrEngine(
         if (synchronized(stateLock) { emptyAudioGate.awaitingDecision }) return
         if (!backupTriggered.get()) return
         if (!backupFed.compareAndSet(false, true)) return
-        val ready = forceReady || hooks.isBackupReady()
+        val ready = forceReady || resolvedHooks.isBackupReady()
         if (!ready) {
             backupFed.set(false)
             return
@@ -587,7 +635,7 @@ internal class LazyLocalBackupAsrEngine(
             return
         }
         val engine = try {
-            hooks.createBackupEngine(backupListener)
+            resolvedHooks.createBackupEngine(backupListener)
         } catch (t: Throwable) {
             Log.e(TAG, "backup create failed", t)
             null
@@ -613,7 +661,7 @@ internal class LazyLocalBackupAsrEngine(
     private fun scheduleBackupSwitchPlan() {
         if (terminalCoordinator.terminalDelivered) return
         cancelBackupPlanJobs()
-        val plan = hooks.backupSwitchPlan(
+        val plan = resolvedHooks.backupSwitchPlan(
             audioMsFromBytes(audioBytes.get()),
             isPrimaryStreamingForSwitchPlan(),
             (primaryEngine as? ProgressiveRetryStatusOwner)?.peekPendingRetryCount() ?: 0
@@ -735,8 +783,17 @@ internal class LazyLocalBackupAsrEngine(
         text: String,
         source: AsrBackupArbitrationSource
     ) {
-        if (source == AsrBackupArbitrationSource.Backup) {
-            backupRequestDurationHolder.get()?.let { onBackupRequestDuration?.invoke(it) }
+        val fromBackup = source == AsrBackupArbitrationSource.Backup
+        val processingDurationMs = if (fromBackup) {
+            backupRequestDurationHolder.get()
+        } else {
+            primaryRequestDurationMs
+        }
+        val sourceEngine = if (fromBackup) backupEngine else primaryEngine
+        lastFinalProcessingMs = processingDurationMs
+        lastFinalDurationMs = resolveMeasuredRequestDurationMsOrCallback(sourceEngine, processingDurationMs)
+        if (fromBackup) {
+            processingDurationMs?.let { onBackupRequestDuration?.invoke(it) }
         }
         cancelBackupPlanJobs()
         try {
@@ -773,7 +830,7 @@ internal class LazyLocalBackupAsrEngine(
         if (lastBackupStatus == "loading") return
         lastBackupStatus = "loading"
         try {
-            (listener as? BackupAsrStatusListener)?.onBackupAsrLoading(backupVendor)
+            (listener as? BackupAsrStatusListener)?.onBackupAsrLoadingForProvider(resolvedBackupLeg.providerId)
         } catch (t: Throwable) {
             Log.w(TAG, "notify backup loading failed", t)
         }
@@ -783,7 +840,7 @@ internal class LazyLocalBackupAsrEngine(
         if (lastBackupStatus == "recognizing") return
         lastBackupStatus = "recognizing"
         try {
-            (listener as? BackupAsrStatusListener)?.onBackupAsrRecognizing(backupVendor)
+            (listener as? BackupAsrStatusListener)?.onBackupAsrRecognizingForProvider(resolvedBackupLeg.providerId)
         } catch (t: Throwable) {
             Log.w(TAG, "notify backup recognizing failed", t)
         }
@@ -853,9 +910,10 @@ internal class LazyLocalBackupAsrEngine(
 
     private fun finishResidencySession() {
         if (!residencySessionFinished.compareAndSet(false, true)) return
-        hooks.residencyManager.onSessionFinished(
+        resolvedHooks.residencyManager.onSessionFinished(
+            primaryProviderId = resolvedPrimaryLeg.recordId,
             primaryVendor = primaryVendor,
-            mode = hooks.localBackupResidency()
+            mode = resolvedHooks.localBackupResidency()
         )
     }
 
@@ -918,106 +976,167 @@ internal class LazyLocalBackupAsrEngine(
                 1_000L
             return bytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         }
+    }
 
-        private fun realHooks(
-            context: Context,
-            scope: CoroutineScope,
-            prefs: Prefs,
-            primaryVendor: AsrVendor,
-            backupVendor: AsrVendor,
-            onPrimaryRequestDuration: ((Long) -> Unit)?,
-            onBackupRequestDuration: ((Long) -> Unit)?,
-            backupRequestDurationHolder: AtomicReference<Long?>,
-            modePreferences: AsrEngineModePreferences,
-            modelOverride: AsrRequestModelOverride,
-            probabilityBuffer: VadProbabilityStream
-        ): LazyLocalBackupAsrEngineHooks {
-            val pushPcmFactory = AsrPushPcmEngineFactory()
-            return LazyLocalBackupAsrEngineHooks(
-                onBackupRequestDuration = onBackupRequestDuration,
-                createPrimaryEngine = { engineListener ->
-                    pushPcmFactory.createOrNull(
+    private fun buildRealHooks(): LazyLocalBackupAsrEngineHooks {
+        val pushPcmFactory = AsrPushPcmEngineFactory()
+        val primaryDurationCallback: (Long) -> Unit = { ms ->
+            if (!terminalCoordinator.terminalDelivered) {
+                primaryRequestDurationMs = ms
+                onPrimaryRequestDuration?.invoke(ms)
+            }
+        }
+        return LazyLocalBackupAsrEngineHooks(
+            onBackupRequestDuration = onBackupRequestDuration,
+            createPrimaryEngine = primaryEngine@{ engineListener ->
+                val leg = resolvedPrimaryLeg
+                val vendor = leg.vendor
+                if (vendor != null) {
+                    return@primaryEngine pushPcmFactory.createOrNull(
                         context = context,
                         scope = scope,
                         prefs = prefs,
                         listener = engineListener,
-                        vendor = primaryVendor,
+                        vendor = vendor,
                         invocationMode = AsrEngineInvocationMode.ParallelPrimary,
                         preferences = modePreferences,
                         source = AsrEngineConstructionSource.App,
-                        onRequestDuration = onPrimaryRequestDuration,
+                        onRequestDuration = primaryDurationCallback,
                         applyAudioPreprocess = true,
-                        modelOverride = modelOverride
+                        modelOverride = modelOverride,
+                        siliconFlowServiceModeOverride = leg.siliconFlowServiceMode
                     )
-                },
-                createBackupEngine = { engineListener ->
-                    pushPcmFactory.createOrNull(
+                }
+                val provider = leg.provider ?: return@primaryEngine null
+                if (leg.providerId != provider.descriptor.id) return@primaryEngine null
+                val request = buildProviderEngineRequest(
+                    providerId = leg.providerId,
+                    context = context,
+                    scope = scope,
+                    listener = engineListener,
+                    source = providerRequestSource,
+                    sessionId = providerSessionIdValue,
+                    language = providerLanguage,
+                    hotwords = providerHotwords,
+                    onRequestDuration = primaryDurationCallback,
+                    modelOverride = modelOverride.providerModelOverrideFor(leg.providerId),
+                    isBackup = false,
+                    externalPcm = true,
+                    applyAudioPreprocess = true,
+                    forceBatch = forceProviderBatch
+                )
+                try {
+                    pushPcmFactory.createOrNull(request, provider)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Failed to construct provider primary engine ${leg.providerId}", t)
+                    null
+                }
+            },
+            createBackupEngine = backupEngine@{ engineListener ->
+                val leg = resolvedBackupLeg
+                val vendor = leg.vendor
+                if (vendor != null) {
+                    return@backupEngine pushPcmFactory.createOrNull(
                         context = context,
                         scope = scope,
                         prefs = prefs,
                         listener = engineListener,
-                        vendor = backupVendor,
+                        vendor = vendor,
                         invocationMode = AsrEngineInvocationMode.ParallelBackup,
                         preferences = modePreferences,
                         source = AsrEngineConstructionSource.App,
-                        onRequestDuration = { ms -> backupRequestDurationHolder.set(ms) },
+                        onRequestDuration = { ms ->
+                            if (!terminalCoordinator.terminalDelivered) {
+                                backupRequestDurationHolder.set(ms)
+                            }
+                        },
                         applyAudioPreprocess = false,
                         modelOverride = modelOverride
                     )
-                },
-                preloadBackupVendor = { request ->
-                    AsrLocalVendorLifecycles.preload(backupVendor, request)
-                },
-                isBackupReady = {
-                    AsrLocalVendorLifecycles.isReady(backupVendor)
-                },
-                processBufferedPcm = { pcm ->
-                    // 备用引擎在停录后一次性接收整段缓冲，人声过滤在这里完成。
-                    // backup adapter 以 applyAudioPreprocess=false 构造，避免重复处理。
-                    RecordedAudioVoiceFilter.processIfEnabled(
-                        context = context,
-                        prefs = prefs,
-                        pcm = pcm,
-                        sampleRate = SAMPLE_RATE,
-                        chunkMillis = CHUNK_MS,
-                        probabilities = probabilityBuffer.snapshot(0, pcm.size.toLong()),
-                        emptyAudioHandledBySession = true
-                    )
-                },
-                primaryNetworkGateEvent = {
-                    AsrPrimaryNetworkGate.preflightEvent(
-                        primaryVendor = primaryVendor,
-                        networkAvailable = AsrPrimaryNetworkGate.isNetworkAvailable(context),
-                        message = context.getString(R.string.asr_error_network_unavailable)
-                    )
-                },
-                backupSwitchPlan = { audioMs, primaryStreaming, pendingRetryCount ->
-                    val sensitivityTier = try {
-                        prefs.backupAsrTimeoutSensitivity
-                    } catch (_: Throwable) {
-                        1
-                    }
-                    AsrTimeoutCalculator.calculateBackupSwitchPlan(
-                        audioMs = audioMs,
-                        primaryVendor = primaryVendor,
-                        primaryStreaming = primaryStreaming,
-                        backupStrategy = AsrParallelEngineDecision.UseLazyLocalBackup,
-                        primaryStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(
-                            primaryVendor,
-                            audioMs
-                        ),
-                        backupStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(
-                            backupVendor,
-                            audioMs
-                        ),
-                        sensitivityTier = sensitivityTier,
-                        pendingRetryCount = pendingRetryCount
-                    )
-                },
-                residencyManager = LocalBackupResidencyManagers.forVendor(backupVendor),
-                localBackupResidency = { prefs.backupAsrLocalResidency }
-            )
-        }
+                }
+                val provider = leg.provider ?: return@backupEngine null
+                if (leg.providerId != provider.descriptor.id) return@backupEngine null
+                val request = buildProviderEngineRequest(
+                    providerId = leg.providerId,
+                    context = context,
+                    scope = scope,
+                    listener = engineListener,
+                    source = providerRequestSource,
+                    sessionId = providerSessionIdValue,
+                    language = providerLanguage,
+                    hotwords = providerHotwords,
+                    onRequestDuration = { ms ->
+                        if (!terminalCoordinator.terminalDelivered) {
+                            backupRequestDurationHolder.set(ms)
+                        }
+                    },
+                    modelOverride = modelOverride.providerModelOverrideFor(leg.providerId),
+                    isBackup = true,
+                    externalPcm = true,
+                    applyAudioPreprocess = false,
+                    forceBatch = true
+                )
+                try {
+                    pushPcmFactory.createOrNull(request, provider)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Failed to construct provider backup engine ${leg.providerId}", t)
+                    null
+                }
+            },
+            preloadBackupVendor = { request ->
+                AsrLocalVendorLifecycles.preload(resolvedBackupLeg.providerId, request)
+            },
+            isBackupReady = {
+                AsrLocalVendorLifecycles.isReady(resolvedBackupLeg.providerId)
+            },
+            processBufferedPcm = { pcm ->
+                // 备用引擎在停录后一次性接收整段缓冲，人声过滤在这里完成。
+                // backup adapter 以 applyAudioPreprocess=false 构造，避免重复处理。
+                RecordedAudioVoiceFilter.processIfEnabled(
+                    context = context,
+                    prefs = prefs,
+                    pcm = pcm,
+                    sampleRate = SAMPLE_RATE,
+                    chunkMillis = CHUNK_MS,
+                    probabilities = probabilityBuffer.snapshot(0, pcm.size.toLong()),
+                    emptyAudioHandledBySession = true
+                )
+            },
+            primaryNetworkGateEvent = {
+                AsrPrimaryNetworkGate.preflightEvent(
+                    primaryVendor = primaryVendor,
+                    networkAvailable = AsrPrimaryNetworkGate.isNetworkAvailable(context),
+                    message = context.getString(R.string.asr_error_network_unavailable),
+                    primaryIsLocal = resolvedPrimaryLeg.isLocalProvider
+                )
+            },
+            backupSwitchPlan = { audioMs, primaryStreaming, pendingRetryCount ->
+                val sensitivityTier = try {
+                    prefs.backupAsrTimeoutSensitivity
+                } catch (_: Throwable) {
+                    1
+                }
+                AsrTimeoutCalculator.calculateBackupSwitchPlan(
+                    audioMs = audioMs,
+                    primaryVendor = primaryVendor,
+                    primaryStreaming = primaryStreaming,
+                    backupStrategy = AsrParallelEngineDecision.UseLazyLocalBackup,
+                    primaryStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(
+                        resolvedPrimaryLeg.recordId,
+                        audioMs
+                    ),
+                    backupStatsSnapshot = prefs.getAsrRuntimeStatsSnapshotOrNull(
+                        resolvedBackupLeg.recordId,
+                        audioMs
+                    ),
+                    sensitivityTier = sensitivityTier,
+                    pendingRetryCount = pendingRetryCount,
+                    primaryProviderId = resolvedPrimaryLeg.providerId
+                )
+            },
+            residencyManager = LocalBackupResidencyManagers.forProvider(resolvedBackupLeg.providerId),
+            localBackupResidency = { prefs.backupAsrLocalResidency }
+        )
     }
 }
 

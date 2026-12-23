@@ -2,29 +2,35 @@
 package com.brycewg.asrkb.asr
 
 import android.content.Context
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.ProviderHotword
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderRequestSource
+import com.brycewg.asrkb.asr.provider.resolveAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.supportsBackupJsExecution
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.CoroutineScope
 
-internal data class AsrParallelEngineRequest(
-    val context: Context,
-    val scope: CoroutineScope,
-    val prefs: Prefs,
-    val listener: StreamingAsrEngine.Listener,
-    val primaryVendor: AsrVendor,
-    val backupVendor: AsrVendor,
-    val externalPcmInput: Boolean = false,
-    val modePreferences: AsrEngineModePreferences = prefs.asrEngineModePreferencesSnapshot(),
-    val onPrimaryRequestDuration: ((Long) -> Unit)? = null,
-    val onBackupRequestDuration: ((Long) -> Unit)? = null,
-    val modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
-)
-
 internal data class AsrParallelEnginePlan(
     val decision: AsrParallelEngineDecision,
-    val primaryVendor: AsrVendor,
-    val backupVendor: AsrVendor,
-    val externalPcmInput: Boolean
+    val primaryVendor: AsrVendor?,
+    val backupVendor: AsrVendor?,
+    val externalPcmInput: Boolean,
+    val primarySiliconFlowServiceMode: SiliconFlowServiceMode? = null,
+    val backupSiliconFlowServiceMode: SiliconFlowServiceMode? = null,
+    val primaryLeg: AsrParallelLeg? = null,
+    val backupLeg: AsrParallelLeg? = null
 ) {
+    val primaryProviderId: String
+        get() = (primaryLeg ?: primaryVendor?.let { legacyParallelLeg(it, primarySiliconFlowServiceMode) })
+            ?.recordId
+            .orEmpty()
+
+    val backupProviderId: String
+        get() = (backupLeg ?: backupVendor?.let { legacyParallelLeg(it, backupSiliconFlowServiceMode) })
+            ?.recordId
+            .orEmpty()
+
     val shouldUseParallel: Boolean
         get() = decision == AsrParallelEngineDecision.UseParallel
 
@@ -52,41 +58,45 @@ internal class AsrParallelEngineFactory(
     private val constructors: AsrParallelEngineConstructorTable =
         RealAsrParallelEngineConstructorTable
 ) {
-    fun createOrNull(request: AsrParallelEngineRequest): StreamingAsrEngine? {
-        val plan = resolvePlan(request)
-        return createPlanned(plan) {
-            when (plan.decision) {
-                AsrParallelEngineDecision.UseParallel -> ParallelAsrEngine(
-                    context = request.context,
-                    scope = request.scope,
-                    prefs = request.prefs,
-                    listener = request.listener,
-                    primaryVendor = plan.primaryVendor,
-                    backupVendor = plan.backupVendor,
-                    onPrimaryRequestDuration = request.onPrimaryRequestDuration,
-                    onBackupRequestDuration = request.onBackupRequestDuration,
-                    externalPcmInput = plan.externalPcmInput
-                ).also {
-                    it.modePreferencesOverride = request.modePreferences
-                    it.modelOverride = request.modelOverride
-                }
-                AsrParallelEngineDecision.UseLazyLocalBackup -> LazyLocalBackupAsrEngine(
-                    context = request.context,
-                    scope = request.scope,
-                    prefs = request.prefs,
-                    listener = request.listener,
-                    primaryVendor = plan.primaryVendor,
-                    backupVendor = plan.backupVendor,
-                    onPrimaryRequestDuration = request.onPrimaryRequestDuration,
-                    onBackupRequestDuration = request.onBackupRequestDuration,
-                    externalPcmInput = plan.externalPcmInput,
-                    modePreferences = request.modePreferences,
-                    modelOverride = request.modelOverride
-                )
-                AsrParallelEngineDecision.UsePrimaryOnly ->
-                    error("Primary-only plan cannot construct a backup wrapper")
-            }
-        }
+    fun createOrNull(
+        context: Context,
+        scope: CoroutineScope,
+        prefs: Prefs,
+        listener: StreamingAsrEngine.Listener,
+        primaryProviderId: ProviderId,
+        backupProviderId: ProviderId,
+        externalPcmInput: Boolean = false,
+        modePreferences: AsrEngineModePreferences = prefs.asrEngineModePreferencesSnapshot(),
+        onPrimaryRequestDuration: ((Long) -> Unit)? = null,
+        onBackupRequestDuration: ((Long) -> Unit)? = null,
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
+        providerLanguage: String? = null,
+        providerSessionId: String? = null,
+        providerHotwords: List<ProviderHotword> = emptyList()
+    ): StreamingAsrEngine? {
+        val plan = resolvePlan(
+            context = context,
+            prefs = prefs,
+            primaryProviderId = primaryProviderId,
+            backupProviderId = backupProviderId,
+            externalPcmInput = externalPcmInput
+        ) ?: return null
+        return createWithPlan(
+            plan = plan,
+            context = context,
+            scope = scope,
+            prefs = prefs,
+            listener = listener,
+            modePreferences = modePreferences,
+            onPrimaryRequestDuration = onPrimaryRequestDuration,
+            onBackupRequestDuration = onBackupRequestDuration,
+            modelOverride = modelOverride,
+            providerRequestSource = providerRequestSource,
+            providerLanguage = providerLanguage,
+            providerSessionId = providerSessionId,
+            providerHotwords = providerHotwords
+        )
     }
 
     fun createOrNull(
@@ -94,28 +104,77 @@ internal class AsrParallelEngineFactory(
         scope: CoroutineScope,
         prefs: Prefs,
         listener: StreamingAsrEngine.Listener,
-        primaryVendor: AsrVendor = prefs.asrVendor,
-        backupVendor: AsrVendor = prefs.backupAsrVendor,
+        primaryRoute: AsrEntryRoute,
+        backupRoute: AsrEntryRoute,
         externalPcmInput: Boolean = false,
         modePreferences: AsrEngineModePreferences = prefs.asrEngineModePreferencesSnapshot(),
         onPrimaryRequestDuration: ((Long) -> Unit)? = null,
         onBackupRequestDuration: ((Long) -> Unit)? = null,
-        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride()
-    ): StreamingAsrEngine? = createOrNull(
-        AsrParallelEngineRequest(
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
+        providerLanguage: String? = null,
+        providerSessionId: String? = null,
+        providerHotwords: List<ProviderHotword> = emptyList()
+    ): StreamingAsrEngine? {
+        val plan = resolvePlan(
+            context = context,
+            prefs = prefs,
+            primaryRoute = primaryRoute,
+            backupRoute = backupRoute,
+            externalPcmInput = externalPcmInput
+        ) ?: return null
+        return createWithPlan(
+            plan = plan,
             context = context,
             scope = scope,
             prefs = prefs,
             listener = listener,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor,
-            externalPcmInput = externalPcmInput,
             modePreferences = modePreferences,
             onPrimaryRequestDuration = onPrimaryRequestDuration,
             onBackupRequestDuration = onBackupRequestDuration,
-            modelOverride = modelOverride
+            modelOverride = modelOverride,
+            providerRequestSource = providerRequestSource,
+            providerLanguage = providerLanguage,
+            providerSessionId = providerSessionId,
+            providerHotwords = providerHotwords
         )
-    )
+    }
+
+    /** Constructs a wrapper from a plan resolved once by the caller (e.g. re-recognition preflight). */
+    fun createOrNull(
+        plan: AsrParallelEnginePlan,
+        context: Context,
+        scope: CoroutineScope,
+        prefs: Prefs,
+        listener: StreamingAsrEngine.Listener,
+        modePreferences: AsrEngineModePreferences,
+        onPrimaryRequestDuration: ((Long) -> Unit)? = null,
+        onBackupRequestDuration: ((Long) -> Unit)? = null,
+        modelOverride: AsrRequestModelOverride = AsrRequestModelOverride(),
+        providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
+        providerLanguage: String? = null,
+        providerSessionId: String? = null,
+        providerHotwords: List<ProviderHotword> = emptyList(),
+        forceBatch: Boolean = false
+    ): StreamingAsrEngine? {
+        if (!plan.shouldUseBackupWrapper) return null
+        return createWithPlan(
+            plan = plan,
+            context = context,
+            scope = scope,
+            prefs = prefs,
+            listener = listener,
+            modePreferences = modePreferences,
+            onPrimaryRequestDuration = onPrimaryRequestDuration,
+            onBackupRequestDuration = onBackupRequestDuration,
+            modelOverride = modelOverride,
+            providerRequestSource = providerRequestSource,
+            providerLanguage = providerLanguage,
+            providerSessionId = providerSessionId,
+            providerHotwords = providerHotwords,
+            forceBatch = forceBatch
+        )
+    }
 
     fun createPlanned(
         plan: AsrParallelEnginePlan,
@@ -125,31 +184,50 @@ internal class AsrParallelEngineFactory(
         return constructors.create(plan, engineFactory)
     }
 
-    fun resolvePlan(request: AsrParallelEngineRequest): AsrParallelEnginePlan = resolvePlan(
-        context = request.context,
-        prefs = request.prefs,
-        primaryVendor = request.primaryVendor,
-        backupVendor = request.backupVendor,
-        externalPcmInput = request.externalPcmInput
-    )
-
     fun resolvePlan(
         context: Context,
         prefs: Prefs,
-        primaryVendor: AsrVendor,
-        backupVendor: AsrVendor,
+        primaryProviderId: ProviderId,
+        backupProviderId: ProviderId,
         externalPcmInput: Boolean = false
-    ): AsrParallelEnginePlan = planFor(
-        primaryVendor = primaryVendor,
-        backupVendor = backupVendor,
-        externalPcmInput = externalPcmInput,
-        decision = resolveBackupAsrDecision(
+    ): AsrParallelEnginePlan? {
+        val primaryRoute = resolveAsrEntryRoute(prefs, primaryProviderId)
+        val backupRoute = resolveAsrEntryRoute(prefs, backupProviderId)
+        return resolvePlan(
             context = context,
             prefs = prefs,
-            primaryVendor = primaryVendor,
-            backupVendor = backupVendor
+            primaryRoute = primaryRoute,
+            backupRoute = backupRoute,
+            externalPcmInput = externalPcmInput
         )
-    )
+    }
+
+    /**
+     * Plans backup execution from session-locked routes. Provider instances are carried in the
+     * legs so construction never resolves them again from the mutable registry.
+     */
+    fun resolvePlan(
+        context: Context,
+        prefs: Prefs,
+        primaryRoute: AsrEntryRoute,
+        backupRoute: AsrEntryRoute,
+        externalPcmInput: Boolean = false
+    ): AsrParallelEnginePlan? {
+        val primaryLeg = primaryRoute.toParallelLegOrNull() ?: return null
+        val backupLeg = backupRoute.toParallelLegOrNull()
+        val decision = resolveProviderBackupDecision(
+            context = context,
+            prefs = prefs,
+            primaryLeg = primaryLeg,
+            backupLeg = backupLeg
+        )
+        return planFor(
+            primaryLeg = primaryLeg,
+            backupLeg = backupLeg,
+            externalPcmInput = externalPcmInput,
+            decision = decision
+        )
+    }
 
     fun resolvePlan(
         backupPolicyInput: AsrBackupPolicyInput,
@@ -161,16 +239,154 @@ internal class AsrParallelEngineFactory(
         decision = resolveBackupAsrDecision(backupPolicyInput)
     )
 
+    private fun createWithPlan(
+        plan: AsrParallelEnginePlan,
+        context: Context,
+        scope: CoroutineScope,
+        prefs: Prefs,
+        listener: StreamingAsrEngine.Listener,
+        modePreferences: AsrEngineModePreferences,
+        onPrimaryRequestDuration: ((Long) -> Unit)?,
+        onBackupRequestDuration: ((Long) -> Unit)?,
+        modelOverride: AsrRequestModelOverride,
+        providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
+        providerLanguage: String? = null,
+        providerSessionId: String? = null,
+        providerHotwords: List<ProviderHotword> = emptyList(),
+        forceBatch: Boolean = false
+    ): StreamingAsrEngine? = createPlanned(plan) {
+        val primaryLeg = plan.primaryLeg ?: legacyParallelLeg(
+            plan.primaryVendor ?: error("Missing primary ASR leg"),
+            plan.primarySiliconFlowServiceMode
+        )
+        val backupLeg = plan.backupLeg ?: legacyParallelLeg(
+            plan.backupVendor ?: error("Missing backup ASR leg"),
+            plan.backupSiliconFlowServiceMode
+        )
+        when (plan.decision) {
+            AsrParallelEngineDecision.UseParallel -> ParallelAsrEngine(
+                context = context,
+                scope = scope,
+                prefs = prefs,
+                listener = listener,
+                primaryLeg = primaryLeg,
+                backupLeg = backupLeg,
+                onPrimaryRequestDuration = onPrimaryRequestDuration,
+                onBackupRequestDuration = onBackupRequestDuration,
+                externalPcmInput = plan.externalPcmInput,
+                providerRequestSource = providerRequestSource,
+                providerLanguage = providerLanguage,
+                providerSessionId = providerSessionId,
+                providerHotwords = providerHotwords
+            ).also {
+                it.modePreferencesOverride = modePreferences
+                it.modelOverride = modelOverride
+                it.forceProviderBatch = forceBatch
+            }
+            AsrParallelEngineDecision.UseLazyLocalBackup -> {
+                LazyLocalBackupAsrEngine(
+                    context = context,
+                    scope = scope,
+                    prefs = prefs,
+                    listener = listener,
+                    primaryVendor = primaryLeg.vendor,
+                    backupVendor = backupLeg.vendor,
+                    onPrimaryRequestDuration = onPrimaryRequestDuration,
+                    onBackupRequestDuration = onBackupRequestDuration,
+                    externalPcmInput = plan.externalPcmInput,
+                    modePreferences = modePreferences,
+                    modelOverride = modelOverride,
+                    primaryLeg = primaryLeg,
+                    backupLeg = backupLeg,
+                    providerRequestSource = providerRequestSource,
+                    providerLanguage = providerLanguage,
+                    providerSessionId = providerSessionId,
+                    providerHotwords = providerHotwords
+                ).also {
+                    it.forceProviderBatch = forceBatch
+                }
+            }
+            AsrParallelEngineDecision.UsePrimaryOnly ->
+                error("Primary-only plan cannot construct a backup wrapper")
+        }
+    }
+
+    private fun resolveProviderBackupDecision(
+        context: Context,
+        prefs: Prefs,
+        primaryLeg: AsrParallelLeg,
+        backupLeg: AsrParallelLeg?
+    ): AsrBackupPolicyDecision {
+        if (backupLeg == null) return AsrBackupPolicyDecision.UsePrimaryOnly
+        // Routes carry canonical ProviderIds; duplicate primary/backup is a no-op plan.
+        if (backupLeg.providerId == primaryLeg.providerId) {
+            return AsrBackupPolicyDecision.UsePrimaryOnly
+        }
+        val backupEnabled = try {
+            prefs.backupAsrEnabled
+        } catch (_: Throwable) {
+            false
+        }
+        if (!backupEnabled) return AsrBackupPolicyDecision.UsePrimaryOnly
+        val backupProvider = backupLeg.provider
+        if (backupProvider == null || backupProvider.descriptor.id != backupLeg.providerId) {
+            return AsrBackupPolicyDecision.UsePrimaryOnly
+        }
+        if (backupLeg.vendor == null && !backupProvider.descriptor.supportsBackupJsExecution) {
+            return AsrBackupPolicyDecision.UsePrimaryOnly
+        }
+        val readiness = try {
+            checkAsrProviderAvailability(backupProvider, context)
+        } catch (_: Throwable) {
+            return AsrBackupPolicyDecision.UsePrimaryOnly
+        }
+        if (!readiness.isUsable) return AsrBackupPolicyDecision.UsePrimaryOnly
+        val localResidency = try {
+            prefs.backupAsrLocalResidency
+        } catch (_: Throwable) {
+            BackupAsrLocalResidency.OnDemand
+        }
+        return when (readiness.classification) {
+            AsrVendorAvailabilityClassification.LocalModelReadiness ->
+                if (localResidency == BackupAsrLocalResidency.Resident) {
+                    AsrBackupPolicyDecision.UseParallel
+                } else {
+                    AsrBackupPolicyDecision.UseLazyLocalBackup
+                }
+            AsrVendorAvailabilityClassification.OnlineConfiguration ->
+                AsrBackupPolicyDecision.UseParallel
+            null -> AsrBackupPolicyDecision.UsePrimaryOnly
+        }
+    }
+
     private fun planFor(
         primaryVendor: AsrVendor,
         backupVendor: AsrVendor,
         externalPcmInput: Boolean,
+        decision: AsrBackupPolicyDecision,
+        primarySiliconFlowServiceMode: SiliconFlowServiceMode? = null,
+        backupSiliconFlowServiceMode: SiliconFlowServiceMode? = null
+    ): AsrParallelEnginePlan = planFor(
+        primaryLeg = legacyParallelLeg(primaryVendor, primarySiliconFlowServiceMode),
+        backupLeg = legacyParallelLeg(backupVendor, backupSiliconFlowServiceMode),
+        externalPcmInput = externalPcmInput,
+        decision = decision
+    )
+
+    private fun planFor(
+        primaryLeg: AsrParallelLeg,
+        backupLeg: AsrParallelLeg?,
+        externalPcmInput: Boolean,
         decision: AsrBackupPolicyDecision
     ): AsrParallelEnginePlan = AsrParallelEnginePlan(
         decision = decision.toParallelEngineDecision(),
-        primaryVendor = primaryVendor,
-        backupVendor = backupVendor,
-        externalPcmInput = externalPcmInput
+        primaryVendor = primaryLeg.vendor,
+        backupVendor = backupLeg?.vendor,
+        externalPcmInput = externalPcmInput,
+        primarySiliconFlowServiceMode = primaryLeg.siliconFlowServiceMode,
+        backupSiliconFlowServiceMode = backupLeg?.siliconFlowServiceMode,
+        primaryLeg = primaryLeg,
+        backupLeg = backupLeg
     )
 }
 

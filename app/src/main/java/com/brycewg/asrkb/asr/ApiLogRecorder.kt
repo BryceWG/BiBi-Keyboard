@@ -5,6 +5,7 @@
  */
 package com.brycewg.asrkb.asr
 
+import com.brycewg.asrkb.asr.plugin.bridge.PluginHttpRequestTag
 import com.brycewg.asrkb.store.ApiLogStore
 import java.io.IOException
 import java.util.Locale
@@ -27,12 +28,16 @@ data class ApiLogMeta(
     val source: String = "",
     val requestStructure: String = "",
     val redactPath: Boolean = false,
-    val redactErrorBody: Boolean = false
+    val redactErrorBody: Boolean = false,
+    val sensitiveHeaders: Set<String> = emptySet()
 )
 
 class ApiLogInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        if (request.tag(PluginHttpRequestTag::class.java) != null) {
+            return chain.proceed(request)
+        }
         if (request.header("Upgrade")?.equals("websocket", ignoreCase = true) == true) {
             return chain.proceed(request)
         }
@@ -130,6 +135,26 @@ object ApiLogRecorder {
     private const val MAX_ERROR = 240
     private const val MAX_STRUCTURE_BODY_BYTES = 32 * 1024L
     private const val PEEK_JSON_BYTES = 16 * 1024L
+    private const val MAX_PLUGIN_CODE_LENGTH = 40
+    private const val MAX_PLUGIN_CODE_SEGMENT_LENGTH = 16
+    private const val MAX_PLUGIN_NUMERIC_CODE = 999_999_999_999L
+    private val PLUGIN_MODEL_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,79}$")
+    private val PLUGIN_NUMERIC_CODE_REGEX = Regex("^[0-9]{1,12}$")
+    private val PLUGIN_SYMBOLIC_CODE_REGEX = Regex("^[A-Za-z][A-Za-z0-9]*(?:[._:][A-Za-z0-9]+){0,3}$")
+    private val PLUGIN_FAILURE_TYPE_REGEX = Regex("^[A-Za-z0-9_]{1,80}$")
+    private val WS_FRAME_COUNTERS_REGEX = Regex("\\btxText=\\d+,txBin=\\d+,rxText=\\d+,rxBin=\\d+\\b")
+    private val CONTROLLED_WEBSOCKET_ERRORS = setOf(
+        "canceled",
+        "connect_failed",
+        "closed_without_final",
+        "remote_closed",
+        "remote_failure",
+        "message_too_large",
+        "event_queue_overflow",
+        "plugin_error",
+        "terminal_error",
+        "streaming_required"
+    )
 
     fun meta(
         category: String,
@@ -138,7 +163,8 @@ object ApiLogRecorder {
         source: String = "",
         requestStructure: String = "",
         redactPath: Boolean = false,
-        redactErrorBody: Boolean = false
+        redactErrorBody: Boolean = false,
+        sensitiveHeaders: Set<String> = emptySet()
     ) = ApiLogMeta(
         category = category,
         vendor = vendor,
@@ -146,7 +172,8 @@ object ApiLogRecorder {
         source = source,
         requestStructure = requestStructure,
         redactPath = redactPath,
-        redactErrorBody = redactErrorBody
+        redactErrorBody = redactErrorBody,
+        sensitiveHeaders = sensitiveHeaders
     )
 
     fun recordWebSocket(
@@ -159,6 +186,16 @@ object ApiLogRecorder {
         detail: String = ""
     ) {
         val url = request.url
+        val safeDetail = if (meta.redactErrorBody) {
+            WS_FRAME_COUNTERS_REGEX.find(detail)?.value.orEmpty()
+        } else {
+            detail
+        }
+        val safeError = if (meta.redactErrorBody) {
+            redactWebSocketError(error)
+        } else {
+            error.take(MAX_ERROR)
+        }
         ApiLogStore.add(
             ApiLogStore.ApiLogRecord(
                 category = meta.category,
@@ -171,18 +208,28 @@ object ApiLogRecorder {
                 path = if (meta.redactPath) "/redacted" else url.encodedPath,
                 queryKeys = url.queryParameterNames.sorted(),
                 // 无自定义 header 时留空，避免网络日志里出现恒为空的 headers=[]。
-                requestSummary = safeHeaderNames(request).let { if (it.isBlank()) "" else "headers=$it" },
+                requestSummary = safeHeaderNames(request, meta.sensitiveHeaders).let { if (it.isBlank()) "" else "headers=$it" },
                 requestStructure = meta.requestStructure,
                 responseSummary = buildList {
                     if (code != 0) add("closeCode=$code")
-                    if (detail.isNotBlank()) add(detail)
+                    if (safeDetail.isNotBlank()) add(safeDetail)
                 }.joinToString("; "),
                 httpCode = code,
                 success = success,
                 durationMs = durationMs,
-                errorSummary = error.take(MAX_ERROR)
+                errorSummary = safeError
             )
         )
+    }
+
+    /**
+     * Maps WebSocket failure details to host-owned codes when manifest logging redacts error text.
+     * Raw close reasons, plugin-provided summaries and exception messages must not reach API Logs.
+     */
+    internal fun redactWebSocketError(error: String): String {
+        val normalized = error.trim()
+        if (normalized.isEmpty()) return ""
+        return if (normalized in CONTROLLED_WEBSOCKET_ERRORS) normalized else "plugin_error"
     }
 
     internal fun recordHttp(
@@ -196,49 +243,196 @@ object ApiLogRecorder {
             ?: ApiLogMeta(category = "ASR")
         val businessError = if (throwable == null && !canceled) detectJsonBusinessError(response) else null
         val url = request.url
-        ApiLogStore.add(
-            ApiLogStore.ApiLogRecord(
-                category = meta.category,
-                vendor = meta.vendor,
-                model = meta.model,
-                source = meta.source,
-                protocol = "HTTP",
-                method = request.method,
-                host = url.host,
-                path = if (meta.redactPath) "/redacted" else url.encodedPath,
-                queryKeys = url.queryParameterNames.sorted(),
-                requestSummary = buildRequestSummary(request),
-                requestStructure = meta.requestStructure.ifBlank { buildRequestStructure(request) },
-                responseSummary = buildResponseSummary(response),
-                httpCode = response?.code ?: 0,
-                success = response?.isSuccessful == true &&
-                    throwable == null &&
-                    !canceled &&
-                    businessError == null,
-                canceled = canceled,
-                durationMs = durationMs,
-                errorSummary = if (canceled) {
-                    "Canceled by user"
-                } else if (businessError != null) {
-                    businessError.take(MAX_ERROR)
-                } else if (meta.redactErrorBody) {
-                    throwable?.javaClass?.simpleName.orEmpty().ifBlank {
-                        response?.let { "HTTP ${it.code}" }.orEmpty()
-                    }
-                } else {
-                    buildErrorSummary(response, throwable)
+        val record = ApiLogStore.ApiLogRecord(
+            category = meta.category,
+            vendor = meta.vendor,
+            model = meta.model,
+            source = meta.source,
+            protocol = "HTTP",
+            method = request.method,
+            host = url.host,
+            path = if (meta.redactPath) "/redacted" else url.encodedPath,
+            queryKeys = url.queryParameterNames.sorted(),
+            requestSummary = buildRequestSummary(request, meta.sensitiveHeaders),
+            requestStructure = meta.requestStructure.ifBlank { buildRequestStructure(request) },
+            responseSummary = buildResponseSummary(response),
+            httpCode = response?.code ?: 0,
+            success = response?.isSuccessful == true &&
+                throwable == null &&
+                !canceled &&
+                businessError == null,
+            canceled = canceled,
+            durationMs = durationMs,
+            errorSummary = if (canceled) {
+                "Canceled by user"
+            } else if (meta.redactErrorBody) {
+                throwable?.javaClass?.simpleName.orEmpty().ifBlank {
+                    response?.let { "HTTP ${it.code}" }.orEmpty()
                 }
-            )
+            } else if (businessError != null) {
+                businessError.take(MAX_ERROR)
+            } else {
+                buildErrorSummary(response, throwable)
+            }
         )
+        ApiLogStore.add(record)
     }
 
-    private fun buildRequestSummary(request: Request): String {
-        val body = request.body ?: return "headers=${safeHeaderNames(request)}"
+    internal fun sanitizePluginLogModel(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || !PLUGIN_MODEL_REGEX.matches(trimmed)) return ""
+        return trimmed
+    }
+
+    /**
+     * Business failure summaries for plugin HTTP logs.
+     *
+     * When [redactErrorBody] is true the plugin-provided code may originate from response text,
+     * so only a fixed summary is stored. Otherwise only host-allowed numeric or short symbolic
+     * code shapes are persisted; free text, config fragments, URLs and secret-like values fall
+     * back to `business_error`.
+     */
+    internal fun pluginBusinessErrorSummary(code: Any?, redactErrorBody: Boolean = false): String {
+        if (redactErrorBody) return "businessError"
+        val safeCode = sanitizePluginBusinessCode(code) ?: "business_error"
+        return "businessError code=$safeCode"
+    }
+
+    /**
+     * Returns the SDK business-error code only when it matches the host-controlled shape, or null
+     * when redaction is requested or the value is unsafe/free-form. Shared by API Log summaries and
+     * batch plugin response mapping so both surfaces enforce the same whitelist.
+     */
+    internal fun sanitizePluginBusinessCode(code: Any?, redactErrorBody: Boolean = false): String? {
+        if (redactErrorBody) return null
+        val raw = when (code) {
+            is String -> code.trim()
+            is Number -> {
+                val number = code.toDouble()
+                if (
+                    !number.isFinite() ||
+                    number < 0.0 ||
+                    number % 1.0 != 0.0 ||
+                    number > MAX_PLUGIN_NUMERIC_CODE.toDouble()
+                ) {
+                    return null
+                }
+                code.toLong().toString()
+            }
+
+            else -> return null
+        }
+        return raw.takeIf(::isAllowedPluginBusinessCode)
+    }
+
+    private fun isAllowedPluginBusinessCode(raw: String): Boolean {
+        if (raw.isEmpty() || raw.length > MAX_PLUGIN_CODE_LENGTH) return false
+        if (PLUGIN_NUMERIC_CODE_REGEX.matches(raw)) return true
+        if (!PLUGIN_SYMBOLIC_CODE_REGEX.matches(raw)) return false
+        return raw.split('.', '_', ':').all { segment -> segment.isNotEmpty() && segment.length <= MAX_PLUGIN_CODE_SEGMENT_LENGTH }
+    }
+
+    /**
+     * Records a plugin HTTP attempt without inspecting or persisting response body text.
+     *
+     * The record id is the bridge-generated requestId. Only controlled status/timing/error-type
+     * and host-derived summaries are stored; plugin-provided free text (logModel, logRequestStructure,
+     * business-error summary, HTTP error text) is never persisted verbatim.
+     */
+    internal fun recordPluginHttp(
+        request: Request,
+        meta: ApiLogMeta,
+        requestId: String,
+        httpCode: Int,
+        durationMs: Long,
+        canceled: Boolean,
+        failureType: String? = null
+    ) {
+        require(requestId.isNotBlank()) { "requestId must not be blank" }
+        val url = request.url
+        val body = request.body
+        val bodyType = body?.contentType()?.let { "${it.type}/${it.subtype}" }
+            ?.lowercase(Locale.US)
+            .orEmpty()
+        val bodyLength = body?.let(::safeContentLength) ?: -1L
+        val success = !canceled && failureType == null && httpCode in 200..299
+        val errorSummary = when {
+            canceled -> "Canceled by user"
+            failureType != null -> sanitizePluginFailureType(failureType)
+            httpCode != 0 && httpCode !in 200..299 -> "HTTP $httpCode"
+            else -> ""
+        }
+        val record = ApiLogStore.ApiLogRecord(
+            id = requestId,
+            category = meta.category.ifBlank { "ASR" },
+            vendor = meta.vendor,
+            model = sanitizePluginLogModel(meta.model),
+            source = meta.source,
+            protocol = "HTTP",
+            method = request.method,
+            host = url.host,
+            path = if (meta.redactPath) "/redacted" else url.encodedPath,
+            queryKeys = url.queryParameterNames.sorted(),
+            requestSummary = buildPluginRequestSummary(request, meta.sensitiveHeaders, bodyType, bodyLength),
+            requestStructure = meta.requestStructure.ifBlank { buildPluginRequestStructure(body != null, bodyType, bodyLength) },
+            responseSummary = if (httpCode != 0) "status=$httpCode" else "",
+            httpCode = httpCode,
+            success = success,
+            canceled = canceled,
+            durationMs = durationMs,
+            errorSummary = errorSummary
+        )
+        ApiLogStore.add(record)
+    }
+
+    private fun sanitizePluginFailureType(raw: String): String {
+        val trimmed = raw.trim()
+        return if (PLUGIN_FAILURE_TYPE_REGEX.matches(trimmed)) trimmed else "RequestFailed"
+    }
+
+    private fun buildPluginRequestSummary(
+        request: Request,
+        extraSensitiveHeaders: Set<String>,
+        bodyType: String,
+        bodyLength: Long
+    ): String {
+        val headers = safeHeaderNames(request, extraSensitiveHeaders)
+        if (request.body == null) return "headers=$headers"
+        val typePart = "body=${bodyType.ifBlank { "unknown" }}"
+        val sizePart = if (bodyLength >= 0) "bytes=$bodyLength" else "bytes=unknown"
+        return "$typePart; $sizePart; headers=$headers"
+    }
+
+    private fun buildPluginRequestStructure(
+        hasBody: Boolean,
+        bodyType: String,
+        bodyLength: Long
+    ): String {
+        if (!hasBody) return ""
+        val kind = when {
+            bodyType.isBlank() -> "body=unknown"
+            bodyType.contains("json", ignoreCase = true) -> "json body"
+            bodyType.startsWith("text/", ignoreCase = true) -> "text body"
+            bodyType.startsWith("multipart/", ignoreCase = true) -> "multipart body"
+            bodyType.startsWith("audio/", ignoreCase = true) ||
+                bodyType == "application/octet-stream" -> "binary body"
+            else -> "body=$bodyType"
+        }
+        val size = if (bodyLength >= 0) "bytes=$bodyLength" else "bytes=unknown"
+        return "$kind; $size"
+    }
+
+    private fun buildRequestSummary(
+        request: Request,
+        extraSensitiveHeaders: Set<String> = emptySet()
+    ): String {
+        val headers = safeHeaderNames(request, extraSensitiveHeaders)
+        val body = request.body ?: return "headers=$headers"
         val type = body.contentType()?.toString().orEmpty()
         val length = safeContentLength(body)
         val bodyPart = "body=${type.ifBlank { "unknown" }}"
         val sizePart = if (length >= 0) "bytes=$length" else "bytes=unknown"
-        return "$bodyPart; $sizePart; headers=${safeHeaderNames(request)}"
+        return "$bodyPart; $sizePart; headers=$headers"
     }
 
     private fun buildRequestStructure(request: Request): String {
@@ -392,8 +586,11 @@ object ApiLogRecorder {
         return bodyText.ifBlank { fallback }.take(MAX_ERROR)
     }
 
-    private fun safeHeaderNames(request: Request): String {
-        val hidden = setOf(
+    private fun safeHeaderNames(
+        request: Request,
+        extraSensitiveHeaders: Set<String> = emptySet()
+    ): String {
+        val hidden = mutableSetOf(
             "authorization",
             "proxy-authorization",
             "x-api-key",
@@ -403,6 +600,10 @@ object ApiLogRecorder {
             "x-goog-api-key",
             "apikey"
         )
+        extraSensitiveHeaders.forEach { name ->
+            val normalized = name.trim().lowercase(Locale.US)
+            if (normalized.isNotEmpty()) hidden += normalized
+        }
         return request.headers.names().sorted().joinToString(prefix = "[", postfix = "]") { name ->
             if (hidden.contains(name.lowercase(Locale.US))) "$name=***" else name
         }

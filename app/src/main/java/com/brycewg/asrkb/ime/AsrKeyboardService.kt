@@ -30,11 +30,20 @@ import com.brycewg.asrkb.asr.ContinuousCaptureOwner
 import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.asr.LocalModelCheck
 import com.brycewg.asrkb.asr.VoxLock
+import com.brycewg.asrkb.asr.checkAsrProviderAvailability
+import com.brycewg.asrkb.asr.isLocalAsrPreloadEnabled as isLocalAsrPreloadEnabledForProvider
 import com.brycewg.asrkb.asr.isLocalAsrPrepared
 import com.brycewg.asrkb.asr.localModelErrorMessage
-import com.brycewg.asrkb.asr.partitionAsrVendorsByConfigured
 import com.brycewg.asrkb.asr.preloadLocalAsrIfConfigured
+import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
+import com.brycewg.asrkb.asr.provider.localProviderIdOrNull
+import com.brycewg.asrkb.asr.provider.resolveAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.resolvePrimaryAsrEntryRoute
+import com.brycewg.asrkb.asr.provider.unavailableReasonOrNull
 import com.brycewg.asrkb.clipboard.ClipboardSyncRuntimeService
+import com.brycewg.asrkb.plugin.local.localSherpaProviderErrorMessage
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.ui.AsrVendorUi
@@ -860,12 +869,32 @@ class AsrKeyboardService :
             DebugLogManager.log("ime", "asr_not_ready", mapOf("reason" to "perm"))
             return false
         }
-        if (!prefs.hasAsrKeys()) {
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        if (!isAsrEntryRouteConfigured(this, prefs, route)) {
             refreshPermissionUi()
-            DebugLogManager.log("ime", "asr_not_ready", mapOf("reason" to "keys"))
+            if (route is AsrEntryRoute.Legacy) {
+                DebugLogManager.log(
+                    "ime",
+                    "asr_not_ready",
+                    mapOf("reason" to "keys", "providerId" to route.providerId.value)
+                )
+            } else {
+                DebugLogManager.log("ime", "asr_not_ready", mapOf("reason" to "provider_unavailable"))
+                DebugLogManager.logBase(
+                    context = this,
+                    category = "asr",
+                    event = "ime_provider_unavailable",
+                    data = mapOf(
+                        "providerId" to route.providerId.value,
+                        "stage" to "asr_ready",
+                        "reason" to (route.unavailableReasonOrNull()?.name?.lowercase() ?: "unavailable")
+                    )
+                )
+            }
             return false
         }
-        val localEntry = AsrLocalModelCatalog.entryFor(prefs.asrVendor)
+        val legacyVendor = (route as? AsrEntryRoute.Legacy)?.vendor
+        val localEntry = legacyVendor?.let { AsrLocalModelCatalog.entryFor(it) }
         if (localEntry != null && !localEntry.lifecycle.isPrepared()) {
             val check = AsrLocalModelCatalog.modelStatus(this, prefs, localEntry.vendor)
                 ?: return false
@@ -878,6 +907,19 @@ class AsrKeyboardService :
                 )
                 return false
             }
+        } else if (route is AsrEntryRoute.JsProvider) {
+            val localProviderId = route.localProviderIdOrNull()
+            if (localProviderId != null) {
+                val lifecycle = AsrLocalVendorLifecycles.lifecycleFor(localProviderId)
+                if (lifecycle?.isPrepared() != true) {
+                    val message = localSherpaProviderErrorMessage(this, localProviderId)
+                    if (message != null) {
+                        uiRenderer?.clearStatusTextStyle()
+                        viewRefs?.txtStatusText?.text = message
+                        return false
+                    }
+                }
+            }
         }
         // 确保引擎匹配当前模式
         asrManager.ensureEngineMatchesMode()
@@ -887,13 +929,20 @@ class AsrKeyboardService :
     private fun refreshPermissionUi() {
         uiRenderer?.clearStatusTextStyle()
         val granted = hasRecordAudioPermission()
-        val hasKeys = prefs.hasAsrKeys()
+        val route = resolvePrimaryAsrEntryRoute(prefs)
+        val hasKeys = isAsrEntryRouteConfigured(this, prefs, route)
         if (!granted) {
             viewRefs?.btnMic?.isEnabled = false
             viewRefs?.txtStatusText?.text = getString(R.string.hint_need_permission)
         } else if (!hasKeys) {
             viewRefs?.btnMic?.isEnabled = false
-            viewRefs?.txtStatusText?.text = getString(R.string.hint_need_keys)
+            viewRefs?.txtStatusText?.text = getString(
+                if (route is AsrEntryRoute.Legacy) {
+                    R.string.hint_need_keys
+                } else {
+                    R.string.asr_provider_unavailable_message
+                }
+            )
         } else {
             viewRefs?.btnMic?.isEnabled = true
             viewRefs?.txtStatusText?.text = getString(R.string.status_idle)
@@ -1082,22 +1131,33 @@ class AsrKeyboardService :
     }
 
     private fun showVendorPicker(anchor: View) {
-        val vendors = partitionAsrVendorsByConfigured(this, prefs, AsrVendorUi.ordered()).configured
-        if (vendors.isEmpty()) return
+        val hiddenProviderIds = prefs.hiddenProviderIds()
+        val currentProviderId = AsrProviderRegistry.providerIdForLegacyId(prefs.primaryProviderId.value)
+            ?: prefs.primaryProviderId
+        val providers = AsrProviderRegistry.all
+            .filter { provider ->
+                val descriptor = provider.descriptor
+                descriptor.id !in hiddenProviderIds &&
+                    resolveAsrEntryRoute(prefs, descriptor.id) !is AsrEntryRoute.Unavailable &&
+                    checkAsrProviderAvailability(provider, this).isUsable
+            }
+            .map { it.descriptor }
+        if (providers.isEmpty()) return
         showKeyboardPicker(
             anchor,
-            vendors.map { AsrVendorUi.name(this, it) },
-            vendors.indexOf(prefs.asrVendor)
+            providers.map { descriptor -> AsrVendorUi.providerName(this, descriptor) },
+            providers.indexOfFirst { it.id == currentProviderId }
         ) { index ->
-            val vendor = vendors[index]
-            if (vendor != prefs.asrVendor) {
-                val old = prefs.asrVendor
-                prefs.asrVendor = vendor
+            val provider = providers[index]
+            val providerId = provider.id
+            val oldProviderId = prefs.primaryProviderId
+            if (providerId != oldProviderId) {
+                prefs.primaryProviderId = providerId
 
                 // 离开本地引擎时卸载缓存识别器，释放内存
                 try {
-                    if (AsrLocalVendorLifecycles.isLocalVendor(old)) {
-                        AsrLocalVendorLifecycles.unload(old)
+                    if (AsrLocalVendorLifecycles.isLocalProvider(oldProviderId)) {
+                        AsrLocalVendorLifecycles.unload(oldProviderId)
                     }
                 } catch (t: Throwable) {
                     android.util.Log.e("AsrKeyboardService", "Failed to unload local recognizer", t)
@@ -1110,10 +1170,10 @@ class AsrKeyboardService :
 
                 // 切换到本地引擎且启用预加载时，尝试预加载
                 try {
-                    if (AsrLocalVendorLifecycles.isLocalVendor(vendor) &&
-                        isLocalAsrPreloadEnabled(vendor, prefs.localAsrPreloadFlags())
+                    if (AsrLocalVendorLifecycles.isLocalProvider(providerId) &&
+                        isLocalAsrPreloadEnabledForProvider(this, prefs, providerId)
                     ) {
-                        preloadLocalAsrIfConfigured(this, prefs)
+                        preloadLocalAsrIfConfigured(this, prefs, providerId = providerId)
                     }
                 } catch (t: Throwable) {
                     android.util.Log.e(
@@ -1126,14 +1186,14 @@ class AsrKeyboardService :
                 // 状态栏提示
                 uiRenderer?.clearStatusTextStyle()
                 val name = try {
-                    AsrVendorUi.name(this, vendor)
+                    AsrVendorUi.providerName(this, provider)
                 } catch (t: Throwable) {
                     android.util.Log.w(
                         "AsrKeyboardService",
-                        "Failed to resolve AsrVendorUi name: $vendor",
+                        "Failed to resolve provider name: ${provider.id.value}",
                         t
                     )
-                    vendor.name
+                    provider.id.value
                 }
                 viewRefs?.txtStatusText?.text = getString(R.string.switched_preset, name)
             }
@@ -1169,8 +1229,9 @@ class AsrKeyboardService :
     private fun tryPreloadLocalModel() {
         if (localPreloadTriggered) return
         val p = prefs
-        if (!isLocalAsrPreloadEnabled(p.asrVendor, p.localAsrPreloadFlags())) return
-        if (isLocalAsrPrepared(p)) {
+        val providerId = p.primaryProviderId
+        if (!isLocalAsrPreloadEnabledForProvider(this, p, providerId)) return
+        if (isLocalAsrPrepared(p, providerId)) {
             localPreloadTriggered = true
             return
         }
@@ -1188,6 +1249,7 @@ class AsrKeyboardService :
                 this@AsrKeyboardService,
                 p,
                 onLoadStart = null,
+                providerId = providerId,
                 onLoadDone = {
                     val dt = (android.os.SystemClock.uptimeMillis() - t0).coerceAtLeast(0)
                     rootView?.post {
@@ -1216,14 +1278,4 @@ class AsrKeyboardService :
         val w = window?.window ?: return
         themeStyler.syncSystemBarsToKeyboardBackground(w, anchorView, anchorView?.context ?: this)
     }
-
-    private fun Prefs.localAsrPreloadFlags(): LocalAsrPreloadFlags = LocalAsrPreloadFlags(
-        senseVoice = svPreloadEnabled,
-        funAsrNano = fnPreloadEnabled,
-        qwen3Asr = qwPreloadEnabled,
-        parakeet = pkPreloadEnabled,
-        gigaAm = gigaAmPreloadEnabled,
-        fireRedAsr = frPreloadEnabled,
-        xAsr = xAsrPreloadEnabled
-    )
 }

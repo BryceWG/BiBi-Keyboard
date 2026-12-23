@@ -21,6 +21,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.normalizeKnownProviderId
 import com.brycewg.asrkb.store.ApiLogStore
 import com.brycewg.asrkb.store.AsrHistoryAudioStore
 import com.brycewg.asrkb.store.AsrHistoryStore
@@ -59,12 +62,33 @@ internal fun SettingsHistoryRoute(
         AsrHistoryRerunCoordinator(appContext, scope)
     }
     val prefs = remember(appContext) { Prefs(appContext) }
-    val vendors = remember(context) {
-        AsrVendorUi.ordered().map { vendor ->
-            HistoryVendorOption(vendor.id, AsrVendorUi.name(context, vendor))
+    val baseVendors = remember(context) {
+        val options = ArrayList<HistoryVendorOption>()
+        val seen = HashSet<String>()
+        fun addOption(id: String, label: String) {
+            if (id.isNotBlank() && seen.add(id)) options += HistoryVendorOption(id, label)
         }
+        AsrProviderRegistry.descriptors.forEach { descriptor ->
+            addOption(descriptor.id.value, AsrVendorUi.providerName(context, descriptor))
+        }
+        LegacyVendorIdMapper.allProviderIds.forEach { providerId ->
+            val id = providerId.value
+            addOption(id, AsrVendorUi.providerName(context, id))
+        }
+        options
     }
     var records by remember { mutableStateOf<List<AsrHistoryStore.AsrHistoryRecord>>(emptyList()) }
+    val vendors = remember(context, baseVendors, records) {
+        val options = baseVendors.toMutableList()
+        val seen = options.mapTo(HashSet()) { it.id }
+        records.forEach { record ->
+            val id = normalizeKnownProviderId(record.vendorId)
+            if (id.isNotBlank() && seen.add(id)) {
+                options += HistoryVendorOption(id, AsrVendorUi.providerName(context, id))
+            }
+        }
+        options
+    }
     var query by remember { mutableStateOf("") }
     var filterState by remember { mutableStateOf(HistoryFilterState()) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -133,7 +157,8 @@ internal fun SettingsHistoryRoute(
         },
         audioRecordIds = audioRecordIds,
         llmAvailable = prefs.hasLlmKeys(),
-        onReRecognize = rerunCoordinator::reRecognize,
+        onPreflightReRecognize = rerunCoordinator::preflight,
+        onReRecognize = { record, decision -> rerunCoordinator.reRecognize(record, decision) },
         onReprocess = rerunCoordinator::reprocess,
         onRecordUpdated = { updated ->
             records = records.map { if (it.id == updated.id) updated else it }

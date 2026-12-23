@@ -92,6 +92,8 @@ class KeyboardActionHandler(
         pendingRetryOwnerProvider = {
             asrManager.getEngine() as? ProgressiveRetryStatusOwner
         },
+        primaryVendorProvider = { asrManager.peekSessionPrimaryVendor() },
+        primaryVendorIdProvider = { asrManager.peekSessionPrimaryVendorId() },
         onTimeout = {
             dropPendingFinal = true
             dictationSession.cancelRecording()
@@ -101,7 +103,9 @@ class KeyboardActionHandler(
                 failReasonCode = AsrFailReasonCodes.TIMEOUT
             )
             transitionToIdle()
-        }
+        },
+        backupVendorProvider = { asrManager.peekSessionBackupVendor() },
+        backupVendorIdProvider = { asrManager.peekSessionBackupVendorId() }
     )
 
     private val commitRecorder = AsrCommitRecorder(

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Local ASR plugin UI strings -->
+    <string name="local_model_section_title">本地模型</string>
+    <string name="local_model_variant_label">模型版本</string>
+    <string name="local_model_status_label">模型状态</string>
+    <string name="local_model_status_ready">模型已就绪</string>
+    <string name="local_model_status_missing">未下载</string>
+    <string name="local_model_status_missing_size">未下载（约 %1$d MB）</string>
+    <string name="local_model_status_check_failed">无法检查模型状态。</string>
+    <string name="local_model_download">下载模型</string>
+    <string name="local_model_import">导入模型（ZIP）</string>
+    <string name="local_model_clear">清除模型</string>
+    <string name="local_model_clear_confirm_title">清除模型？</string>
+    <string name="local_model_clear_confirm_message">将删除该变体已下载的模型文件，之后可重新下载或导入。</string>
+    <string name="local_model_clear_done">模型已清除</string>
+    <string name="local_model_clear_failed">清除模型失败</string>
+    <string name="local_model_download_started">已开始后台下载，请查看通知进度。</string>
+    <string name="local_model_import_started">已开始后台导入，请查看通知进度。</string>
+    <string name="local_plugin_download_status_downloading">正在下载… %1$d%%</string>
+    <string name="local_plugin_download_status_extracting_progress">正在解压… %1$d%%</string>
+    <string name="local_plugin_download_status_done">模型已安装</string>
+    <string name="local_plugin_download_status_failed">下载或解压失败</string>
+    <string name="local_plugin_import_success">模型导入成功：%1$s</string>
+    <string name="local_plugin_import_failed">模型导入失败：%1$s</string>
+    <string name="notif_local_plugin_title">%1$s 模型</string>
+    <string name="asr_provider_manager_local_meta_downloaded">本地 · 已下载 %1$d MB</string>
+    <string name="asr_provider_manager_local_meta_not_downloaded">本地 · 未下载</string>
+    <string name="asr_provider_manager_badge_update_app">需更新 App</string>
+    <string name="asr_provider_manager_delete_model_weights">同时删除已下载的模型权重（%1$d MB）</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights">已删除 %1$s 及其已下载的模型权重，已保留供应商配置。</string>
+    <string name="asr_provider_manager_filter_all">全部</string>
+    <string name="asr_provider_manager_filter_online">在线</string>
+    <string name="asr_provider_manager_filter_local">本地</string>
+    <string name="asr_provider_manager_filter_user">用户</string>
+    <string name="asr_provider_manager_filter_enabled">已启用</string>
+</resources>

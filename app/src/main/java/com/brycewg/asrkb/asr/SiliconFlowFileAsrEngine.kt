@@ -24,20 +24,46 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /**
+ * 显式 ProviderId 路由到 SiliconFlow 时使用的不可变服务模式。
+ */
+internal enum class SiliconFlowServiceMode {
+    FREE,
+    PAID
+}
+
+/**
  * 使用 SiliconFlow "audio/transcriptions" API 的非流式 ASR 引擎。
  * 支持两种模式：
  * 1. 自有 API Key 模式：使用用户自己的 API Key
  * 2. 免费服务模式：调用免费模型
  */
-class SiliconFlowFileAsrEngine(
+class SiliconFlowFileAsrEngine internal constructor(
     context: Context,
     scope: CoroutineScope,
     prefs: Prefs,
     listener: StreamingAsrEngine.Listener,
-    onRequestDuration: ((Long) -> Unit)? = null,
-    httpClient: OkHttpClient? = null
+    onRequestDuration: ((Long) -> Unit)?,
+    httpClient: OkHttpClient?,
+    serviceModeOverride: SiliconFlowServiceMode?
 ) : BaseFileAsrEngine(context, scope, prefs, listener, onRequestDuration),
     PcmBatchRecognizer {
+
+    constructor(
+        context: Context,
+        scope: CoroutineScope,
+        prefs: Prefs,
+        listener: StreamingAsrEngine.Listener,
+        onRequestDuration: ((Long) -> Unit)? = null,
+        httpClient: OkHttpClient? = null
+    ) : this(
+        context = context,
+        scope = scope,
+        prefs = prefs,
+        listener = listener,
+        onRequestDuration = onRequestDuration,
+        httpClient = httpClient,
+        serviceModeOverride = null
+    )
 
     companion object {
         private const val TAG = "SiliconFlowFileAsrEngine"
@@ -55,7 +81,12 @@ class SiliconFlowFileAsrEngine(
         .callTimeout(180, TimeUnit.SECONDS)
         .build()
 
-    private val useFreeService: Boolean get() = prefs.sfFreeAsrEnabled
+    private val useFreeServiceOverride: Boolean? = when (serviceModeOverride) {
+        SiliconFlowServiceMode.FREE -> true
+        SiliconFlowServiceMode.PAID -> false
+        null -> null
+    }
+    private val useFreeService: Boolean get() = useFreeServiceOverride ?: prefs.sfFreeAsrEnabled
     private val freeApiKey: String get() = BuildConfig.SF_FREE_API_KEY
 
     override fun ensureReady(): Boolean {

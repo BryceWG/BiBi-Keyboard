@@ -21,7 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.net.toUri
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
-import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.BaseActivity
 import com.brycewg.asrkb.ui.DownloadSourceOption
@@ -408,7 +408,7 @@ class OnboardingGuideActivity : BaseActivity() {
 
     private fun deriveInitialAsrChoice(): OnboardingAsrChoice = when {
         prefs.sfFreeAsrEnabled -> OnboardingAsrChoice.SiliconFlowFree
-        prefs.asrVendor == AsrVendor.SenseVoice -> OnboardingAsrChoice.LocalModel
+        prefs.primaryProviderId == ProviderId.SENSEVOICE -> OnboardingAsrChoice.LocalModel
         else -> OnboardingAsrChoice.CustomService
     }
 }

@@ -30,17 +30,29 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal data class XAsrRuntimeConfig(
+    val variantId: String,
+    val numThreads: Int,
+    val keepAliveMs: Long,
+    val alwaysKeep: Boolean,
+    val useItn: Boolean,
+    val loggerContext: LocalAsrCallLogger.ProviderContext,
+    val missingModelMessage: (LocalModelCheck<*>) -> String,
+    val resolveModelFiles: () -> LocalModelCheck<XAsrModelFiles>
+)
+
 /**
  * 基于 sherpa-onnx OnlineRecognizer 的本地 X-ASR 流式识别引擎。
  * - 反射调用 sherpa-onnx Kotlin API，避免编译期强耦合。
  * - 录音/外部 PCM 同步进入单写者会话队列；采集 Flow 结束后才 Finish，再按模型 chunk 补 right-context。
  */
-class XAsrStreamAsrEngine(
+class XAsrStreamAsrEngine internal constructor(
     private val context: Context,
     private val scope: CoroutineScope,
     private val prefs: Prefs,
     private val listener: StreamingAsrEngine.Listener,
-    private val externalPcmMode: Boolean = false
+    private val externalPcmMode: Boolean = false,
+    private val runtimeConfig: XAsrRuntimeConfig? = null
 ) : StreamingAsrEngine,
     CancelableAsrEngine,
     ExternalPcmConsumer,
@@ -83,13 +95,7 @@ class XAsrStreamAsrEngine(
     override fun start() {
         if (running.get()) return
         loggedAudioBytes.set(0)
-        streamLog = LocalAsrCallLogger.startInference(
-            prefs = prefs,
-            vendor = AsrVendor.XAsr,
-            source = if (externalPcmMode) "external_pcm_stream" else "streaming",
-            audioBytes = 0,
-            sampleRate = sampleRate
-        )
+        streamLog = startStreamLog(if (externalPcmMode) "external_pcm_stream" else "streaming")
         // 外部推流模式下不检查录音权限
         if (!externalPcmMode) {
             val hasPermission = ContextCompat.checkSelfPermission(
@@ -111,12 +117,8 @@ class XAsrStreamAsrEngine(
             return
         }
 
-        useItnForSession = try {
-            prefs.xAsrUseItn
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to read xAsrUseItn", t)
-            false
-        }
+        val activeConfig = effectiveRuntimeConfig()
+        useItnForSession = activeConfig.useItn
         val newSession = XAsrStreamSession(
             scope = scope,
             sampleRate = sampleRate,
@@ -152,68 +154,80 @@ class XAsrStreamAsrEngine(
         // 非外部模式才启动采集；外部模式下由 appendPcm 注入
         if (!externalPcmMode) startCapture()
         scope.launch(Dispatchers.Default) {
-            val base = context.getExternalFilesDir(null) ?: context.filesDir
-            val filesCheck = checkXAsrModelFiles(context, java.io.File(base, "x_asr"))
-            val files = (filesCheck as? LocalModelCheck.Ready)?.value
-            if (files == null) {
-                val msg = localModelErrorMessage(
-                    context,
-                    filesCheck,
-                    R.string.error_x_asr_model_missing
+            try {
+                val filesCheck = activeConfig.resolveModelFiles()
+                val files = (filesCheck as? LocalModelCheck.Ready)?.value
+                if (files == null) {
+                    val msg = activeConfig.missingModelMessage(filesCheck)
+                    failPrepare(newSession, msg)
+                    return@launch
+                }
+
+                val ok = mgr.prepare(
+                    tokens = files.tokens.absolutePath,
+                    encoder = files.encoder.absolutePath,
+                    decoder = files.decoder.absolutePath,
+                    joiner = files.joiner.absolutePath,
+                    numThreads = activeConfig.numThreads,
+                    keepAliveMs = activeConfig.keepAliveMs,
+                    alwaysKeep = activeConfig.alwaysKeep,
+                    onLoadStart = {
+                        loadLog = startLoadLog("streaming_load")
+                        notifyLoadUi(true)
+                    },
+                    onLoadDone = {
+                        loadLog?.success("loaded=true")
+                        loadLog = null
+                        notifyLoadUi(false)
+                    }
                 )
-                failPrepare(newSession, msg)
-                return@launch
-            }
-
-            val keepMinutes = prefs.xAsrKeepAliveMinutes
-            val keepMs = if (keepMinutes <= 0) 0L else keepMinutes.toLong() * 60_000L
-            val alwaysKeep = keepMinutes < 0
-
-            val ok = mgr.prepare(
-                tokens = files.tokens.absolutePath,
-                encoder = files.encoder.absolutePath,
-                decoder = files.decoder.absolutePath,
-                joiner = files.joiner.absolutePath,
-                numThreads = prefs.xAsrNumThreads,
-                keepAliveMs = keepMs,
-                alwaysKeep = alwaysKeep,
-                onLoadStart = {
-                    loadLog = LocalAsrCallLogger.startLoad(
-                        prefs = prefs,
-                        vendor = AsrVendor.XAsr,
-                        source = "streaming_load"
-                    )
-                    notifyLoadUi(true)
-                },
-                onLoadDone = {
-                    loadLog?.success("loaded=true")
+                if (!ok) {
+                    Log.w(TAG, "X-ASR prepare() failed")
+                    val hadLoadSession = loadLog != null
+                    loadLog?.failure("prepare returned false")
                     loadLog = null
-                    notifyLoadUi(false)
+                    if (hadLoadSession) {
+                        try {
+                            notifyLoadUi(false)
+                        } catch (_: Throwable) {
+                            // Model preparation failure must still reach failPrepare below.
+                        }
+                    }
+                    failPrepare(newSession, context.getString(R.string.error_local_asr_not_ready))
+                    return@launch
                 }
-            )
-            if (!ok) {
-                Log.w(TAG, "X-ASR prepare() failed")
-                loadLog?.failure("prepare returned false")
-                loadLog = null
-                failPrepare(newSession, context.getString(R.string.error_local_asr_not_ready))
-                return@launch
-            }
 
-            val stream = mgr.createStreamOrNull()
-            if (stream == null) {
-                val msg = context.getString(R.string.error_local_asr_not_ready)
-                failPrepare(newSession, msg)
-                return@launch
-            }
-            if (session !== newSession) {
-                try {
-                    mgr.releaseStream(stream)
-                } catch (t: Throwable) {
-                    Log.e(TAG, "release stale stream failed", t)
+                val stream = mgr.createStreamOrNull()
+                if (stream == null) {
+                    val msg = context.getString(R.string.error_local_asr_not_ready)
+                    failPrepare(newSession, msg)
+                    return@launch
                 }
-                return@launch
+                if (session !== newSession) {
+                    try {
+                        mgr.releaseStream(stream)
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "release stale stream failed", t)
+                    }
+                    return@launch
+                }
+                newSession.attachSink(XAsrOnnxStreamSink(mgr, stream))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                Log.e(TAG, "X-ASR streaming prepare failed", t)
+                val hadLoadSession = loadLog != null
+                loadLog?.failure("prepare_exception")
+                loadLog = null
+                if (hadLoadSession) {
+                    try {
+                        notifyLoadUi(false)
+                    } catch (_: Throwable) {
+                        // Model preparation failure must still reach failPrepare below.
+                    }
+                }
+                failPrepare(newSession, context.getString(R.string.error_local_asr_not_ready))
             }
-            newSession.attachSink(XAsrOnnxStreamSink(mgr, stream))
         }
     }
 
@@ -303,8 +317,24 @@ class XAsrStreamAsrEngine(
         }
     }
 
+    private fun effectiveRuntimeConfig(): XAsrRuntimeConfig = runtimeConfig ?: defaultXAsrRuntimeConfig(context)
+
+    private fun startStreamLog(source: String): LocalAsrCallLogger.Session = LocalAsrCallLogger.startProviderInference(
+        prefs = prefs,
+        context = effectiveRuntimeConfig().loggerContext,
+        source = source,
+        audioBytes = 0,
+        sampleRate = sampleRate
+    )
+
+    private fun startLoadLog(source: String): LocalAsrCallLogger.Session = LocalAsrCallLogger.startProviderLoad(
+        prefs = prefs,
+        context = effectiveRuntimeConfig().loggerContext,
+        source = source
+    )
+
     private fun notifyLoadUi(start: Boolean) {
-        val ui = (listener as? SenseVoiceFileAsrEngine.LocalModelLoadUi) ?: return
+        val ui = (listener as? LocalModelLoadUi) ?: return
         if (start) ui.onLocalModelLoadStart() else ui.onLocalModelLoadDone()
     }
 
@@ -1148,48 +1178,81 @@ fun preloadXAsrIfConfigured(
     suppressToastOnStart: Boolean = false,
     forImmediateUse: Boolean = false
 ) {
+    preloadXAsrWithConfig(
+        context = context,
+        prefs = prefs,
+        runtimeConfig = defaultXAsrRuntimeConfig(context),
+        onLoadStart = onLoadStart,
+        onLoadDone = onLoadDone,
+        suppressToastOnStart = suppressToastOnStart,
+        forImmediateUse = forImmediateUse
+    )
+}
+
+private fun defaultXAsrRuntimeConfig(context: android.content.Context): XAsrRuntimeConfig = XAsrRuntimeConfig(
+    variantId = "x-asr-480ms",
+    numThreads = 2,
+    keepAliveMs = 0L,
+    alwaysKeep = false,
+    useItn = false,
+    loggerContext = LocalAsrCallLogger.ProviderContext(
+        providerId = AsrVendor.XAsr.id,
+        model = "x-asr-480ms",
+        configSummary = "engine=local; provider=cpu; threads=2; streaming=true"
+    ),
+    missingModelMessage = { check ->
+        localModelErrorMessage(
+            context,
+            check,
+            R.string.error_x_asr_model_missing
+        )
+    },
+    resolveModelFiles = {
+        val base = context.getExternalFilesDir(null) ?: context.filesDir
+        checkXAsrModelFiles(context, java.io.File(base, "x_asr"))
+    }
+)
+
+internal fun preloadXAsrWithConfig(
+    context: android.content.Context,
+    prefs: com.brycewg.asrkb.store.Prefs,
+    runtimeConfig: XAsrRuntimeConfig,
+    onLoadStart: (() -> Unit)? = null,
+    onLoadDone: (() -> Unit)? = null,
+    suppressToastOnStart: Boolean = false,
+    forImmediateUse: Boolean = false
+) {
     try {
         val manager = XAsrOnnxManager.getInstance()
         if (!manager.isOnnxAvailable()) {
-            LocalAsrCallLogger.recordLoadFailure(
-                prefs,
-                AsrVendor.XAsr,
-                "preload",
-                context.getString(com.brycewg.asrkb.R.string.error_local_asr_not_ready)
+            LocalAsrCallLogger.recordProviderLoadFailure(
+                prefs = prefs,
+                context = runtimeConfig.loggerContext,
+                source = "preload",
+                error = context.getString(com.brycewg.asrkb.R.string.error_local_asr_not_ready)
             )
             return
         }
 
-        val base = context.getExternalFilesDir(null) ?: context.filesDir
-        val filesCheck = checkXAsrModelFiles(context, java.io.File(base, "x_asr"))
+        val filesCheck = runtimeConfig.resolveModelFiles()
         val files = (filesCheck as? LocalModelCheck.Ready)?.value
         if (files == null) {
-            val msg = localModelErrorMessage(
-                context,
-                filesCheck,
-                com.brycewg.asrkb.R.string.error_x_asr_model_missing
-            )
-            LocalAsrCallLogger.recordLoadFailure(
-                prefs,
-                AsrVendor.XAsr,
-                "preload",
-                msg
+            LocalAsrCallLogger.recordProviderLoadFailure(
+                prefs = prefs,
+                context = runtimeConfig.loggerContext,
+                source = "preload",
+                error = runtimeConfig.missingModelMessage(filesCheck)
             )
             return
         }
 
-        val keepMinutes = prefs.xAsrKeepAliveMinutes
-        val keepMs = if (keepMinutes <= 0) 0L else keepMinutes.toLong() * 60_000L
-        val alwaysKeep = keepMinutes < 0
-
-        val numThreads = prefs.xAsrNumThreads
         val key = listOf(
             "x_asr",
             "tokens=${files.tokens.absolutePath}",
             "encoder=${files.encoder.absolutePath}",
             "decoder=${files.decoder.absolutePath}",
             "joiner=${files.joiner.absolutePath}",
-            "threads=$numThreads"
+            "threads=${runtimeConfig.numThreads}"
         ).joinToString("|")
 
         val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -1201,13 +1264,13 @@ fun preloadXAsrIfConfigured(
                 encoder = files.encoder.absolutePath,
                 decoder = files.decoder.absolutePath,
                 joiner = files.joiner.absolutePath,
-                numThreads = numThreads,
-                keepAliveMs = keepMs,
-                alwaysKeep = alwaysKeep,
+                numThreads = runtimeConfig.numThreads,
+                keepAliveMs = runtimeConfig.keepAliveMs,
+                alwaysKeep = runtimeConfig.alwaysKeep,
                 onLoadStart = {
-                    loadLog = LocalAsrCallLogger.startLoad(
+                    loadLog = LocalAsrCallLogger.startProviderLoad(
                         prefs = prefs,
-                        vendor = AsrVendor.XAsr,
+                        context = runtimeConfig.loggerContext,
                         source = "preload"
                     )
                     if (!suppressToastOnStart) {
@@ -1244,6 +1307,6 @@ fun preloadXAsrIfConfigured(
             }
         }
     } catch (t: Throwable) {
-        Log.e("X-ASRPreload", "preloadXAsrIfConfigured failed", t)
+        Log.e("X-ASRPreload", "preloadXAsrWithConfig failed", t)
     }
 }

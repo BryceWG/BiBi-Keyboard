@@ -151,9 +151,7 @@
   <string name="section_settings_items">Main Settings</string>
   <string name="section_general">Background Keep-Alive</string>
 
-  <string name="label_app_key">X-Api-App-Key</string>
-  <string name="label_access_key">X-Api-Access-Key</string>
-  <string name="label_asr_vendor">Speech Recognition Provider</string>
+  <string name="label_asr_vendor">Speech Recognition Engine</string>
   <string name="label_backup_asr_engine">Backup speech recognition engine</string>
   <string name="label_backup_asr_enabled">Enable backup engine</string>
   <string name="label_backup_asr_vendor">Backup provider</string>
@@ -214,7 +212,6 @@
   <string name="toast_preset_deleted">Preset deleted</string>
   <string name="untitled_preset">Untitled preset</string>
   <string name="switched_preset">Switched: %1$s</string>
-  <string name="toast_search_changed_asr_vendor">Switched ASR provider: %1$s</string>
   <string name="toast_search_changed_llm_vendor">Switched polish model provider: %1$s</string>
 
   <!-- ============================================== -->
@@ -301,8 +298,6 @@
   <string name="toast_setup_choose_keyboard">Please select "BiBi Keyboard" as the current input method</string>
   <string name="toast_setup_aborted">Setup aborted: %1$s</string>
   <string name="setup_abort_reason_ime_timeout">Input method selection timed out</string>
-  <string name="btn_get_api_key_guide">View Configuration Guide</string>
-  <string name="btn_local_model_guide">View Configuration Guide</string>
 
   <!-- ============================================== -->
   <!-- Silence Auto-stop Settings -->
@@ -338,8 +333,6 @@
   <string name="external_aidl_guide_open_failed">Cannot open browser, please visit manually</string>
 
   <!-- Model Selection Guide -->
-  <string name="model_guide_title">Choose Speech Recognition Model</string>
-  <string name="model_guide_message">To use BiBi Keyboard, please choose a speech recognition model type:</string>
   <string name="model_guide_option_sf_free">⭐ Free Cloud Service (Recommended)</string>
   <string name="model_guide_option_sf_free_desc">No configuration needed, powered by SiliconFlow. Includes free ASR and AI text enhancement.</string>
   <string name="model_guide_option_sf_free_action">Ready to use immediately, limited free quota</string>
@@ -350,9 +343,7 @@
   <string name="model_guide_option_custom">Choose another speech recognition service</string>
   <string name="model_guide_option_custom_desc">Configure an online service or download another local model</string>
   <string name="model_guide_option_custom_action">Open speech recognition settings to choose a provider and complete setup</string>
-  <string name="model_guide_select_prompt">Please select a model type</string>
   <string name="model_guide_downloading">Downloading model, please wait…</string>
-  <string name="model_guide_download_complete">Model download complete</string>
   <string name="label_return_prev_ime_on_hide">Switch to specified IME when hidden</string>
   <string name="toast_bt_connect_permission_required">Bluetooth connect permission is required to use headset mic</string>
   <string name="toast_bt_connect_permission_denied">Bluetooth connect permission denied; headset priority disabled</string>
@@ -363,12 +354,9 @@
   <string name="label_disable_asr_history">Disable ASR history</string>
   <string name="label_disable_usage_stats">Disable usage statistics</string>
   <string name="label_data_collection">Anonymous data collection</string>
-  <string name="dialog_disable_asr_history_title">Disable ASR history?</string>
-  <string name="dialog_disable_asr_history_message">This will clear existing history and stop saving new ASR history. Are you sure to disable this feature?</string>
   <string name="dialog_disable_usage_stats_title">Disable usage statistics?</string>
   <string name="dialog_disable_usage_stats_message">This will clear statistics (total characters and aggregated stats) and stop recording new stats. Are you sure to disable this feature?</string>
   <string name="btn_confirm">Confirm</string>
-  <string name="btn_skip_guide">Skip for now, I\'ll configure later</string>
   <string name="toast_cleared_history">History cleared</string>
   <string name="btn_clear_clipboard_history">Clear clipboard history</string>
   <string name="dialog_clear_clipboard_history_title">Clear clipboard history?</string>

@@ -66,8 +66,6 @@
 
     <string name="onboarding_asr_title">Choose Speech Recognition Service</string>
     <string name="onboarding_asr_desc">Pick a mode that fits your needs. You can change it later in settings.</string>
-    <string name="onboarding_asr_btn_apply">Apply Choice</string>
-    <string name="onboarding_asr_btn_skip">Set up later</string>
 
     <string name="onboarding_privacy_title">Privacy &amp; Data</string>
     <string name="onboarding_privacy_desc">You can choose whether to enable anonymous analytics for product improvement.</string>

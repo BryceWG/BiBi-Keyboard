@@ -39,6 +39,10 @@ internal object PrefsEndpointPresetApiKeyStore {
         return encodeKeysJson(map)
     }
 
+    fun readKeys(keysJson: String): Map<String, String> = parseKeysJson(keysJson)
+
+    fun encodeKeys(keys: Map<String, String>): String = encodeKeysJson(keys)
+
     private fun parseKeysJson(raw: String): Map<String, String> {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return emptyMap()

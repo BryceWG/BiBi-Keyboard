@@ -14,6 +14,12 @@ internal object LocalAsrCallLogger {
     private const val MAX_ERROR = 240
     private const val PCM_BYTES_PER_SAMPLE = 2
 
+    data class ProviderContext(
+        val providerId: String,
+        val model: String,
+        val configSummary: String
+    )
+
     fun startInference(
         prefs: Prefs,
         vendor: AsrVendor,
@@ -21,6 +27,47 @@ internal object LocalAsrCallLogger {
         audioBytes: Int,
         sampleRate: Int,
         startedMs: Long = SystemClock.uptimeMillis()
+    ): Session = createInference(
+        prefs = prefs,
+        vendor = vendor,
+        providerId = vendor.id,
+        model = null,
+        configSummary = null,
+        source = source,
+        audioBytes = audioBytes,
+        sampleRate = sampleRate,
+        startedMs = startedMs
+    )
+
+    fun startProviderInference(
+        prefs: Prefs,
+        context: ProviderContext,
+        source: String,
+        audioBytes: Int,
+        sampleRate: Int,
+        startedMs: Long = SystemClock.uptimeMillis()
+    ): Session = createInference(
+        prefs = prefs,
+        vendor = null,
+        providerId = context.providerId,
+        model = context.model,
+        configSummary = context.configSummary,
+        source = source,
+        audioBytes = audioBytes,
+        sampleRate = sampleRate,
+        startedMs = startedMs
+    )
+
+    private fun createInference(
+        prefs: Prefs,
+        vendor: AsrVendor?,
+        providerId: String,
+        model: String?,
+        configSummary: String?,
+        source: String,
+        audioBytes: Int,
+        sampleRate: Int,
+        startedMs: Long
     ): Session {
         val durationMs = if (sampleRate > 0) {
             (audioBytes / PCM_BYTES_PER_SAMPLE) * 1_000L / sampleRate
@@ -31,6 +78,9 @@ internal object LocalAsrCallLogger {
             recordBase = RecordBase(
                 prefs = prefs,
                 vendor = vendor,
+                providerId = providerId,
+                fixedModel = model,
+                fixedConfigSummary = configSummary,
                 source = source,
                 method = "INFER",
                 path = "/local/infer",
@@ -40,14 +90,17 @@ internal object LocalAsrCallLogger {
         )
     }
 
-    fun startLoad(
+    fun startProviderLoad(
         prefs: Prefs,
-        vendor: AsrVendor,
+        context: ProviderContext,
         source: String
     ): Session = Session(
         recordBase = RecordBase(
             prefs = prefs,
-            vendor = vendor,
+            vendor = null,
+            providerId = context.providerId,
+            fixedModel = context.model,
+            fixedConfigSummary = context.configSummary,
             source = source,
             method = "LOAD",
             path = "/local/load",
@@ -55,13 +108,13 @@ internal object LocalAsrCallLogger {
         )
     )
 
-    fun recordLoadFailure(
+    fun recordProviderLoadFailure(
         prefs: Prefs,
-        vendor: AsrVendor,
+        context: ProviderContext,
         source: String,
         error: String
     ) {
-        startLoad(prefs, vendor, source).failure(error)
+        startProviderLoad(prefs, context, source).failure(error)
     }
 
     class Session internal constructor(
@@ -103,15 +156,17 @@ internal object LocalAsrCallLogger {
             ApiLogStore.add(
                 ApiLogStore.ApiLogRecord(
                     category = "ASR",
-                    vendor = base.vendor.id,
-                    model = modelVariant(base.prefs, base.vendor),
+                    vendor = base.providerId,
+                    model = base.fixedModel ?: base.vendor?.id ?: base.providerId,
                     source = base.source,
                     protocol = "Local",
                     method = base.method,
                     host = "",
                     path = base.path,
                     requestSummary = base.requestSummary,
-                    requestStructure = configSummary(base.prefs, base.vendor, base.source),
+                    requestStructure = base.fixedConfigSummary
+                        ?: base.vendor?.let { "engine=local; source=${base.source}; provider=cpu" }
+                        ?: "",
                     responseSummary = responseSummary,
                     success = success,
                     canceled = canceled,
@@ -124,78 +179,13 @@ internal object LocalAsrCallLogger {
 
     internal data class RecordBase(
         val prefs: Prefs,
-        val vendor: AsrVendor,
+        val vendor: AsrVendor?,
+        val providerId: String,
+        val fixedModel: String?,
+        val fixedConfigSummary: String?,
         val source: String,
         val method: String,
         val path: String,
         val requestSummary: String
     )
-
-    private fun modelVariant(prefs: Prefs, vendor: AsrVendor): String = safe("-") {
-        when (vendor) {
-            AsrVendor.SenseVoice -> prefs.svModelVariant
-            AsrVendor.FunAsrNano -> normalizeFunAsrNanoVariant(prefs.fnModelVariant)
-            AsrVendor.Qwen3Asr -> normalizeQwen3AsrVariant(prefs.qwModelVariant)
-            AsrVendor.Parakeet -> normalizeParakeetVariant(prefs.pkModelVariant)
-            AsrVendor.GigaAm -> normalizeGigaAmVariant(prefs.gigaAmModelVariant)
-            AsrVendor.FireRedAsr -> prefs.frModelVariant
-            AsrVendor.XAsr -> prefs.xAsrModelVariant
-            else -> vendor.id
-        }
-    }.ifBlank { "-" }
-
-    private fun configSummary(prefs: Prefs, vendor: AsrVendor, source: String): String = safe("") {
-        val parts = mutableListOf(
-            "engine=local",
-            "source=$source",
-            "provider=cpu"
-        )
-        when (vendor) {
-            AsrVendor.SenseVoice -> {
-                parts += "threads=${prefs.svNumThreads}"
-                parts += "language=${prefs.svLanguage.ifBlank { "auto" }}"
-                parts += "itn=${prefs.svUseItn}"
-                parts += "keepAliveMinutes=${prefs.svKeepAliveMinutes}"
-            }
-            AsrVendor.FunAsrNano -> {
-                parts += "threads=${prefs.fnNumThreads}"
-                parts += "language=${prefs.fnLanguage.ifBlank { "auto" }}"
-                parts += "itn=${prefs.fnUseItn}"
-                parts += "keepAliveMinutes=${prefs.fnKeepAliveMinutes}"
-                parts += "promptChars=${prefs.fnUserPrompt.length}"
-            }
-            AsrVendor.Qwen3Asr -> {
-                parts += "threads=${prefs.qwNumThreads}"
-                parts += "itn=${prefs.qwUseItn}"
-                parts += "keepAliveMinutes=${prefs.qwKeepAliveMinutes}"
-            }
-            AsrVendor.Parakeet -> {
-                parts += "threads=${prefs.pkNumThreads}"
-                parts += "keepAliveMinutes=${prefs.pkKeepAliveMinutes}"
-            }
-            AsrVendor.GigaAm -> {
-                parts += "threads=${prefs.gigaAmNumThreads}"
-                parts += "keepAliveMinutes=${prefs.gigaAmKeepAliveMinutes}"
-            }
-            AsrVendor.FireRedAsr -> {
-                parts += "threads=${prefs.frNumThreads}"
-                parts += "itn=${prefs.frUseItn}"
-                parts += "keepAliveMinutes=${prefs.frKeepAliveMinutes}"
-            }
-            AsrVendor.XAsr -> {
-                parts += "threads=${prefs.xAsrNumThreads}"
-                parts += "itn=${prefs.xAsrUseItn}"
-                parts += "keepAliveMinutes=${prefs.xAsrKeepAliveMinutes}"
-                parts += "streaming=true"
-            }
-            else -> Unit
-        }
-        parts.joinToString("; ")
-    }
-
-    private inline fun <T> safe(default: T, block: () -> T): T = try {
-        block()
-    } catch (_: Throwable) {
-        default
-    }
 }

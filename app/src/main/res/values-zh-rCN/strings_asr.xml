@@ -12,8 +12,6 @@
     <string name="feature_auto_stop_silence_on_desc">连续一段时间没有检测到说话声时自动停止录音，免去手动停止。你可以调整等待时间和检测灵敏度。</string>
 
     <!-- 备用语音识别引擎 -->
-    <string name="feature_backup_asr_off_desc">关闭时仅使用主引擎进行识别。</string>
-    <string name="feature_backup_asr_on_desc">主服务不可用、识别失败或等待过久时，可改用备用服务。根据备用设置，它可能与主服务同时开始，也可能等到需要时才启动。</string>
 
     <!-- 服务商标签（用于选择器展示） -->
     <string name="asr_vendor_tag_streaming">流式</string>
@@ -27,4 +25,6 @@
     <string name="asr_vendor_tag_accurate">准确</string>
     <string name="asr_vendor_group_configured">已配置</string>
     <string name="asr_vendor_group_unconfigured">未配置</string>
+    <string name="asr_provider_not_installed">未安装：%1$s</string>
+    <string name="asr_provider_unavailable_message">该供应商未安装或已不可用，请选择其他供应商。</string>
 </resources>

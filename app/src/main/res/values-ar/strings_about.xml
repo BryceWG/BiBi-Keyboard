@@ -17,7 +17,6 @@
     <string name="about_docs_url">https://bibi.brycewg.com/docs/en/</string>
     <string name="about_desc">لوحة مفاتيح صوتية خفيفة مع ASR متعدد المزودين وتلميع عبر LLM</string>
 
-    <string name="label_asr_total_chars">إجمالي الأحرف من التعرّف على الكلام: %1$d</string>
 
     <!-- Model download notifications -->
     <string name="notif_channel_model_download">تنزيلات النماذج</string>

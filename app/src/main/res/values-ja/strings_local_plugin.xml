@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Local ASR plugin UI strings -->
+    <string name="local_model_section_title">ローカルモデル</string>
+    <string name="local_model_variant_label">モデルバージョン</string>
+    <string name="local_model_status_label">モデル状態</string>
+    <string name="local_model_status_ready">モデル準備完了</string>
+    <string name="local_model_status_missing">未ダウンロード</string>
+    <string name="local_model_status_missing_size">未ダウンロード（約 %1$d MB）</string>
+    <string name="local_model_status_check_failed">モデルの状態を確認できませんでした。</string>
+    <string name="local_model_download">モデルをダウンロード</string>
+    <string name="local_model_import">モデルをインポート（ZIP）</string>
+    <string name="local_model_clear">モデルを削除</string>
+    <string name="local_model_clear_confirm_title">モデルを削除しますか？</string>
+    <string name="local_model_clear_confirm_message">このバージョンのダウンロード済みモデルファイルを削除します。後から再ダウンロードまたはインポートできます。</string>
+    <string name="local_model_clear_done">モデルを削除しました</string>
+    <string name="local_model_clear_failed">モデルの削除に失敗しました</string>
+    <string name="local_model_download_started">バックグラウンドでダウンロードを開始しました。通知で進行状況を確認してください。</string>
+    <string name="local_model_import_started">バックグラウンドでインポートを開始しました。通知で進行状況を確認してください。</string>
+    <string name="local_plugin_download_status_downloading">ダウンロード中… %1$d%%</string>
+    <string name="local_plugin_download_status_extracting_progress">展開中… %1$d%%</string>
+    <string name="local_plugin_download_status_done">モデルをインストールしました</string>
+    <string name="local_plugin_download_status_failed">ダウンロードまたは展開に失敗しました</string>
+    <string name="local_plugin_import_success">モデルのインポートに成功しました：%1$s</string>
+    <string name="local_plugin_import_failed">モデルのインポートに失敗しました：%1$s</string>
+    <string name="notif_local_plugin_title">%1$s モデル</string>
+    <string name="asr_provider_manager_local_meta_downloaded">ローカル · ダウンロード済み %1$d MB</string>
+    <string name="asr_provider_manager_local_meta_not_downloaded">ローカル · 未ダウンロード</string>
+    <string name="asr_provider_manager_badge_update_app">アプリの更新が必要</string>
+    <string name="asr_provider_manager_delete_model_weights">ダウンロード済みのモデル重みも削除（%1$d MB）</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights">%1$s とダウンロード済みのモデル重みを削除しました。プロバイダー設定は保持されています。</string>
+    <string name="asr_provider_manager_filter_all">すべて</string>
+    <string name="asr_provider_manager_filter_online">オンライン</string>
+    <string name="asr_provider_manager_filter_local">ローカル</string>
+    <string name="asr_provider_manager_filter_user">ユーザー</string>
+    <string name="asr_provider_manager_filter_enabled">有効</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Local ASR plugin UI strings -->
+    <string name="local_model_section_title">النموذج المحلي</string>
+    <string name="local_model_variant_label">إصدار النموذج</string>
+    <string name="local_model_status_label">حالة النموذج</string>
+    <string name="local_model_status_ready">النموذج جاهز</string>
+    <string name="local_model_status_missing">غير منزّل</string>
+    <string name="local_model_status_missing_size">غير منزّل (حوالي %1$d ميجابايت)</string>
+    <string name="local_model_status_check_failed">تعذّر التحقق من حالة النموذج.</string>
+    <string name="local_model_download">تنزيل النموذج</string>
+    <string name="local_model_import">استيراد النموذج (ZIP)</string>
+    <string name="local_model_clear">مسح النموذج</string>
+    <string name="local_model_clear_confirm_title">مسح النموذج؟</string>
+    <string name="local_model_clear_confirm_message">سيتم حذف ملفات النموذج المنزّلة لهذا الإصدار. يمكنك تنزيلها أو استيرادها مجدداً لاحقاً.</string>
+    <string name="local_model_clear_done">تم مسح النموذج</string>
+    <string name="local_model_clear_failed">فشل مسح النموذج</string>
+    <string name="local_model_download_started">بدأ التنزيل في الخلفية. تحقق من الإشعار لمتابعة التقدم.</string>
+    <string name="local_model_import_started">بدأ الاستيراد في الخلفية. تحقق من الإشعار لمتابعة التقدم.</string>
+    <string name="local_plugin_download_status_downloading">جارٍ التنزيل… %1$d%%</string>
+    <string name="local_plugin_download_status_extracting_progress">جارٍ الاستخراج… %1$d%%</string>
+    <string name="local_plugin_download_status_done">تم تثبيت النموذج</string>
+    <string name="local_plugin_download_status_failed">فشل التنزيل أو الاستخراج</string>
+    <string name="local_plugin_import_success">تم استيراد النموذج بنجاح: %1$s</string>
+    <string name="local_plugin_import_failed">فشل استيراد النموذج: %1$s</string>
+    <string name="notif_local_plugin_title">نموذج %1$s</string>
+    <string name="asr_provider_manager_local_meta_downloaded">محلي · تم تنزيل %1$d ميجابايت</string>
+    <string name="asr_provider_manager_local_meta_not_downloaded">محلي · غير منزّل</string>
+    <string name="asr_provider_manager_badge_update_app">يتطلب تحديث التطبيق</string>
+    <string name="asr_provider_manager_delete_model_weights">حذف أوزان النموذج المنزّلة أيضاً (%1$d ميجابايت)</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights">تم حذف %1$s وأوزان النموذج المنزّلة. تم الاحتفاظ بإعدادات المزوّد.</string>
+    <string name="asr_provider_manager_filter_all">الكل</string>
+    <string name="asr_provider_manager_filter_online">عبر الإنترنت</string>
+    <string name="asr_provider_manager_filter_local">محلي</string>
+    <string name="asr_provider_manager_filter_user">المستخدم</string>
+    <string name="asr_provider_manager_filter_enabled">ممكّن</string>
+</resources>

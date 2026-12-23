@@ -78,12 +78,13 @@ import com.brycewg.asrkb.asr.AsrRecordedAudioRouteDecision
 import com.brycewg.asrkb.asr.AsrRecordedAudioRouteKind
 import com.brycewg.asrkb.asr.AsrRecordedAudioRouteResolver
 import com.brycewg.asrkb.asr.LlmVendor
+import com.brycewg.asrkb.asr.provider.normalizeKnownProviderId
 import com.brycewg.asrkb.store.AsrHistoryStore
 import com.brycewg.asrkb.store.AsrHistoryTimingInterval
 import com.brycewg.asrkb.store.AsrHistoryTimingOrigin
 import com.brycewg.asrkb.store.AsrHistoryTimingStage
 import com.brycewg.asrkb.store.AsrHistoryTimingTrace
-import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.ui.AsrVendorUi
 import com.brycewg.asrkb.ui.history.AsrHistoryFailDisplay
 import com.brycewg.asrkb.ui.history.AsrHistoryRerunErrorMessages
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
@@ -123,7 +124,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun AsrHistoryScreen(
+internal fun AsrHistoryScreen(
     uiMode: BibiUiMode,
     records: List<AsrHistoryStore.AsrHistoryRecord>,
     query: String,
@@ -142,7 +143,8 @@ fun AsrHistoryScreen(
     onCopy: (String) -> Unit,
     audioRecordIds: Set<String>,
     llmAvailable: Boolean,
-    onReRecognize: suspend (AsrHistoryStore.AsrHistoryRecord) -> AsrHistoryStore.AsrHistoryRecord,
+    onPreflightReRecognize: suspend (AsrHistoryStore.AsrHistoryRecord) -> AsrRecordedAudioRouteDecision,
+    onReRecognize: suspend (AsrHistoryStore.AsrHistoryRecord, AsrRecordedAudioRouteDecision) -> AsrHistoryStore.AsrHistoryRecord,
     onReprocess: suspend (AsrHistoryStore.AsrHistoryRecord) -> AsrHistoryStore.AsrHistoryRecord,
     onRecordUpdated: (AsrHistoryStore.AsrHistoryRecord) -> Unit,
     onDeleteSelected: (Set<String>) -> Unit,
@@ -177,16 +179,19 @@ fun AsrHistoryScreen(
     var showFilterDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var selectedRecord by remember { mutableStateOf<AsrHistoryStore.AsrHistoryRecord?>(null) }
+    var preflightJob by remember { mutableStateOf<Job?>(null) }
     var rerunJob by remember { mutableStateOf<Job?>(null) }
     var rerunError by remember { mutableStateOf<String?>(null) }
     var rerecognitionNotice by remember { mutableStateOf<SettingsNoticeDialogState?>(null) }
-    val prefs = remember(context.applicationContext) { Prefs(context.applicationContext) }
     val scope = rememberCoroutineScope()
 
-    fun launchReRecognize(target: AsrHistoryStore.AsrHistoryRecord) {
+    fun launchReRecognize(
+        target: AsrHistoryStore.AsrHistoryRecord,
+        decision: AsrRecordedAudioRouteDecision
+    ) {
         rerunError = null
         rerunJob = scope.launch {
-            runCatching { onReRecognize(target) }
+            runCatching { onReRecognize(target, decision) }
                 .onSuccess {
                     selectedRecord = it
                     onRecordUpdated(it)
@@ -196,23 +201,26 @@ fun AsrHistoryScreen(
     }
 
     fun requestReRecognize(target: AsrHistoryStore.AsrHistoryRecord) {
-        if (rerunJob?.isActive == true || rerecognitionNotice != null) return
-        val decision = AsrRecordedAudioRouteResolver.resolve(context, prefs)
-        val noticeKey = decision.noticeKey.takeIf { it.isNotBlank() }
-        if (noticeKey != null && context.hasFeatureExplainerFlag(noticeKey)) {
-            if (decision.canContinue) {
-                launchReRecognize(target)
-            } else {
-                rerunError = decision.reasonCode
+        if (preflightJob?.isActive == true || rerunJob?.isActive == true || rerecognitionNotice != null) return
+        // 确认弹窗与执行共用同一份固定路由决策，避免期间切换主选导致不一致。
+        preflightJob = scope.launch {
+            val decision = onPreflightReRecognize(target)
+            val noticeKey = decision.noticeKey.takeIf { it.isNotBlank() }
+            if (noticeKey != null && context.hasFeatureExplainerFlag(noticeKey)) {
+                if (decision.canContinue) {
+                    launchReRecognize(target, decision)
+                } else {
+                    rerunError = decision.reasonCode
+                }
+                return@launch
             }
-            return
+            rerecognitionNotice = historyRerecognitionNoticeState(
+                context = context,
+                decision = decision,
+                noticeKey = noticeKey,
+                onContinue = { launchReRecognize(target, decision) }
+            )
         }
-        rerecognitionNotice = historyRerecognitionNoticeState(
-            context = context,
-            decision = decision,
-            noticeKey = noticeKey,
-            onContinue = { launchReRecognize(target) }
-        )
     }
 
     LaunchedEffect(filteredIds, selectedIds) {
@@ -332,6 +340,8 @@ fun AsrHistoryScreen(
             working = rerunJob?.isActive == true,
             error = rerunError,
             onDismissStarted = {
+                preflightJob?.cancel()
+                preflightJob = null
                 rerunJob?.cancel()
                 rerunJob = null
                 rerunError = null
@@ -671,7 +681,10 @@ private fun buildMeta(
     record: AsrHistoryStore.AsrHistoryRecord,
     vendorOptions: List<HistoryVendorOption>
 ): String {
-    val vendor = vendorOptions.firstOrNull { it.id == record.vendorId }?.label ?: record.vendorId
+    val context = LocalContext.current
+    val normalizedVendorId = normalizeKnownProviderId(record.vendorId)
+    val vendor = vendorOptions.firstOrNull { it.id == normalizedVendorId }?.label
+        ?: AsrVendorUi.providerName(context, record.vendorId)
     val source = when (record.source) {
         "floating" -> stringResource(R.string.source_floating_full)
         "external" -> stringResource(R.string.source_external_full)
@@ -1559,11 +1572,11 @@ private fun historyRerecognitionNoticeState(
     onContinue: () -> Unit
 ): SettingsNoticeDialogState {
     val canContinue = decision.canContinue
-    return SettingsNoticeDialogState(
-        title = context.getString(R.string.history_rerecognition_notice_title),
-        paragraphs = listOf(
-            context.getString(R.string.history_rerecognition_current_engine, decision.currentEngineLabel),
-            historyRerecognitionFallbackLine(context, decision),
+    val paragraphs = buildList {
+        add(context.getString(R.string.history_rerecognition_current_engine, decision.currentEngineLabel))
+        add(historyRerecognitionFallbackLine(context, decision))
+        decision.noticeText?.takeIf { it.isNotBlank() }?.let(::add)
+        add(
             context.getString(
                 if (canContinue) {
                     R.string.history_rerecognition_notice_supported_hint
@@ -1571,7 +1584,11 @@ private fun historyRerecognitionNoticeState(
                     R.string.history_rerecognition_notice_unsupported_hint
                 }
             )
-        ),
+        )
+    }
+    return SettingsNoticeDialogState(
+        title = context.getString(R.string.history_rerecognition_notice_title),
+        paragraphs = paragraphs,
         dontShowAgainText = noticeKey?.let {
             context.getString(R.string.dialog_feature_explainer_dont_show_again)
         },

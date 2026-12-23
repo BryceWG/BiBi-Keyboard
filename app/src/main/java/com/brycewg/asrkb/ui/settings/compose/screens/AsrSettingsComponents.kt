@@ -57,11 +57,13 @@ internal fun AsrScaffold(
 internal fun AsrSection(
     uiMode: BibiUiMode,
     titleRes: Int,
+    titleAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     SettingsSectionContainer(
         uiMode = uiMode,
         titleRes = titleRes,
+        titleAction = titleAction,
         content = content
     )
 }

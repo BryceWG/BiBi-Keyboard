@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Local ASR plugin UI strings -->
+    <string name="local_model_section_title">Local model</string>
+    <string name="local_model_variant_label">Model version</string>
+    <string name="local_model_status_label">Model status</string>
+    <string name="local_model_status_ready">Model ready</string>
+    <string name="local_model_status_missing">Not downloaded</string>
+    <string name="local_model_status_missing_size">Not downloaded (about %1$d MB)</string>
+    <string name="local_model_status_check_failed">Couldn’t check model status.</string>
+    <string name="local_model_download">Download model</string>
+    <string name="local_model_import">Import model (ZIP)</string>
+    <string name="local_model_clear">Clear model</string>
+    <string name="local_model_clear_confirm_title">Clear model?</string>
+    <string name="local_model_clear_confirm_message">Delete the downloaded model files for this variant? You can download or import them again later.</string>
+    <string name="local_model_clear_done">Model cleared</string>
+    <string name="local_model_clear_failed">Failed to clear model</string>
+    <string name="local_model_download_started">Started background download. Check the notification for progress.</string>
+    <string name="local_model_import_started">Started background import. Check the notification for progress.</string>
+    <string name="local_plugin_download_status_downloading">Downloading… %1$d%%</string>
+    <string name="local_plugin_download_status_extracting_progress">Extracting… %1$d%%</string>
+    <string name="local_plugin_download_status_done">Model installed</string>
+    <string name="local_plugin_download_status_failed">Download or extraction failed</string>
+    <string name="local_plugin_import_success">Model imported successfully: %1$s</string>
+    <string name="local_plugin_import_failed">Model import failed: %1$s</string>
+    <string name="notif_local_plugin_title">%1$s Model</string>
+    <string name="asr_provider_manager_local_meta_downloaded">Local · Downloaded %1$d MB</string>
+    <string name="asr_provider_manager_local_meta_not_downloaded">Local · Not downloaded</string>
+    <string name="asr_provider_manager_badge_update_app">Update app required</string>
+    <string name="asr_provider_manager_delete_model_weights">Also delete downloaded model weights (%1$d MB)</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights">%1$s was deleted, including downloaded model weights. Saved provider settings were kept.</string>
+    <string name="asr_provider_manager_filter_all">All</string>
+    <string name="asr_provider_manager_filter_online">Online</string>
+    <string name="asr_provider_manager_filter_local">Local</string>
+    <string name="asr_provider_manager_filter_user">User</string>
+    <string name="asr_provider_manager_filter_enabled">Enabled</string>
+</resources>

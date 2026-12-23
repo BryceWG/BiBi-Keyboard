@@ -9,6 +9,14 @@ package com.brycewg.asrkb.asr
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderCapability
+import com.brycewg.asrkb.asr.provider.ProviderDescriptor
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderSource
+import com.brycewg.asrkb.asr.provider.isLocalSherpaProvider
+import com.brycewg.asrkb.asr.provider.supportsPrimaryJsExecution
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import java.io.IOException
@@ -40,7 +48,7 @@ internal object AsrConnectionWarmer {
 
     private val lastTouchedAtByOrigin = ConcurrentHashMap<String, Long>()
     private val warmInFlightOrigins = ConcurrentHashMap<String, Boolean>()
-    private val pendingLearnVendorId = AtomicReference<String?>(null)
+    private val pendingLearnProviderId = AtomicReference<String?>(null)
 
     @Volatile private var appContext: Context? = null
 
@@ -62,20 +70,24 @@ internal object AsrConnectionWarmer {
      */
     fun warmForImmediateUse(context: Context, prefs: Prefs) {
         appContext = context.applicationContext
-        val vendor = try {
-            prefs.asrVendor
+        val providerId = try {
+            prefs.primaryProviderId
         } catch (t: Throwable) {
-            Log.w(TAG, "Failed to read vendor for connection warmup", t)
+            Log.w(TAG, "Failed to read provider for connection warmup", t)
             return
         }
-        if (isLocalAsrVendor(vendor)) return
-        pendingLearnVendorId.set(vendor.id)
-        val origin = readOrigin(vendor.id) ?: return
+        val descriptor = AsrProviderRegistry.descriptorFor(providerId) ?: return
+        if (!isWarmableOnlineProvider(providerId, descriptor)) return
+        pendingLearnProviderId.set(providerId.value)
+        val originKey = providerId.value
+        val origin = readOrigin(originKey)
+            ?: legacyOriginKey(providerId)?.let(::readOrigin)
+            ?: return
         warm(origin)
     }
 
     /**
-     * 由共享 OkHttp 的 EventListener 回调：把本次会话第一个真实请求的 origin 关联到当前 vendor。
+     * 由共享 OkHttp 的 EventListener 回调：把本次会话第一个真实请求的 origin 关联到当前 provider。
      *
      * 只取第一个，避免并行备选的请求把主供应商的 origin 覆盖掉。
      */
@@ -85,12 +97,29 @@ internal object AsrConnectionWarmer {
             val origin = originOf(url.scheme, url.host, url.port)
             lastTouchedAtByOrigin[origin] = SystemClock.elapsedRealtime()
             if (request.tag(WarmupMarker::class.java) != null) return
-            val vendorId = pendingLearnVendorId.getAndSet(null) ?: return
-            writeOrigin(vendorId, origin)
+            val providerId = pendingLearnProviderId.getAndSet(null) ?: return
+            writeOrigin(providerId, origin)
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to observe ASR request origin", t)
         }
     }
+
+    private fun isWarmableOnlineProvider(
+        providerId: ProviderId,
+        descriptor: ProviderDescriptor
+    ): Boolean {
+        if (AsrLocalVendorLifecycles.isLocalProvider(providerId)) return false
+        if (ProviderCapability.LOCAL in descriptor.capabilities || descriptor.isLocalSherpaProvider) return false
+        return when (descriptor.source) {
+            ProviderSource.NATIVE_BUILTIN,
+            ProviderSource.LEGACY_ONLINE -> true
+
+            ProviderSource.JS_BUILTIN,
+            ProviderSource.JS_USER -> descriptor.supportsPrimaryJsExecution
+        }
+    }
+
+    private fun legacyOriginKey(providerId: ProviderId): String? = LegacyVendorIdMapper.legacyVendorFor(providerId)?.id?.takeIf { it != providerId.value }
 
     private fun warm(origin: String) {
         val now = SystemClock.elapsedRealtime()
@@ -142,11 +171,11 @@ internal object AsrConnectionWarmer {
 
     private fun originOf(scheme: String, host: String, port: Int): String = "$scheme://$host:$port"
 
-    private fun readOrigin(vendorId: String): String? {
+    private fun readOrigin(originKey: String): String? {
         val context = appContext ?: return null
         return try {
             context.getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_ORIGIN_PREFIX + vendorId, null)
+                .getString(KEY_ORIGIN_PREFIX + originKey, null)
                 ?.takeIf { it.isNotBlank() }
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to read warmup origin", t)
@@ -154,12 +183,12 @@ internal object AsrConnectionWarmer {
         }
     }
 
-    private fun writeOrigin(vendorId: String, origin: String) {
+    private fun writeOrigin(originKey: String, origin: String) {
         val context = appContext ?: return
         try {
             context.getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putString(KEY_ORIGIN_PREFIX + vendorId, origin)
+                .putString(KEY_ORIGIN_PREFIX + originKey, origin)
                 .apply()
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to persist warmup origin", t)

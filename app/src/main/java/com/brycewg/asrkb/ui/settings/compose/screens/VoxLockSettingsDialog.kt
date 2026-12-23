@@ -2,6 +2,7 @@
 package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.Manifest
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -412,3 +413,11 @@ private fun VoxLockSupportingText(text: String, uiMode: BibiUiMode, error: Boole
         )
     }
 }
+
+internal fun keepAliveOptions(context: Context): List<DropdownOption> = listOf(
+    DropdownOption("0", context.getString(R.string.sv_keep_alive_immediate)),
+    DropdownOption("5", context.getString(R.string.sv_keep_alive_5m)),
+    DropdownOption("15", context.getString(R.string.sv_keep_alive_15m)),
+    DropdownOption("30", context.getString(R.string.sv_keep_alive_30m)),
+    DropdownOption("-1", context.getString(R.string.sv_keep_alive_always))
+)

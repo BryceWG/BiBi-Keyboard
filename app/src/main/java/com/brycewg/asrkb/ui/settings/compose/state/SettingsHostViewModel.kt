@@ -144,6 +144,25 @@ class SettingsHostViewModel(
             backStack = when (route) {
                 BibiSettingsRoute.FloatingWriteCompatibility,
                 BibiSettingsRoute.FloatingMenuEditor -> listOf(BibiSettingsRoute.Home, BibiSettingsRoute.Floating, route)
+                BibiSettingsRoute.AsrProviderManager -> listOf(
+                    BibiSettingsRoute.Home,
+                    BibiSettingsRoute.Asr,
+                    route
+                )
+
+                is BibiSettingsRoute.AsrPluginEditor -> listOf(
+                    BibiSettingsRoute.Home,
+                    BibiSettingsRoute.Asr,
+                    BibiSettingsRoute.AsrProviderManager,
+                    route
+                )
+
+                BibiSettingsRoute.AsrPluginMarket -> listOf(
+                    BibiSettingsRoute.Home,
+                    BibiSettingsRoute.Asr,
+                    route
+                )
+
                 else -> listOf(BibiSettingsRoute.Home, route)
             }
         )
@@ -166,6 +185,9 @@ class SettingsHostViewModel(
         BibiSettingsRoute.FloatingWriteCompatibility -> 0
 
         BibiSettingsRoute.Asr,
+        BibiSettingsRoute.AsrProviderManager,
+        is BibiSettingsRoute.AsrPluginEditor,
+        BibiSettingsRoute.AsrPluginMarket,
         BibiSettingsRoute.Ai,
         BibiSettingsRoute.Translation,
         BibiSettingsRoute.PromptSelection,

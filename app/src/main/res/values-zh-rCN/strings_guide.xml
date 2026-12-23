@@ -66,8 +66,6 @@
 
     <string name="onboarding_asr_title">语音识别服务选择</string>
     <string name="onboarding_asr_desc">选择你偏好的识别模式，后续可在设置中随时切换。</string>
-    <string name="onboarding_asr_btn_apply">应用选择</string>
-    <string name="onboarding_asr_btn_skip">稍后设置</string>
 
     <string name="onboarding_privacy_title">隐私与数据</string>
     <string name="onboarding_privacy_desc">你可以决定是否启用匿名数据采集来帮助改进产品体验。</string>
