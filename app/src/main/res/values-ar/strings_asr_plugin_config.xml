@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_config_select_custom">مخصص…</string>
+    <string name="plugin_config_custom_value">قيمة مخصصة</string>
+    <string name="plugin_config_secret_list_add">إضافة عنصر</string>
+    <string name="plugin_config_secret_list_item">%1$s %2$d</string>
+    <string name="plugin_config_secret_list_remove_item">إزالة العنصر %1$d</string>
+    <string name="plugin_config_required">مطلوب</string>
+    <string name="plugin_config_invalid_format">تنسيق غير صالح</string>
+    <string name="plugin_config_decrease">تقليل</string>
+    <string name="plugin_config_increase">زيادة</string>
+    <string name="plugin_config_multi_select_max">يمكن اختيار %1$d عناصر كحد أقصى</string>
+    <string name="plugin_config_error_title">خطأ في الإعداد</string>
+    <string name="plugin_config_loading">جارٍ تحميل الإعداد…</string>
+    <string name="plugin_config_retry">إعادة المحاولة</string>
+    <string name="plugin_config_load_failed">تعذّر تحميل الإعداد.</string>
+    <string name="plugin_config_save_failed">تعذّر حفظ الإعداد.</string>
+    <string name="plugin_config_profile_title">القنوات</string>
+    <string name="plugin_config_profile_select_title">اختر القناة</string>
+    <string name="plugin_config_profile_create_title">إضافة قناة</string>
+    <string name="plugin_config_profile_name_label">اسم القناة</string>
+    <string name="plugin_config_profile_create_action">إضافة قناة</string>
+    <string name="plugin_config_profile_delete_action">حذف القناة</string>
+    <string name="plugin_config_profile_delete_title">حذف القناة</string>
+    <string name="plugin_config_profile_delete_message">هل تريد حذف \"%1$s\"؟</string>
+    <string name="plugin_config_profile_delete_last_blocked">أبقِ قناة واحدة على الأقل</string>
+    <string name="plugin_config_profile_switch_failed">تعذّر تبديل القناة.</string>
+    <string name="plugin_config_profile_create_failed">تعذّرت إضافة القناة.</string>
+    <string name="plugin_config_profile_rename_failed">تعذّر حفظ اسم القناة.</string>
+    <string name="plugin_config_profile_delete_failed">تعذّر حذف القناة.</string>
+    <string name="plugin_config_profile_untitled">قناة بلا اسم</string>
+</resources>

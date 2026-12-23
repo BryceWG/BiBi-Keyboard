@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="asr_plugin_syntax_string_light">#276B46</color>
+    <color name="asr_plugin_syntax_string_dark">#94D7AB</color>
+    <color name="asr_plugin_syntax_literal_light">#87521C</color>
+    <color name="asr_plugin_syntax_literal_dark">#F0B681</color>
+    <color name="asr_plugin_syntax_property_light">#216677</color>
+    <color name="asr_plugin_syntax_property_dark">#8ACFDD</color>
+    <color name="asr_plugin_syntax_function_light">#674199</color>
+    <color name="asr_plugin_syntax_function_dark">#C6AEF2</color>
+</resources>

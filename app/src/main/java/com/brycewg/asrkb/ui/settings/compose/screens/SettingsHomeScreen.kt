@@ -61,7 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.store.ApiLogStore
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.AsrVendorUi
@@ -97,6 +99,7 @@ fun SettingsHomeScreen(
     val appContext = context.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
     val prefs = remember(appContext) { Prefs(appContext) }
+    val providerRevision by AsrProviderRegistry.revision.collectAsStateWithLifecycle()
     var homeSnapshot by remember(appContext) {
         mutableStateOf(SettingsHomeSnapshot.placeholder(context))
     }
@@ -150,6 +153,9 @@ fun SettingsHomeScreen(
         }
         onDispose(unregister)
     }
+    DisposableEffect(prefs) {
+        onDispose(prefs.observePrimaryAsrProvider { refreshToken++ })
+    }
     val view = LocalView.current
     DisposableEffect(view) {
         val listener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
@@ -162,7 +168,7 @@ fun SettingsHomeScreen(
             }
         }
     }
-    LaunchedEffect(refreshToken) {
+    LaunchedEffect(refreshToken, providerRevision, context) {
         showProPromo = !prefs.proPromoShown
         val loaded = withContext(Dispatchers.IO) {
             SettingsHomeLoadedState(
@@ -617,7 +623,7 @@ private fun inputControlSummary(context: Context, prefs: Prefs): String = contex
 private fun asrSummary(context: Context, prefs: Prefs): String = context.getString(
     R.string.home_summary_asr_format,
     enabledSummary(context, prefs.recordingAutoStopMode != Prefs.RecordingAutoStopMode.MANUAL),
-    AsrVendorUi.name(context, prefs.asrVendor)
+    AsrVendorUi.providerName(context, prefs.primaryProviderId.value)
 )
 
 private fun aiSummary(context: Context, prefs: Prefs): String {

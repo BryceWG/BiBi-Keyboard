@@ -8,11 +8,22 @@
 package com.brycewg.asrkb.ui.settings.compose.components
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,10 +36,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs.TopBarBlurMode
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
@@ -40,7 +61,10 @@ import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults as MiuixTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -49,6 +73,7 @@ internal fun SettingsDetailScaffold(
     uiMode: BibiUiMode,
     @StringRes titleRes: Int,
     onBack: () -> Unit,
+    centerMiuixTitle: Boolean = false,
     actions: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues, Modifier) -> Unit
@@ -123,29 +148,91 @@ internal fun SettingsDetailScaffold(
             val scrollBehavior = MiuixScrollBehavior()
             val containerColor = MiuixTheme.colorScheme.surface
             val topBarColor = MiuixTheme.colorScheme.surface
+            val title = stringResource(titleRes)
+            val progressiveGlass = topBarBlur && appearance.topBarBlurMode == TopBarBlurMode.Progressive
+            var navigationWidthPx by remember { mutableIntStateOf(0) }
+            var actionsWidthPx by remember { mutableIntStateOf(0) }
+            val navigationIcon: @Composable () -> Unit = {
+                Box(
+                    modifier = if (centerMiuixTitle) {
+                        Modifier.onSizeChanged { navigationWidthPx = it.width }
+                    } else {
+                        Modifier
+                    }
+                ) {
+                    MiuixIconButton(onClick = backWithHaptic) {
+                        MiuixIcon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = backLabel
+                        )
+                    }
+                }
+            }
+            val actionButtons: @Composable RowScope.() -> Unit = {
+                Row(
+                    modifier = if (centerMiuixTitle) {
+                        Modifier.onSizeChanged { actionsWidthPx = it.width }
+                    } else {
+                        Modifier
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    actions()
+                }
+            }
             MiuixScaffold(
                 containerColor = containerColor,
                 topBar = {
-                    if (topBarBlur && appearance.topBarBlurMode == TopBarBlurMode.Progressive) {
+                    if (centerMiuixTitle) {
+                        Box(Modifier.fillMaxWidth()) {
+                            if (progressiveGlass) {
+                                GlassTopAppBar(
+                                    title = "",
+                                    expandable = false,
+                                    backdrop = backdrop,
+                                    progressiveBlur = true,
+                                    scrollBehavior = scrollBehavior,
+                                    navigationIcon = navigationIcon,
+                                    actions = actionButtons
+                                )
+                            } else {
+                                SmallTopAppBar(
+                                    title = "",
+                                    modifier = if (topBarBlur) {
+                                        Modifier.settingsTopBarBlur(
+                                            backdrop,
+                                            enabled = true,
+                                            surfaceColor = topBarColor
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                    color = if (topBarBlur) Color.Transparent else topBarColor,
+                                    scrollBehavior = scrollBehavior,
+                                    navigationIcon = navigationIcon,
+                                    actions = actionButtons
+                                )
+                            }
+                            MiuixCenteredTitleOverlay(
+                                title = title,
+                                navigationWidthPx = navigationWidthPx,
+                                actionsWidthPx = actionsWidthPx,
+                                progressiveGlass = progressiveGlass
+                            )
+                        }
+                    } else if (progressiveGlass) {
                         GlassTopAppBar(
-                            title = stringResource(titleRes),
+                            title = title,
                             expandable = false,
                             backdrop = backdrop,
                             progressiveBlur = true,
                             scrollBehavior = scrollBehavior,
-                            navigationIcon = {
-                                MiuixIconButton(onClick = backWithHaptic) {
-                                    MiuixIcon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = backLabel
-                                    )
-                                }
-                            },
-                            actions = { actions() }
+                            navigationIcon = navigationIcon,
+                            actions = actionButtons
                         )
                     } else {
                         SmallTopAppBar(
-                            title = stringResource(titleRes),
+                            title = title,
                             modifier = if (topBarBlur) {
                                 Modifier.settingsTopBarBlur(backdrop, enabled = true, surfaceColor = topBarColor)
                             } else {
@@ -153,15 +240,8 @@ internal fun SettingsDetailScaffold(
                             },
                             color = if (topBarBlur) Color.Transparent else topBarColor,
                             scrollBehavior = scrollBehavior,
-                            navigationIcon = {
-                                MiuixIconButton(onClick = backWithHaptic) {
-                                    MiuixIcon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = backLabel
-                                    )
-                                }
-                            },
-                            actions = { actions() }
+                            navigationIcon = navigationIcon,
+                            actions = actionButtons
                         )
                     }
                 },
@@ -181,5 +261,57 @@ internal fun SettingsDetailScaffold(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun MiuixCenteredTitleOverlay(
+    title: String,
+    navigationWidthPx: Int,
+    actionsWidthPx: Int,
+    progressiveGlass: Boolean
+) {
+    val density = LocalDensity.current
+    val navigationStartPadding = if (progressiveGlass) {
+        GlassTopAppBarDefaults.HorizontalPadding
+    } else {
+        MiuixTopAppBarDefaults.NavigationIconPadding
+    }
+    val actionEndPadding = if (progressiveGlass) {
+        GlassTopAppBarDefaults.HorizontalPadding
+    } else {
+        MiuixTopAppBarDefaults.ActionIconPadding
+    }
+    val centerHeight = if (progressiveGlass) {
+        MiuixTopAppBarDefaults.CollapsedHeight
+    } else {
+        MiuixTopAppBarDefaults.SmallTopAppBarCenterHeight
+    }
+    val controlsGap = 2.dp
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+            .height(centerHeight),
+        contentAlignment = Alignment.Center
+    ) {
+        val navigationWidth = with(density) { navigationWidthPx.toDp() }
+        val actionsWidth = with(density) { actionsWidthPx.toDp() }
+        val center = maxWidth / 2
+        val leftHalfWidth = center - navigationWidth - navigationStartPadding - controlsGap
+        val rightHalfWidth = (maxWidth - actionsWidth - actionEndPadding - controlsGap) - center
+        val maxTitleWidth = (minOf(leftHalfWidth, rightHalfWidth) * 2).coerceAtLeast(0.dp)
+        MiuixText(
+            text = title,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = MiuixTheme.textStyles.title3.fontSize,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = maxTitleWidth)
+        )
     }
 }

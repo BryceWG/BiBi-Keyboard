@@ -1,31 +1,5 @@
 <resources>
     <string name="vendor_gemini">Google Gemini</string>
-    <string name="gemini_section_title">Gemini 语音理解</string>
-    <string name="label_gemini_endpoint">Endpoint</string>
-    <string name="label_gemini_api_key">Gemini API Key</string>
-    <string name="label_gemini_model">识别模型</string>
-    <string name="label_gemini_prompt">转录提示词（Prompt）</string>
-    <string name="label_gemini_disable_thinking">最低思考强度</string>
-    <string name="label_gemini_asr_mode">调用模式</string>
-    <string name="gemini_asr_mode_gemini">Gemini 原生多模态</string>
-    <string name="gemini_asr_mode_transcribe">Transcribe API</string>
-    <string name="label_gemini_transcribe_language">识别语言</string>
-    <string name="label_gemini_transcribe_custom_language">自定义 BCP-47 代码</string>
-    <string name="gemini_transcribe_language_auto">自动</string>
-    <string name="gemini_transcribe_language_mandarin">简体普通话 (cmn-Hans-CN)</string>
-    <string name="gemini_transcribe_language_cantonese">繁体粤语 (yue-Hant-HK)</string>
-    <string name="gemini_transcribe_language_english_us">美式英语 (en-US)</string>
-    <string name="gemini_transcribe_language_japanese">日语 (ja-JP)</string>
-    <string name="gemini_transcribe_language_korean">韩语 (ko-KR)</string>
-    <string name="gemini_transcribe_language_custom">自定义</string>
-    <string name="label_gemini_transcribe_smart">Smart 润色</string>
-    <string name="label_gemini_transcribe_live">Live API 开关</string>
-    <string name="gemini_transcribe_model_streaming_note">流式</string>
-    <string name="gemini_transcribe_model_non_streaming_note">非流式</string>
-    <string name="feature_gemini_transcribe_smart_off_desc">使用逐字转录，保留语气词、重复和口误。</string>
-    <string name="feature_gemini_transcribe_smart_on_desc">移除语气词、纠正口误并重排格式，可能改变逐字内容。</string>
-    <string name="feature_gemini_transcribe_live_off_desc">关闭时通过 Interactions API 进行非流式转写。</string>
-    <string name="feature_gemini_transcribe_live_on_desc">开启后通过 Gemini Live API WebSocket 进行流式转写，请确认自定义模型 ID 支持 BidiGenerateContent。</string>
 
     <!-- ============================================== -->
     <!-- Gemini ASR - 功能说明 -->
@@ -33,6 +7,4 @@
     <!-- ============================================== -->
 
     <!-- 降低思考强度 - Reduce thinking mode -->
-    <string name="feature_gemini_disable_thinking_off_desc">使用模型默认思考模式，可能生成更准确但也可能改写原意的结果。</string>
-    <string name="feature_gemini_disable_thinking_on_desc">使用模型支持的最低思考设置，更快返回更接近原始音频的转写结果。</string>
 </resources>

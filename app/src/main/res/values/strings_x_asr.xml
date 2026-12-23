@@ -1,47 +1,20 @@
 <resources>
     <!-- X-ASR local streaming ASR configuration strings -->
-    <string name="x_asr_section_title">X-ASR (Local)</string>
     <string name="vendor_x_asr">X-ASR</string>
 
     <!-- X-ASR configuration -->
-    <string name="label_x_asr_model_variant">Model version</string>
-    <string name="label_x_asr_threads">Threads (1-8)</string>
-    <string name="label_x_asr_keep_alive">Model unload policy</string>
-    <string name="x_asr_variant_480ms">Zh+En (480 ms)\nApprox. 530MB · Recommended: 8GB+ RAM</string>
-    <string name="btn_x_asr_download_model">One-click download model</string>
-    <string name="btn_x_asr_import_model">Import model from local file</string>
-    <string name="btn_x_asr_clear_model">Clear downloaded model</string>
-    <string name="x_asr_download_status_downloading">Downloading… %1$d%%</string>
-    <string name="x_asr_download_status_extracting_progress">Extracting… %1$d%%</string>
-    <string name="x_asr_download_status_done">Model installed</string>
-    <string name="x_asr_download_status_failed">Download or extract failed</string>
-    <string name="x_asr_download_started_in_bg">Started in background. See notification for progress</string>
-    <string name="x_asr_import_started_in_bg">Started background import. See notification for progress</string>
-    <string name="x_asr_import_success">Model imported successfully: %1$s</string>
-    <string name="x_asr_import_failed">Model import failed: %1$s</string>
-    <string name="x_asr_clear_confirm_title">Clear model?</string>
-    <string name="x_asr_clear_confirm_message">This will delete downloaded model files. You can re-download later. Continue?</string>
-    <string name="x_asr_clear_done">Model cleared</string>
-    <string name="x_asr_clear_failed">Clear failed</string>
     <string name="x_asr_loading_model">Loading local model…</string>
-    <string name="label_x_asr_preload">Aggressive model loading</string>
-    <string name="label_x_asr_use_itn">Enable ITN (smart number recognition)</string>
 
     <!-- Error message -->
     <string name="error_x_asr_model_missing">X-ASR model files are missing. Please configure or download in Settings</string>
 
     <!-- Model download notifications -->
-    <string name="notif_x_asr_title_480ms">X-ASR model (480 ms)</string>
 
     <!-- ============================================== -->
     <!-- X-ASR Settings - Feature Descriptions -->
     <!-- ============================================== -->
 
     <!-- X-ASR - Preload model -->
-    <string name="feature_x_asr_preload_off_desc">Loads the model only when needed, which may cause delay on first use.</string>
-    <string name="feature_x_asr_preload_on_desc">Preloads the model when the keyboard appears to reduce first-use latency.</string>
 
     <!-- X-ASR - Use ITN -->
-    <string name="feature_x_asr_use_itn_off_desc">Keeps spoken forms, such as “one thousand two hundred thirty-four”.</string>
-    <string name="feature_x_asr_use_itn_on_desc">Converts supported Chinese numbers, dates, and times to common written forms, such as “1234”.</string>
 </resources>

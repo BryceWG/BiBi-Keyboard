@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_config_select_custom">自訂…</string>
+    <string name="plugin_config_custom_value">自訂值</string>
+    <string name="plugin_config_secret_list_add">新增一項</string>
+    <string name="plugin_config_secret_list_item">%1$s %2$d</string>
+    <string name="plugin_config_secret_list_remove_item">移除第 %1$d 項</string>
+    <string name="plugin_config_required">必填</string>
+    <string name="plugin_config_invalid_format">格式不正確</string>
+    <string name="plugin_config_decrease">減少</string>
+    <string name="plugin_config_increase">增加</string>
+    <string name="plugin_config_multi_select_max">最多選擇 %1$d 項</string>
+    <string name="plugin_config_error_title">設定錯誤</string>
+    <string name="plugin_config_loading">正在載入設定…</string>
+    <string name="plugin_config_retry">重試</string>
+    <string name="plugin_config_load_failed">無法載入設定。</string>
+    <string name="plugin_config_save_failed">無法儲存設定。</string>
+    <string name="plugin_config_profile_title">渠道</string>
+    <string name="plugin_config_profile_select_title">選擇渠道</string>
+    <string name="plugin_config_profile_create_title">新增渠道</string>
+    <string name="plugin_config_profile_name_label">渠道名稱</string>
+    <string name="plugin_config_profile_create_action">新增渠道</string>
+    <string name="plugin_config_profile_delete_action">刪除渠道</string>
+    <string name="plugin_config_profile_delete_title">刪除渠道</string>
+    <string name="plugin_config_profile_delete_message">刪除「%1$s」？</string>
+    <string name="plugin_config_profile_delete_last_blocked">請至少保留一個渠道</string>
+    <string name="plugin_config_profile_switch_failed">無法切換渠道。</string>
+    <string name="plugin_config_profile_create_failed">無法新增渠道。</string>
+    <string name="plugin_config_profile_rename_failed">無法儲存渠道名稱。</string>
+    <string name="plugin_config_profile_delete_failed">無法刪除渠道。</string>
+    <string name="plugin_config_profile_untitled">未命名渠道</string>
+</resources>

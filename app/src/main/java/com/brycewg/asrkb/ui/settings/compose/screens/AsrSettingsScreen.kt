@@ -7,16 +7,13 @@
 
 package com.brycewg.asrkb.ui.settings.compose.screens
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -25,181 +22,70 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.asr.AsrVendor
-import com.brycewg.asrkb.asr.LocalModelCheck
-import com.brycewg.asrkb.asr.TencentAsrModelCatalog
 import com.brycewg.asrkb.asr.VadDetector
-import com.brycewg.asrkb.store.DashScopePrefsCompat
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.store.Prefs
-import com.brycewg.asrkb.ui.DownloadSourceConfig
-import com.brycewg.asrkb.ui.DownloadSourceOption
 import com.brycewg.asrkb.ui.settings.asr.AsrSettingsViewModel
-import com.brycewg.asrkb.ui.settings.asr.ModelDownloadService
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheetState
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsDownloadSourceDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFeatureExplainerDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMultiChoiceSheetState
 import com.brycewg.asrkb.ui.settings.compose.components.settingsFeatureExplainerDialogState
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsActionController
 import com.brycewg.asrkb.ui.settings.compose.state.rememberAsrRecommendationLanguageState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-private data class AsrLocalDownloadRequest(
-    val spec: AsrLocalModelSpec,
-    val variant: String,
-    val options: List<DownloadSourceOption>
-)
-
-private data class AsrLocalModelQueryResult(
-    val readyByKey: Map<String, Boolean>,
-    val checkStatusByKey: Map<String, String>
-)
-
-private class LocalModelRefreshHandle {
-    var job: Job? = null
-}
 
 @Composable
 fun AsrSettingsScreen(
     uiMode: BibiUiMode,
     onBack: () -> Unit,
+    onOpenProviderManager: () -> Unit,
     actions: SettingsActionController
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
     val prefs = remember(context) { Prefs(context) }
+    var currentProviderId by remember(context) { mutableStateOf(prefs.primaryProviderId) }
+    val providerRegistryRevision by AsrProviderRegistry.revision.collectAsStateWithLifecycle()
     val recommendationLanguageState = rememberAsrRecommendationLanguageState(prefs)
-    var vendorChoiceSheet by remember { mutableStateOf<AsrVendorChoiceSheetRequest?>(null) }
+    var providerChoiceSheet by remember { mutableStateOf<AsrProviderChoiceSheetRequest?>(null) }
     val viewModel: AsrSettingsViewModel = viewModel()
     remember(context, viewModel) {
         viewModel.initialize(context)
         true
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val onlineFields = rememberAsrOnlineSettingsFields(prefs)
+    var sfFreeAsrEnabled by remember(context) { mutableStateOf(prefs.sfFreeAsrEnabled) }
+    var sfFreeAsrModel by remember(context) { mutableStateOf(displaySiliconFlowFreeModel(prefs)) }
+    var sfApiKey by remember(context) { mutableStateOf(prefs.sfApiKey) }
+    var sfModel by remember(context) { mutableStateOf(displaySiliconFlowPaidModel(prefs)) }
     var backupAsrEnabled by remember(context) { mutableStateOf(prefs.backupAsrEnabled) }
-    var backupAsrVendor by remember(context) { mutableStateOf(prefs.backupAsrVendor) }
+    var backupProviderId by remember(context) { mutableStateOf(prefs.backupProviderId) }
     var backupSensitivity by remember(context) {
         mutableIntStateOf(prefs.backupAsrTimeoutSensitivity.coerceIn(0, 2))
     }
     var backupLocalResidency by remember(context) { mutableStateOf(prefs.backupAsrLocalResidency) }
     var choiceSheet by remember { mutableStateOf<SettingsChoiceSheetState?>(null) }
-    var multiChoiceSheet by remember { mutableStateOf<SettingsMultiChoiceSheetState?>(null) }
-    var downloadSourceRequest by remember { mutableStateOf<AsrLocalDownloadRequest?>(null) }
     var featureExplainerDialog by remember { mutableStateOf<SettingsFeatureExplainerDialogState?>(null) }
     var messageDialog by remember { mutableStateOf<SettingsMessageDialogState?>(null) }
-    var localModelReadyByKey by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    var localModelOperationStatusByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var localModelCheckStatusByKey by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var localModelPendingKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var pendingImport by remember { mutableStateOf<Pair<AsrLocalModelSpec, String>?>(null) }
-    val localModelRefreshHandle = remember { LocalModelRefreshHandle() }
 
-    fun setLocalModelStatus(spec: AsrLocalModelSpec, message: String, pending: Boolean = false) {
-        localModelOperationStatusByKey = localModelOperationStatusByKey + (spec.key to message)
-        localModelPendingKeys = if (pending) {
-            localModelPendingKeys + spec.key
-        } else {
-            localModelPendingKeys - spec.key
-        }
-    }
-
-    suspend fun queryLocalModelStatus(): AsrLocalModelQueryResult = withContext(Dispatchers.IO) {
-        val readyByKey = mutableMapOf<String, Boolean>()
-        val checkStatusByKey = mutableMapOf<String, String>()
-        AllAsrLocalModelSpecs.forEach { spec ->
-            val check = runCatching { spec.checkStatus(viewModel, context) }
-                .getOrDefault(LocalModelCheck.Missing)
-            readyByKey[spec.key] = check is LocalModelCheck.Ready
-            if (check is LocalModelCheck.IntegrityError) {
-                checkStatusByKey[spec.key] = context.getString(
-                    R.string.error_local_model_integrity_failed,
-                    check.fileName
-                )
-            }
-        }
-        AsrLocalModelQueryResult(
-            readyByKey = readyByKey,
-            checkStatusByKey = checkStatusByKey
-        )
-    }
-
-    fun applyLocalModelQueryResult(result: AsrLocalModelQueryResult) {
-        val readyKeys = result.readyByKey.filterValues { it }.keys
-        val terminalKeys = readyKeys + result.checkStatusByKey.keys
-        val clearsTrackedState = localModelPendingKeys.any { it in terminalKeys } ||
-            localModelOperationStatusByKey.keys.any { it in terminalKeys }
-        if (localModelReadyByKey != result.readyByKey) {
-            localModelReadyByKey = result.readyByKey
-        }
-        if (localModelCheckStatusByKey != result.checkStatusByKey) {
-            localModelCheckStatusByKey = result.checkStatusByKey
-        }
-        if (clearsTrackedState) {
-            localModelOperationStatusByKey = localModelOperationStatusByKey - terminalKeys
-            localModelPendingKeys = localModelPendingKeys - terminalKeys
-        }
-        if (readyKeys.isNotEmpty() && clearsTrackedState) {
-            viewModel.refreshFromPrefs()
-        }
-    }
-
-    fun refreshLocalModelReady() {
-        localModelRefreshHandle.job?.cancel()
-        val job = scope.launch {
-            applyLocalModelQueryResult(queryLocalModelStatus())
-        }
-        localModelRefreshHandle.job = job
-        job.invokeOnCompletion {
-            if (localModelRefreshHandle.job === job) {
-                localModelRefreshHandle.job = null
-            }
-        }
-    }
-
-    val localModelImportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        val request = pendingImport
-        pendingImport = null
-        if (uri != null && request != null) {
-            val (spec, variant) = request
-            runCatching {
-                val importModelType = spec.importModelType
-                if (importModelType == null) {
-                    ModelDownloadService.startImport(context, uri, variant)
-                } else {
-                    ModelDownloadService.startImport(context, uri, variant, importModelType)
-                }
-                setLocalModelStatus(
-                    spec = spec,
-                    message = context.getString(spec.importStartedRes),
-                    pending = true
-                )
-            }.onFailure {
-                setLocalModelStatus(spec, context.getString(spec.failedStatusRes))
-            }
-            refreshLocalModelReady()
-        }
+    fun refreshSiliconFlowState() {
+        sfFreeAsrEnabled = prefs.sfFreeAsrEnabled
+        sfFreeAsrModel = displaySiliconFlowFreeModel(prefs)
+        sfApiKey = prefs.sfApiKey
+        sfModel = displaySiliconFlowPaidModel(prefs)
     }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshFromPrefs()
+                currentProviderId = prefs.primaryProviderId
                 backupAsrEnabled = prefs.backupAsrEnabled
-                backupAsrVendor = prefs.backupAsrVendor
+                backupProviderId = prefs.backupProviderId
                 backupSensitivity = prefs.backupAsrTimeoutSensitivity.coerceIn(0, 2)
                 backupLocalResidency = prefs.backupAsrLocalResidency
-                onlineFields.refreshFromPrefs()
-                refreshLocalModelReady()
+                refreshSiliconFlowState()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -208,58 +94,50 @@ fun AsrSettingsScreen(
         }
     }
 
-    LaunchedEffect(
-        uiState.selectedVendor,
-        uiState.svModelVariant,
-        uiState.fnModelVariant,
-        uiState.qwModelVariant,
-        uiState.pkModelVariant,
-        uiState.gigaAmModelVariant,
-        uiState.frModelVariant,
-        uiState.xAsrModelVariant
-    ) {
-        refreshLocalModelReady()
-    }
-
-    LaunchedEffect(localModelPendingKeys) {
-        var attempts = 0
-        while (localModelPendingKeys.isNotEmpty() && attempts < 120) {
-            delay(2500)
-            applyLocalModelQueryResult(queryLocalModelStatus())
-            attempts += 1
-        }
-    }
-
-    fun showAsrMessageText(message: String) {
+    fun showAsrMessage(messageRes: Int) {
         messageDialog = SettingsMessageDialogState(
             title = context.getString(R.string.title_asr_settings),
-            message = message,
+            message = context.getString(messageRes),
             confirmText = context.getString(android.R.string.ok)
         )
     }
 
-    fun showAsrMessage(messageRes: Int) {
-        showAsrMessageText(context.getString(messageRes))
+    fun selectPrimaryProvider(providerId: ProviderId) {
+        viewModel.updatePrimaryProvider(providerId)
+        currentProviderId = prefs.primaryProviderId
+        backupProviderId = prefs.backupProviderId
+        refreshSiliconFlowState()
     }
 
-    fun showVendorPicker(
-        titleResId: Int,
-        selectedVendor: AsrVendor,
-        onSelected: (AsrVendor) -> Unit
-    ) {
-        vendorChoiceSheet = AsrVendorChoiceSheetRequest(
-            titleResId = titleResId,
-            selectedVendor = selectedVendor,
-            onSelected = onSelected
+    fun selectBackupProvider(providerId: ProviderId) {
+        prefs.backupProviderId = providerId
+        backupProviderId = prefs.backupProviderId
+    }
+
+    fun showPrimaryProviderPicker() {
+        providerChoiceSheet = AsrProviderChoiceSheetRequest(
+            titleResId = R.string.label_asr_vendor,
+            selectedProviderId = currentProviderId,
+            target = AsrProviderChoiceTarget.PRIMARY,
+            onSelected = ::selectPrimaryProvider
+        )
+    }
+
+    fun showBackupProviderPicker() {
+        providerChoiceSheet = AsrProviderChoiceSheetRequest(
+            titleResId = R.string.label_backup_asr_vendor,
+            selectedProviderId = backupProviderId,
+            target = AsrProviderChoiceTarget.BACKUP,
+            onSelected = ::selectBackupProvider
         )
     }
 
     fun showSfFreeModelPicker() {
         choiceSheet = sfFreeAsrModelChoiceSheetState(
             context = context,
-            selectedModel = onlineFields.sfFreeAsrModel
+            selectedModel = sfFreeAsrModel
         ) { model ->
-            onlineFields.sfFreeAsrModel = model
+            sfFreeAsrModel = model
             prefs.sfFreeAsrModel = model
         }
     }
@@ -267,48 +145,12 @@ fun AsrSettingsScreen(
     fun showSfPaidModelPicker() {
         choiceSheet = sfPaidAsrModelChoiceSheetState(
             context = context,
-            selectedModel = onlineFields.sfModel
+            selectedModel = sfModel
         ) { model ->
-            onlineFields.sfModel = model
+            sfModel = model
             prefs.sfModel = model
-            viewModel.updateSfUseOmni(isSfOmniModel(model))
+            viewModel.updateSfUseOmni(isSiliconFlowOmniModel(model))
         }
-    }
-
-    fun showDashModelPicker() {
-        choiceSheet = dashModelChoiceSheetState(
-            context = context,
-            selectedModel = onlineFields.dashModel
-        ) { model ->
-            onlineFields.dashModel = model
-            prefs.dashAsrModel = model
-        }
-    }
-
-    fun showVolcModelPicker() {
-        choiceSheet = volcModelChoiceSheetState(
-            context = context,
-            selectedModel = uiState.volcAsrModel
-        ) { modelId ->
-            viewModel.updateVolcAsrModel(modelId)
-        }
-    }
-
-    fun showStepAudioModelPicker() {
-        choiceSheet = stepAudioModelChoiceSheetState(
-            context = context,
-            selectedModel = if (onlineFields.stepAudioCustomModelVisible) STEPAUDIO_CUSTOM_MODEL_OPTION_ID else onlineFields.stepAudioModel,
-            onSelected = onlineFields::selectStepAudioModel
-        )
-    }
-
-    fun showGeminiTranscribeModelPicker() {
-        choiceSheet = geminiTranscribeModelChoiceSheetState(
-            context = context,
-            selectedModel = onlineFields.geminiTranscribeModel,
-            customSelected = onlineFields.geminiTranscribeCustomModelVisible,
-            onSelected = onlineFields::selectGeminiTranscribeModel
-        )
     }
 
     fun applyAutoStopSwitch(target: Boolean) {
@@ -359,262 +201,6 @@ fun AsrSettingsScreen(
         }
     }
 
-    fun applyElevenStreamingSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_eleven_streaming,
-            offDescRes = R.string.feature_eleven_streaming_off_desc,
-            onDescRes = R.string.feature_eleven_streaming_on_desc,
-            currentState = onlineFields.elevenStreaming,
-            preferenceKey = "eleven_streaming_explained",
-            onConfirm = {
-                onlineFields.elevenStreaming = target
-                viewModel.updateElevenStreaming(target)
-            }
-        )
-    }
-
-    fun applyStepAudioUseItnSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_stepaudio_use_itn,
-            offDescRes = R.string.feature_stepaudio_use_itn_off_desc,
-            onDescRes = R.string.feature_stepaudio_use_itn_on_desc,
-            currentState = onlineFields.stepAudioUseItn,
-            preferenceKey = "stepaudio_use_itn_explained",
-            onConfirm = {
-                onlineFields.stepAudioUseItn = target
-                prefs.stepAudioUseItn = target
-            }
-        )
-    }
-
-    fun applyMimoDisableThinkingSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_mimo_disable_thinking,
-            offDescRes = R.string.feature_mimo_disable_thinking_off_desc,
-            onDescRes = R.string.feature_mimo_disable_thinking_on_desc,
-            currentState = onlineFields.mimoDisableThinking,
-            preferenceKey = "mimo_disable_thinking_explained",
-            onConfirm = {
-                onlineFields.mimoDisableThinking = target
-                prefs.mimoAsrDisableThinking = target
-            }
-        )
-    }
-
-    fun applyOpenAiStreamingSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_openai_streaming,
-            offDescRes = R.string.feature_openai_streaming_off_desc,
-            onDescRes = R.string.feature_openai_streaming_on_desc,
-            currentState = onlineFields.openAiStreaming,
-            preferenceKey = "openai_streaming_explained",
-            onConfirm = {
-                onlineFields.openAiStreaming = target
-                viewModel.updateOpenAiStreaming(target)
-            }
-        )
-    }
-
-    fun applyOpenAiUseCompletionsSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_openai_use_completions,
-            offDescRes = R.string.feature_openai_use_completions_off_desc,
-            onDescRes = R.string.feature_openai_use_completions_on_desc,
-            currentState = onlineFields.openAiUseCompletions,
-            preferenceKey = "openai_use_completions_explained",
-            onConfirm = {
-                onlineFields.openAiUseCompletions = target
-                prefs.oaAsrUseCompletions = target
-                viewModel.refreshOpenAiProfileState()
-            }
-        )
-    }
-
-    fun applyOpenAiUsePromptSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_openai_use_prompt,
-            offDescRes = R.string.feature_openai_use_prompt_off_desc,
-            onDescRes = R.string.feature_openai_use_prompt_on_desc,
-            currentState = onlineFields.openAiUsePrompt,
-            preferenceKey = "openai_use_prompt_explained",
-            onConfirm = {
-                onlineFields.openAiUsePrompt = target
-                viewModel.updateOpenAiUsePrompt(target)
-            }
-        )
-    }
-
-    fun applySonioxStreamingSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_soniox_streaming,
-            offDescRes = R.string.feature_soniox_streaming_off_desc,
-            onDescRes = R.string.feature_soniox_streaming_on_desc,
-            currentState = onlineFields.sonioxStreaming,
-            preferenceKey = "soniox_streaming_explained",
-            onConfirm = {
-                onlineFields.sonioxStreaming = target
-                viewModel.updateSonioxStreaming(target)
-            }
-        )
-    }
-
-    fun applyDashKeepDialectSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_dash_keep_dialect,
-            offDescRes = R.string.feature_dash_keep_dialect_off_desc,
-            onDescRes = R.string.feature_dash_keep_dialect_on_desc,
-            currentState = onlineFields.dashKeepDialect,
-            preferenceKey = "dash_keep_dialect_explained",
-            onConfirm = {
-                onlineFields.dashKeepDialect = target
-                prefs.dashKeepDialect = target
-            }
-        )
-    }
-
-    fun applyDashAutoPolishSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_dash_auto_polish,
-            offDescRes = R.string.feature_dash_auto_polish_off_desc,
-            onDescRes = R.string.feature_dash_auto_polish_on_desc,
-            currentState = onlineFields.dashAutoPolish,
-            preferenceKey = "dash_auto_polish_explained",
-            onConfirm = {
-                onlineFields.dashAutoPolish = target
-                prefs.dashAutoPolish = target
-            }
-        )
-    }
-
-    fun applySonioxLanguageStrictSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_soniox_language_strict,
-            offDescRes = R.string.feature_soniox_language_strict_off_desc,
-            onDescRes = R.string.feature_soniox_language_strict_on_desc,
-            currentState = onlineFields.sonioxLanguageStrict,
-            preferenceKey = "soniox_language_strict_explained",
-            onConfirm = {
-                onlineFields.sonioxLanguageStrict = target
-                prefs.sonioxLanguageHintsStrict = target
-            }
-        )
-    }
-
-    fun applyGeminiThinkingSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_gemini_disable_thinking,
-            offDescRes = R.string.feature_gemini_disable_thinking_off_desc,
-            onDescRes = R.string.feature_gemini_disable_thinking_on_desc,
-            currentState = onlineFields.geminiDisableThinking,
-            preferenceKey = "gemini_disable_thinking_explained",
-            onConfirm = {
-                onlineFields.geminiDisableThinking = target
-                prefs.geminiDisableThinking = target
-            }
-        )
-    }
-
-    fun applyGeminiTranscribeSmartSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_gemini_transcribe_smart,
-            offDescRes = R.string.feature_gemini_transcribe_smart_off_desc,
-            onDescRes = R.string.feature_gemini_transcribe_smart_on_desc,
-            currentState = onlineFields.geminiTranscribeSmartEnabled,
-            preferenceKey = "gemini_transcribe_smart_explained",
-            onConfirm = {
-                onlineFields.geminiTranscribeSmartEnabled = target
-                prefs.gemTranscribeSmartEnabled = target
-            }
-        )
-    }
-
-    fun applyGeminiTranscribeLiveSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_gemini_transcribe_live,
-            offDescRes = R.string.feature_gemini_transcribe_live_off_desc,
-            onDescRes = R.string.feature_gemini_transcribe_live_on_desc,
-            currentState = onlineFields.geminiTranscribeLiveEnabled,
-            preferenceKey = "gemini_transcribe_live_explained",
-            onConfirm = {
-                onlineFields.geminiTranscribeLiveEnabled = target
-                prefs.gemTranscribeLiveEnabled = target
-            }
-        )
-    }
-
-    fun showTencentEngineCategoryPicker() {
-        choiceSheet = tencentEngineCategoryChoiceSheetState(
-            context = context,
-            selectedCategory = onlineFields.tencentEngineCategory
-        ) { categoryId ->
-            val category = TencentAsrModelCatalog.categoryById(categoryId) ?: return@tencentEngineCategoryChoiceSheetState
-            val modelId = TencentAsrModelCatalog.defaultModel(category).id
-            onlineFields.tencentEngineCategory = category.id
-            onlineFields.tencentEngineType = modelId
-            prefs.tencentEngineCategory = category.id
-            prefs.tencentEngineType = modelId
-        }
-    }
-
-    fun showTencentModelPicker() {
-        choiceSheet = tencentModelChoiceSheetState(
-            context = context,
-            categoryId = onlineFields.tencentEngineCategory,
-            selectedModel = onlineFields.tencentEngineType
-        ) { modelId ->
-            onlineFields.tencentEngineType = modelId
-            prefs.tencentEngineType = modelId
-        }
-    }
-
-    fun applyTencentVadSwitch(target: Boolean) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = R.string.label_tencent_vad_enabled,
-            offDescRes = R.string.feature_tencent_vad_off_desc,
-            onDescRes = R.string.feature_tencent_vad_on_desc,
-            currentState = onlineFields.tencentVadEnabled,
-            preferenceKey = "tencent_vad_explained",
-            onConfirm = {
-                onlineFields.tencentVadEnabled = target
-                viewModel.updateTencentVadEnabled(target)
-            }
-        )
-    }
-
-    fun applyVolcSwitch(
-        target: Boolean,
-        titleResId: Int,
-        offDescResId: Int,
-        onDescResId: Int,
-        currentState: Boolean,
-        preferenceKey: String,
-        onConfirm: (Boolean) -> Unit
-    ) {
-        featureExplainerDialog = settingsFeatureExplainerDialogState(
-            context = context,
-            titleRes = titleResId,
-            offDescRes = offDescResId,
-            onDescRes = onDescResId,
-            currentState = currentState,
-            preferenceKey = preferenceKey,
-            onConfirm = { onConfirm(target) }
-        )
-    }
-
     fun rebuildVadIfNeeded() {
         if (!prefs.autoStopOnSilenceEnabled) return
         try {
@@ -629,134 +215,22 @@ fun AsrSettingsScreen(
         }
     }
 
-    fun showSonioxLanguagePicker() {
-        val options = sonioxLanguageOptions(context)
-        val selected = onlineFields.sonioxLanguages
-        val checked = options.mapIndexedNotNull { index, option ->
-            val isAuto = option.value.isBlank()
-            val isChecked = if (isAuto) selected.isEmpty() else option.value in selected
-            if (isChecked) index else null
-        }.toSet().ifEmpty { setOf(0) }
-        multiChoiceSheet = SettingsMultiChoiceSheetState(
-            title = context.getString(R.string.label_soniox_language),
-            items = options.map { it.label },
-            checkedIndices = checked,
-            confirmText = context.getString(R.string.btn_confirm),
-            cancelText = context.getString(R.string.btn_cancel),
-            onConfirm = { selectedIndices ->
-                val selectedCodes = selectedIndices
-                    .sorted()
-                    .mapNotNull { index -> options.getOrNull(index)?.value }
-                    .filter { it.isNotBlank() }
-                onlineFields.sonioxLanguages = selectedCodes
-                viewModel.updateSonioxLanguages(selectedCodes)
-                true
-            }
-        )
-    }
-
-    fun showDashLanguagePicker() {
-        val options = dashLanguageOptions(context).filter { it.value.isNotBlank() }
-        val selected = DashScopePrefsCompat.parseDashLanguages(onlineFields.dashLanguage)
-        multiChoiceSheet = SettingsMultiChoiceSheetState(
-            title = context.getString(R.string.label_dash_language),
-            items = options.map { it.label },
-            checkedIndices = options.mapIndexedNotNull { index, option ->
-                index.takeIf { option.value in selected }
-            }.toSet(),
-            confirmText = context.getString(R.string.btn_confirm),
-            cancelText = context.getString(R.string.btn_cancel),
-            maxSelectionCount = DashScopePrefsCompat.MAX_QWEN_AUDIO_LANGUAGE_HINTS,
-            maxSelectionMessage = context.getString(R.string.dash_language_max_4),
-            onSelectionRejected = { showAsrMessageText(it) },
-            onConfirm = { selectedIndices ->
-                prefs.setDashLanguages(selectedIndices.mapNotNull { options.getOrNull(it)?.value })
-                onlineFields.dashLanguage = prefs.dashLanguage
-                true
-            }
-        )
-    }
-
-    fun showLocalModelDownloadSource(spec: AsrLocalModelSpec, variant: String) {
-        val url = spec.downloadUrl(variant)
-        downloadSourceRequest = AsrLocalDownloadRequest(
-            spec = spec,
-            variant = variant,
-            options = DownloadSourceConfig.buildOptions(context, url)
-        )
-    }
-
-    fun importLocalModel(spec: AsrLocalModelSpec, variant: String) {
-        pendingImport = spec to variant
-        localModelImportLauncher.launch("application/zip")
-    }
-
-    fun confirmClearLocalModel(spec: AsrLocalModelSpec) {
-        messageDialog = SettingsMessageDialogState(
-            title = context.getString(spec.clearTitleRes),
-            message = context.getString(spec.clearMessageRes),
-            confirmText = context.getString(android.R.string.ok),
-            dismissText = context.getString(R.string.btn_cancel),
-            onConfirm = {
-                scope.launch {
-                    val success = withContext(Dispatchers.IO) {
-                        runCatching { spec.clearInstalled(context, prefs) }.getOrDefault(false)
-                    }
-                    setLocalModelStatus(
-                        spec,
-                        context.getString(if (success) spec.clearDoneRes else spec.clearFailedRes)
-                    )
-                    refreshLocalModelReady()
-                }
-            }
-        )
-    }
-
     AsrScaffold(uiMode = uiMode, onBack = onBack) { innerPadding, scrollModifier ->
-        downloadSourceRequest?.let { request ->
-            SettingsDownloadSourceDialog(
-                options = request.options,
-                uiMode = uiMode,
-                onDismiss = { downloadSourceRequest = null },
-                onSelect = { option ->
-                    runCatching {
-                        ModelDownloadService.startDownload(
-                            context,
-                            option.url,
-                            request.variant,
-                            request.spec.modelType
-                        )
-                        setLocalModelStatus(
-                            spec = request.spec,
-                            message = context.getString(request.spec.downloadStartedRes),
-                            pending = true
-                        )
-                    }.onFailure {
-                        setLocalModelStatus(
-                            request.spec,
-                            context.getString(request.spec.failedStatusRes)
-                        )
-                    }
-                    downloadSourceRequest = null
-                    refreshLocalModelReady()
-                }
-            )
-        }
-        AsrVendorChoiceSheet(
-            request = vendorChoiceSheet,
+        AsrProviderChoiceSheet(
+            request = providerChoiceSheet,
             prefs = prefs,
             languageState = recommendationLanguageState,
             uiMode = uiMode,
-            onDismiss = { vendorChoiceSheet = null }
+            onDismiss = { providerChoiceSheet = null }
         )
         AsrSettingsDialogHost(
             uiMode = uiMode,
             choiceSheet = choiceSheet,
-            multiChoiceSheet = multiChoiceSheet,
+            multiChoiceSheet = null,
             featureExplainerDialog = featureExplainerDialog,
             messageDialog = messageDialog,
             onDismissChoiceSheet = { choiceSheet = null },
-            onDismissMultiChoiceSheet = { multiChoiceSheet = null },
+            onDismissMultiChoiceSheet = {},
             onDismissFeatureExplainerDialog = { featureExplainerDialog = null },
             onDismissMessageDialog = { messageDialog = null }
         )
@@ -766,71 +240,63 @@ fun AsrSettingsScreen(
             prefs = prefs,
             viewModel = viewModel,
             uiState = uiState,
+            currentProviderId = currentProviderId,
+            providerRegistryRevision = providerRegistryRevision,
             innerPadding = innerPadding,
             scrollModifier = scrollModifier,
-            onlineState = onlineFields.toRouteState(
-                viewModel = viewModel,
-                applyElevenStreamingSwitch = ::applyElevenStreamingSwitch,
-                applyGeminiThinkingSwitch = ::applyGeminiThinkingSwitch,
-                applyGeminiTranscribeSmartSwitch = ::applyGeminiTranscribeSmartSwitch,
-                applyGeminiTranscribeLiveSwitch = ::applyGeminiTranscribeLiveSwitch,
-                applyMimoDisableThinkingSwitch = ::applyMimoDisableThinkingSwitch,
-                applyOpenAiStreamingSwitch = ::applyOpenAiStreamingSwitch,
-                applyOpenAiUseCompletionsSwitch = ::applyOpenAiUseCompletionsSwitch,
-                applyOpenAiUsePromptSwitch = ::applyOpenAiUsePromptSwitch,
-                applySonioxStreamingSwitch = ::applySonioxStreamingSwitch,
-                applySonioxLanguageStrictSwitch = ::applySonioxLanguageStrictSwitch,
-                applyDashKeepDialectSwitch = ::applyDashKeepDialectSwitch,
-                applyDashAutoPolishSwitch = ::applyDashAutoPolishSwitch,
-                applyStepAudioUseItnSwitch = ::applyStepAudioUseItnSwitch,
-                showTencentEngineCategoryPicker = ::showTencentEngineCategoryPicker,
-                showTencentModelPicker = ::showTencentModelPicker,
-                applyTencentVadSwitch = ::applyTencentVadSwitch,
-                openAiDefaultProfileName = { index ->
-                    context.getString(R.string.openai_profile_default_name, index)
-                }
-            ),
-            localModelState = AsrLocalModelRouteState(
-                readyByKey = localModelReadyByKey,
-                statusByKey = localModelOperationStatusByKey + localModelCheckStatusByKey,
-                errorStatusKeys = localModelCheckStatusByKey.keys,
-                onDownload = ::showLocalModelDownloadSource,
-                onImport = ::importLocalModel,
-                onClear = ::confirmClearLocalModel,
-                onRefresh = ::refreshLocalModelReady
+            siliconFlowState = AsrSiliconFlowRouteState(
+                sfFreeAsrEnabled = sfFreeAsrEnabled,
+                onSfFreeAsrEnabledChange = { checked ->
+                    prefs.sfFreeAsrEnabled = checked
+                    prefs.primaryProviderId = if (checked) {
+                        ProviderId.SILICONFLOW_FREE
+                    } else {
+                        ProviderId.SILICONFLOW
+                    }
+                    sfFreeAsrEnabled = prefs.sfFreeAsrEnabled
+                    currentProviderId = prefs.primaryProviderId
+                    backupProviderId = prefs.backupProviderId
+                },
+                sfFreeAsrModel = sfFreeAsrModel,
+                sfApiKey = sfApiKey,
+                onSfApiKeyChange = { value ->
+                    sfApiKey = value
+                    prefs.sfApiKey = value
+                },
+                sfModel = sfModel
             ),
             backupState = AsrBackupSettingsRouteState(
                 enabled = backupAsrEnabled,
                 onEnabledChange = { backupAsrEnabled = it },
-                vendor = backupAsrVendor,
-                onVendorChange = { backupAsrVendor = it },
+                providerId = backupProviderId,
                 sensitivity = backupSensitivity,
                 localResidency = backupLocalResidency,
                 onSensitivityChange = { backupSensitivity = it },
                 onLocalResidencyChange = { backupLocalResidency = it }
             ),
             routeActions = AsrSettingsRouteActions(
-                showVendorPicker = ::showVendorPicker,
+                showPrimaryProviderPicker = ::showPrimaryProviderPicker,
+                showBackupProviderPicker = ::showBackupProviderPicker,
                 showSfFreeModelPicker = ::showSfFreeModelPicker,
                 showSfPaidModelPicker = ::showSfPaidModelPicker,
-                showDashModelPicker = ::showDashModelPicker,
-                showVolcModelPicker = ::showVolcModelPicker,
-                showDashLanguagePicker = ::showDashLanguagePicker,
-                showGeminiTranscribeModelPicker = ::showGeminiTranscribeModelPicker,
-                showStepAudioModelPicker = ::showStepAudioModelPicker,
-                showSonioxLanguagePicker = ::showSonioxLanguagePicker,
-                showTencentEngineCategoryPicker = ::showTencentEngineCategoryPicker,
-                showTencentModelPicker = ::showTencentModelPicker,
-                onPrimaryVendorSelected = { vendor ->
-                    viewModel.updateVendor(vendor)
-                    backupAsrVendor = prefs.backupAsrVendor
-                },
                 applyRecordingAutoStopMode = ::applyRecordingAutoStopMode,
                 applyAutoStopSwitch = ::applyAutoStopSwitch,
-                applyVolcSwitch = ::applyVolcSwitch,
                 rebuildVadIfNeeded = ::rebuildVadIfNeeded,
-                onOpenUrl = actions::openUrl
+                onOpenUrl = { url ->
+                    openHttpUrl(url) { target -> actions.openUrl(target) }
+                },
+                onOpenProviderManager = onOpenProviderManager
             )
         )
+    }
+}
+
+private fun openHttpUrl(url: String, onValid: (String) -> Unit) {
+    val trimmed = url.trim()
+    if (trimmed.isEmpty()) return
+    val uri = Uri.parse(trimmed)
+    val scheme = uri.scheme?.lowercase()
+    if ((scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()) {
+        onValid(trimmed)
     }
 }

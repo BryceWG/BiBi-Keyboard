@@ -2,6 +2,7 @@
     <!-- SiliconFlow ASR 配置字符串 -->
     <string name="sf_section_title">SiliconFlow API设置</string>
     <string name="vendor_sf">SiliconFlow</string>
+    <string name="vendor_sf_free">SiliconFlow（免费）</string>
 
     <!-- SiliconFlow configuration -->
     <string name="label_sf_api_key">API Key（Bearer）</string>

@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vendor_tencent">腾讯云 ASR</string>
-    <string name="label_tencent_app_id">AppId</string>
-    <string name="label_tencent_secret_id">SecretId</string>
-    <string name="label_tencent_secret_key">SecretKey</string>
-    <string name="label_tencent_engine_category">识别引擎</string>
-    <string name="label_tencent_engine_language">识别语言</string>
     <string name="tencent_lang_zh_en">中英语言</string>
     <string name="tencent_lang_multi_lang">多语言</string>
     <string name="tencent_category_hy_stream">混元 Hy ASR（流式）</string>
@@ -38,7 +33,4 @@
     <string name="tencent_lang_hi">印地语</string>
     <string name="tencent_lang_fr">法语</string>
     <string name="tencent_lang_de">德语</string>
-    <string name="label_tencent_vad_enabled">自动断句</string>
-    <string name="feature_tencent_vad_off_desc">服务端不按静音断句，超过60秒会被强制切分。</string>
-    <string name="feature_tencent_vad_on_desc">服务端检测到静音时自动断句，一句话结束即切分。</string>
 </resources>

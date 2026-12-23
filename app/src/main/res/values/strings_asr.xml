@@ -11,8 +11,6 @@
     <string name="feature_auto_stop_silence_on_desc">Automatically stops recording after no speech is detected for a while, so you do not need to stop it manually. You can adjust the wait time and detection sensitivity.</string>
 
     <!-- Backup ASR engine -->
-    <string name="feature_backup_asr_off_desc">When off, voice input uses only the primary provider.</string>
-    <string name="feature_backup_asr_on_desc">If the primary provider is unavailable, fails, or takes too long, the app can use the backup provider instead. Depending on your backup settings, it may start together with the primary provider or only when needed.</string>
 
     <!-- Provider tags (for selector UI) -->
     <string name="asr_vendor_tag_streaming">Streaming</string>
@@ -26,4 +24,6 @@
     <string name="asr_vendor_tag_accurate">Accurate</string>
     <string name="asr_vendor_group_configured">Configured</string>
     <string name="asr_vendor_group_unconfigured">Not configured</string>
+    <string name="asr_provider_not_installed">Not installed: %1$s</string>
+    <string name="asr_provider_unavailable_message">This provider is not installed or is no longer available. Choose another provider.</string>
 </resources>

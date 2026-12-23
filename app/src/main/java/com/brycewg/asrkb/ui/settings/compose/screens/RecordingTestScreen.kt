@@ -521,14 +521,18 @@ private fun configuredAsrSummary(
     context: android.content.Context,
     state: RecordingTestUiState
 ): String {
-    val primary = AsrVendorUi.name(context, state.currentAsrVendor)
+    val primary = AsrVendorUi.providerName(context, state.currentProviderId.value)
     val mode = when (state.asrMode) {
         RecordingTestAsrMode.PushPcm -> stringResource(R.string.recording_test_asr_mode_push_pcm)
         RecordingTestAsrMode.File -> stringResource(R.string.recording_test_asr_mode_file)
     }
-    val backup = state.backupAsrVendor?.let { vendor ->
+    val backup = state.backupProviderId?.let { providerId ->
         val strategy = state.backupAsrStrategy?.let { backupAsrStrategyLabel(it) }.orEmpty()
-        stringResource(R.string.recording_test_asr_backup_suffix, AsrVendorUi.name(context, vendor), strategy)
+        stringResource(
+            R.string.recording_test_asr_backup_suffix,
+            AsrVendorUi.providerName(context, providerId.value),
+            strategy
+        )
     } ?: ""
     return stringResource(R.string.recording_test_asr_summary, primary, mode, backup)
 }

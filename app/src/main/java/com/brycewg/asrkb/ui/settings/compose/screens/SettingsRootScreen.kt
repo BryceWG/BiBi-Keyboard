@@ -225,7 +225,30 @@ private fun SettingsRouteContent(
         BibiSettingsRoute.Asr -> AsrSettingsScreen(
             uiMode = uiState.uiMode,
             onBack = { onPopRoute() },
+            onOpenProviderManager = { onPushRoute(BibiSettingsRoute.AsrProviderManager) },
             actions = actions
+        )
+
+        BibiSettingsRoute.AsrProviderManager -> AsrProviderManagerScreen(
+            uiMode = uiState.uiMode,
+            onBack = { onPopRoute() },
+            onOpenPluginEditor = { mode, sourceProviderId ->
+                onPushRoute(
+                    BibiSettingsRoute.AsrPluginEditor(
+                        mode = mode,
+                        sourceProviderId = sourceProviderId?.value,
+                        requestId = System.nanoTime()
+                    )
+                )
+            }
+        )
+
+        is BibiSettingsRoute.AsrPluginEditor -> AsrPluginEditorScreen(
+            uiMode = uiState.uiMode,
+            mode = route.mode,
+            sourceProviderId = route.sourceProviderId,
+            requestId = route.requestId,
+            onBack = { onPopRoute() }
         )
 
         BibiSettingsRoute.Search -> SettingsSearchScreen(

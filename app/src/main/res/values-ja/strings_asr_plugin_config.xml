@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_config_select_custom">カスタム…</string>
+    <string name="plugin_config_custom_value">カスタム値</string>
+    <string name="plugin_config_secret_list_add">項目を追加</string>
+    <string name="plugin_config_secret_list_item">%1$s %2$d</string>
+    <string name="plugin_config_secret_list_remove_item">%1$d 番目の項目を削除</string>
+    <string name="plugin_config_required">必須</string>
+    <string name="plugin_config_invalid_format">形式が正しくありません</string>
+    <string name="plugin_config_decrease">減らす</string>
+    <string name="plugin_config_increase">増やす</string>
+    <string name="plugin_config_multi_select_max">最大 %1$d 項目まで選択できます</string>
+    <string name="plugin_config_error_title">設定エラー</string>
+    <string name="plugin_config_loading">設定を読み込み中…</string>
+    <string name="plugin_config_retry">再試行</string>
+    <string name="plugin_config_load_failed">設定を読み込めませんでした。</string>
+    <string name="plugin_config_save_failed">設定を保存できませんでした。</string>
+    <string name="plugin_config_profile_title">チャンネル</string>
+    <string name="plugin_config_profile_select_title">チャンネルを選択</string>
+    <string name="plugin_config_profile_create_title">チャンネルを追加</string>
+    <string name="plugin_config_profile_name_label">チャンネル名</string>
+    <string name="plugin_config_profile_create_action">チャンネルを追加</string>
+    <string name="plugin_config_profile_delete_action">チャンネルを削除</string>
+    <string name="plugin_config_profile_delete_title">チャンネルを削除</string>
+    <string name="plugin_config_profile_delete_message">「%1$s」を削除しますか？</string>
+    <string name="plugin_config_profile_delete_last_blocked">少なくとも1つのチャンネルを残してください</string>
+    <string name="plugin_config_profile_switch_failed">チャンネルを切り替えられませんでした。</string>
+    <string name="plugin_config_profile_create_failed">チャンネルを追加できませんでした。</string>
+    <string name="plugin_config_profile_rename_failed">チャンネル名を保存できませんでした。</string>
+    <string name="plugin_config_profile_delete_failed">チャンネルを削除できませんでした。</string>
+    <string name="plugin_config_profile_untitled">名前のないチャンネル</string>
+</resources>

@@ -18,7 +18,6 @@
     <string name="about_docs_url">https://bibi.brycewg.com/docs/en/</string>
     <string name="about_desc">マルチベンダーASRとLLM校正付きの軽量音声入力IME</string>
 
-    <string name="label_asr_total_chars">音声認識からの総文字数：%1$d</string>
 
     <!-- Model download notifications -->
     <string name="notif_channel_model_download">モデルダウンロード</string>

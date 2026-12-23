@@ -150,9 +150,7 @@
   <string name="section_settings_items">主要設定項目</string>
   <string name="section_general">バックグラウンド維持</string>
 
-  <string name="label_app_key">X-Api-App-Key</string>
-  <string name="label_access_key">X-Api-Access-Key</string>
-  <string name="label_asr_vendor">音声認識プロバイダー</string>
+  <string name="label_asr_vendor">音声認識エンジン</string>
   <string name="label_backup_asr_engine">バックアップ音声認識エンジン</string>
   <string name="label_backup_asr_enabled">バックアップエンジンを有効にする</string>
   <string name="label_backup_asr_vendor">バックアッププロバイダー</string>
@@ -213,7 +211,6 @@
   <string name="toast_preset_deleted">プリセットが削除されました</string>
   <string name="untitled_preset">無題のプリセット</string>
   <string name="switched_preset">切り替え：%1$s</string>
-  <string name="toast_search_changed_asr_vendor">音声認識プロバイダーを切り替えました：%1$s</string>
   <string name="toast_search_changed_llm_vendor">校正モデルのプロバイダーを切り替えました：%1$s</string>
 
   <!-- ============================================== -->
@@ -300,8 +297,6 @@
   <string name="toast_setup_choose_keyboard">現在の入力メソッドとして「BiBi Keyboard」を選択してください</string>
   <string name="toast_setup_aborted">セットアップを中止しました: %1$s</string>
   <string name="setup_abort_reason_ime_timeout">入力方法の選択がタイムアウトしました</string>
-  <string name="btn_get_api_key_guide">設定ガイドを表示</string>
-  <string name="btn_local_model_guide">設定ガイドを表示</string>
 
   <!-- ============================================== -->
   <!-- 录音判停设置 -->
@@ -337,8 +332,6 @@
   <string name="external_aidl_guide_open_failed">ブラウザを開けません。手動でアクセスしてください</string>
 
   <!-- モデル選択ガイド -->
-  <string name="model_guide_title">音声認識モデルを選択</string>
-  <string name="model_guide_message">BiBi Keyboard を使用する前に、音声認識モデルのタイプを選択してください：</string>
   <string name="model_guide_option_sf_free">⭐ 無料クラウドサービス（推奨）</string>
   <string name="model_guide_option_sf_free_desc">設定不要、SiliconFlow がサポート。無料の音声認識と AI テキスト強化を含みます。</string>
   <string name="model_guide_option_sf_free_action">すぐに使用可能、無料使用量に制限あり</string>
@@ -349,9 +342,7 @@
   <string name="model_guide_option_custom">ほかの音声認識サービスを選択</string>
   <string name="model_guide_option_custom_desc">オンラインサービスを設定するか、ほかのローカルモデルをダウンロードします</string>
   <string name="model_guide_option_custom_action">音声認識設定を開き、プロバイダーを選んで設定します</string>
-  <string name="model_guide_select_prompt">モデルのタイプを選択してください</string>
   <string name="model_guide_downloading">モデルをダウンロード中、お待ちください…</string>
-  <string name="model_guide_download_complete">モデルのダウンロード完了</string>
   <string name="label_return_prev_ime_on_hide">非表示時に指定のIMEに切り替える</string>
   <string name="toast_bt_connect_permission_required">ヘッドセットマイクを使用するにはBluetooth接続権限が必要です</string>
   <string name="toast_bt_connect_permission_denied">Bluetooth接続権限が拒否されました。ヘッドセット優先が無効になりました。</string>
@@ -362,12 +353,9 @@
   <string name="label_disable_asr_history">ASR履歴を無効化</string>
   <string name="label_disable_usage_stats">利用統計を無効化</string>
   <string name="label_data_collection">匿名データ収集</string>
-  <string name="dialog_disable_asr_history_title">ASR履歴を無効にしますか？</string>
-  <string name="dialog_disable_asr_history_message">既存の履歴を削除し、新しいASR履歴を保存しなくなります。この機能を無効にしてもよろしいですか？</string>
   <string name="dialog_disable_usage_stats_title">利用統計を無効にしますか？</string>
   <string name="dialog_disable_usage_stats_message">統計データ（総文字数と集計）を削除し、新しい統計を記録しなくなります。この機能を無効にしてもよろしいですか？</string>
   <string name="btn_confirm">確認</string>
-  <string name="btn_skip_guide">今はスキップ、後で設定</string>
   <string name="toast_cleared_history">履歴を削除しました</string>
   <string name="btn_clear_clipboard_history">クリップボード履歴を削除</string>
   <string name="dialog_clear_clipboard_history_title">クリップボード履歴を削除しますか？</string>

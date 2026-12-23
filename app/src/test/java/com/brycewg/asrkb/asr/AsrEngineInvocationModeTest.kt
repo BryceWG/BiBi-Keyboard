@@ -4,50 +4,10 @@ package com.brycewg.asrkb.asr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AsrEngineInvocationModeTest {
-    @Test
-    fun modesCoverCurrentConstructionScenarios() {
-        val directPaths = listOf(
-            CurrentAsrConstructionPath.AppDirectMicrophone,
-            CurrentAsrConstructionPath.SpeechRecognizerDirectMicrophone,
-            CurrentAsrConstructionPath.ExternalDirectMicrophone
-        )
-
-        directPaths.forEach { path ->
-            assertSame(
-                "Direct microphone mode should cover $path",
-                AsrEngineInvocationMode.DirectMicrophoneCapture,
-                modeForCurrentPath(path)
-            )
-        }
-        assertSame(
-            AsrEngineInvocationMode.PushPcm,
-            modeForCurrentPath(CurrentAsrConstructionPath.ExternalPushPcm)
-        )
-        assertSame(
-            AsrEngineInvocationMode.RecordingTest,
-            modeForCurrentPath(CurrentAsrConstructionPath.RecordingTestPushPcm)
-        )
-        assertEquals(
-            listOf(
-                AsrEngineInvocationMode.ParallelPrimary,
-                AsrEngineInvocationMode.ParallelBackup
-            ),
-            modesForParallelPath(CurrentAsrConstructionPath.ParallelDirectLeg)
-        )
-        assertEquals(
-            listOf(
-                AsrEngineInvocationMode.ParallelPrimary,
-                AsrEngineInvocationMode.ParallelBackup
-            ),
-            modesForParallelPath(CurrentAsrConstructionPath.ParallelPushPcmLeg)
-        )
-    }
-
     @Test
     fun audioInputDistinguishesOwnedMicrophoneFromPushedPcm() {
         assertTrue(AsrEngineInvocationMode.DirectMicrophoneCapture.ownsMicrophoneCapture)
@@ -95,28 +55,5 @@ class AsrEngineInvocationModeTest {
         assertTrue(AsrEngineInvocationMode.DirectMicrophoneCapture.reportsRequestDuration)
         assertTrue(AsrEngineInvocationMode.PushPcm.reportsRequestDuration)
         assertFalse(AsrEngineInvocationMode.RecordingTest.reportsRequestDuration)
-    }
-
-    private fun modeForCurrentPath(path: CurrentAsrConstructionPath): AsrEngineInvocationMode = when (path) {
-        CurrentAsrConstructionPath.AppDirectMicrophone,
-        CurrentAsrConstructionPath.SpeechRecognizerDirectMicrophone,
-        CurrentAsrConstructionPath.ExternalDirectMicrophone ->
-            AsrEngineInvocationMode.DirectMicrophoneCapture
-        CurrentAsrConstructionPath.ExternalPushPcm ->
-            AsrEngineInvocationMode.PushPcm
-        CurrentAsrConstructionPath.RecordingTestPushPcm ->
-            AsrEngineInvocationMode.RecordingTest
-        CurrentAsrConstructionPath.ParallelDirectLeg,
-        CurrentAsrConstructionPath.ParallelPushPcmLeg ->
-            error("Parallel paths build both primary and backup modes")
-    }
-
-    private fun modesForParallelPath(path: CurrentAsrConstructionPath): List<AsrEngineInvocationMode> = when (path) {
-        CurrentAsrConstructionPath.ParallelDirectLeg,
-        CurrentAsrConstructionPath.ParallelPushPcmLeg -> listOf(
-            AsrEngineInvocationMode.ParallelPrimary,
-            AsrEngineInvocationMode.ParallelBackup
-        )
-        else -> error("$path is not a parallel construction path")
     }
 }

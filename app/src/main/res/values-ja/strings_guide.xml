@@ -67,8 +67,6 @@
 
     <string name="onboarding_asr_title">音声認識サービスの選択</string>
     <string name="onboarding_asr_desc">利用スタイルに合うモードを選択してください。後でいつでも変更できます。</string>
-    <string name="onboarding_asr_btn_apply">この選択を適用</string>
-    <string name="onboarding_asr_btn_skip">後で設定する</string>
 
     <string name="onboarding_privacy_title">プライバシーとデータ</string>
     <string name="onboarding_privacy_desc">品質改善のため、匿名データ収集を有効化するか選択できます。</string>

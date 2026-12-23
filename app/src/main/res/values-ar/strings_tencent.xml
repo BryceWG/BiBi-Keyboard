@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vendor_tencent">Tencent Cloud ASR</string>
-    <string name="label_tencent_app_id">AppId</string>
-    <string name="label_tencent_secret_id">SecretId</string>
-    <string name="label_tencent_secret_key">SecretKey</string>
-    <string name="label_tencent_engine_category">محرك التعرف</string>
-    <string name="label_tencent_engine_language">اللغة</string>
     <string name="tencent_lang_zh_en">الصينية والإنجليزية</string>
     <string name="tencent_lang_multi_lang">متعدد اللغات</string>
     <string name="tencent_category_hy_stream">Hy ASR (بث مباشر)</string>
@@ -38,7 +33,4 @@
     <string name="tencent_lang_hi">الهندية</string>
     <string name="tencent_lang_fr">الفرنسية</string>
     <string name="tencent_lang_de">الألمانية</string>
-    <string name="label_tencent_vad_enabled">تقسيم الجمل تلقائيًا</string>
-    <string name="feature_tencent_vad_off_desc">لا يقسّم الخادم عند الصمت. يتم تقسيم الصوت الأطول من 60 ثانية قسريًا.</string>
-    <string name="feature_tencent_vad_on_desc">يقسّم الخادم عند اكتشاف الصمت، فتنتهي الجملة عند كل توقف.</string>
 </resources>

@@ -1,11 +1,8 @@
 <resources>
     <!-- DashScope (阿里千问) ASR 配置字符串 -->
-    <string name="dash_section_title">阿里千问 ASR 参数</string>
     <string name="vendor_dashscope">阿里千问</string>
 
     <!-- DashScope configuration -->
-    <string name="label_dash_api_key">DashScope API Key（Bearer）</string>
-    <string name="label_dash_model">识别模型</string>
     <string name="dash_model_fun_flash">Fun-ASR-Flash（非流式）</string>
     <string name="dash_model_qwen_audio_31_flash">Qwen-Audio-3.1-ASR-Flash（非流式）</string>
     <string name="dash_model_qwen_audio_flash">Qwen-Audio-3.0-ASR-Flash（非流式）</string>
@@ -18,33 +15,8 @@
     <string name="dash_model_qwen_audio_31_realtime">Qwen-Audio-3.1-ASR-Flash-Streaming（流式）</string>
     <string name="dash_model_qwen_audio_realtime">Qwen-Audio-3.0-ASR-Flash-Streaming（流式）</string>
     <string name="dash_model_qwen3_realtime">Qwen3-ASR-Flash-Realtime（流式）</string>
-    <string name="label_dash_prompt">自定义提示词/识别上下文（可选）</string>
-    <string name="label_dash_language">识别语言</string>
-    <string name="label_dash_keep_dialect">保留方言表达</string>
-    <string name="label_dash_auto_polish">自动润色</string>
-    <string name="dash_language_max_4">最多选择 4 种语言</string>
-    <string name="label_dash_streaming">流式识别</string>
-    <string name="label_dash_fun_asr">使用 Fun-ASR 模型进行识别（fun-asr-realtime）</string>
-    <string name="dash_lang_auto">自动识别</string>
-    <string name="label_dash_region">请求端点</string>
-    <string name="dash_region_cn">中国大陆（maas.qianwenaiapi.com）</string>
-    <string name="dash_region_intl">国际（maas.qwencloudapi.com）</string>
-    <string name="dash_region_custom">自定义</string>
-    <string name="label_dash_custom_endpoint">自定义端点</string>
 
     <!-- DashScope language options -->
-    <string name="dash_lang_zh">中文 (zh)</string>
-    <string name="dash_lang_yue">粤语 (yue)</string>
-    <string name="dash_lang_en">英语 (en)</string>
-    <string name="dash_lang_ja">日语 (ja)</string>
-    <string name="dash_lang_de">德语 (de)</string>
-    <string name="dash_lang_ko">韩语 (ko)</string>
-    <string name="dash_lang_ru">俄语 (ru)</string>
-    <string name="dash_lang_fr">法语 (fr)</string>
-    <string name="dash_lang_pt">葡萄牙语 (pt)</string>
-    <string name="dash_lang_ar">阿拉伯语 (ar)</string>
-    <string name="dash_lang_it">意大利语 (it)</string>
-    <string name="dash_lang_es">西班牙语 (es)</string>
 
     <!-- ============================================== -->
     <!-- 通义千问 ASR - 功能说明 -->
@@ -52,18 +24,10 @@
     <!-- ============================================== -->
 
     <!-- 流式识别 - Streaming recognition -->
-    <string name="feature_dash_streaming_off_desc">使用非流式识别。录音结束后开始处理，可能有延迟。可用于 Qwen-Audio-3.0-ASR-Flash、Fun-ASR-Flash 与 Qwen3.5/3.8-Omni 系列模型。</string>
-    <string name="feature_dash_streaming_on_desc">使用流式识别。边说话边实时显示转写结果。默认使用 Qwen-Audio-3.0-ASR-Flash-Streaming；也可在下方切换 Fun-ASR-Realtime。</string>
 
     <!-- Fun-ASR 模型（仅流式） -->
-    <string name="feature_dash_fun_asr_off_desc">流式识别使用 Qwen-Audio-3.0-ASR-Flash-Streaming（默认）。</string>
-    <string name="feature_dash_fun_asr_on_desc">流式识别使用 Fun-ASR-Realtime。</string>
 
     <!-- Qwen-Audio 3.1 保留方言 -->
-    <string name="feature_dash_keep_dialect_off_desc">将方言转写为普通话。</string>
-    <string name="feature_dash_keep_dialect_on_desc">在转写结果中保留方言表达。</string>
 
     <!-- Qwen-Audio 3.1 flash / message 自动润色 -->
-    <string name="feature_dash_auto_polish_off_desc">保留原始口语转写，包括语气词与口吃重复。</string>
-    <string name="feature_dash_auto_polish_on_desc">过滤语气词、口吃重复，并润色口语表达。</string>
 </resources>

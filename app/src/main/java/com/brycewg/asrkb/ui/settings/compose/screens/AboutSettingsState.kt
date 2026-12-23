@@ -10,7 +10,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.brycewg.asrkb.LocaleHelper
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.asr.AsrVendor
+import com.brycewg.asrkb.asr.AsrVendorAvailabilityClassification
+import com.brycewg.asrkb.asr.classifyAsrVendorAvailability
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
+import com.brycewg.asrkb.asr.provider.ProviderCapability
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.isLocalSherpaProvider
 import com.brycewg.asrkb.store.ApiLogStore
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.UsageStats
@@ -159,7 +165,7 @@ private fun buildVendorProgressItems(context: Context, stats: UsageStats): List<
     val maxChars = vendorPairs.maxOfOrNull { it.second.chars } ?: 0L
     if (vendorPairs.isEmpty() || maxChars <= 0) return emptyList()
     return vendorPairs.map { (id, agg) ->
-        val name = AsrVendorUi.name(context, AsrVendor.fromId(id))
+        val name = AsrVendorUi.providerName(context, id)
         val value = buildString {
             append(formatInt(context, agg.chars)).append(" ").append(context.getString(R.string.unit_chars))
             append(" · ")
@@ -191,13 +197,13 @@ private fun buildFailureProgressItems(context: Context): List<AboutProgressItem>
             .filter { it.category.equals("ASR", ignoreCase = true) }
             .filter { it.timestamp >= cutoffMs }
             .mapNotNull { record ->
-                resolveOnlineAsrVendor(record.vendor)?.let { vendor -> vendor to record }
+                resolveOnlineAsrProviderId(record.vendor)?.let { providerId -> providerId to record }
             }
             .groupBy({ it.first }, { it.second })
     } catch (_: Throwable) {
         emptyMap()
     }
-    return records.map { (vendor, list) ->
+    return records.map { (providerId, list) ->
         val total = list.size
         val failed = list.count { !it.success }
         val rate = if (total > 0) failed.toDouble() / total.toDouble() else 0.0
@@ -210,7 +216,7 @@ private fun buildFailureProgressItems(context: Context): List<AboutProgressItem>
             append(")")
         }
         AboutProgressItem(
-            title = AsrVendorUi.name(context, vendor),
+            title = AsrVendorUi.providerName(context, providerId.value),
             value = value,
             ratio = rate,
             isError = true
@@ -246,20 +252,22 @@ private fun buildDailyProgressItems(
     }
 }
 
-private fun resolveOnlineAsrVendor(rawId: String): AsrVendor? = when (rawId.trim().lowercase()) {
-    "volc", "volcengine" -> AsrVendor.Volc
-    "siliconflow" -> AsrVendor.SiliconFlow
-    "elevenlabs" -> AsrVendor.ElevenLabs
-    "openai" -> AsrVendor.OpenAI
-    "openrouter", "open_router" -> AsrVendor.OpenRouter
-    "dashscope" -> AsrVendor.DashScope
-    "gemini" -> AsrVendor.Gemini
-    "soniox" -> AsrVendor.Soniox
-    "stepaudio", "step_audio", "stepfun" -> AsrVendor.StepAudio
-    "zhipu" -> AsrVendor.Zhipu
-    "cohere" -> AsrVendor.Cohere
-    "deepseek" -> AsrVendor.DeepSeek
-    else -> null
+private fun resolveOnlineAsrProviderId(rawId: String): ProviderId? {
+    val providerId = AsrProviderRegistry.providerIdForLegacyId(rawId)
+        ?: when (rawId.trim().lowercase()) {
+            "volcengine" -> ProviderId.VOLC
+            "sf_free" -> ProviderId.SILICONFLOW_FREE
+            else -> return null
+        }
+    val descriptor = AsrProviderRegistry.descriptorFor(providerId)
+    if (descriptor != null) {
+        val isLocal = ProviderCapability.LOCAL in descriptor.capabilities || descriptor.isLocalSherpaProvider
+        return providerId.takeUnless { isLocal }
+    }
+    val legacyVendor = LegacyVendorIdMapper.legacyVendorFor(providerId) ?: return null
+    return providerId.takeIf {
+        classifyAsrVendorAvailability(legacyVendor) == AsrVendorAvailabilityClassification.OnlineConfiguration
+    }
 }
 
 private fun UsageStats.dailySum(days: Int): Pair<Long, Long> {

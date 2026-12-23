@@ -11,10 +11,11 @@ import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import com.brycewg.asrkb.R
-import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.LlmVendor
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
+import com.brycewg.asrkb.store.parseProviderIdOrNull
 import com.brycewg.asrkb.ui.SettingsHostActivity
 import com.brycewg.asrkb.ui.settings.search.SettingsSearchEntry
 import com.brycewg.asrkb.ui.setup.OnboardingGuideActivity
@@ -52,7 +53,12 @@ class SettingsActionController(
     }
 
     fun applySearchEntry(entry: SettingsSearchEntry) {
-        entry.forceAsrVendorId?.let { prefs.asrVendor = AsrVendor.fromId(it) }
+        val providerRaw = entry.forceProviderId?.takeIf { it.isNotBlank() }
+            ?: entry.forceAsrVendorId?.takeIf { it.isNotBlank() }
+        providerRaw?.let { raw ->
+            val providerId = AsrProviderRegistry.providerIdForLegacyId(raw) ?: parseProviderIdOrNull(raw)
+            providerId?.let { prefs.primaryProviderId = it }
+        }
         entry.forceLlmVendorId?.let { prefs.llmVendor = LlmVendor.fromId(it) }
     }
 
@@ -154,6 +160,10 @@ class SettingsActionController(
             append(activity.readAssetFile("licenses/SileroVAD-LICENSE"))
             append("\n\n")
             append(activity.readAssetFile("licenses/Foxlet-LICENSE"))
+            append("\n\n")
+            append("=".repeat(80))
+            append("\n\n")
+            append(activity.readAssetFile("licenses/AsrPluginTrialSample-LICENSE.txt"))
         }
     } catch (e: Throwable) {
         Log.e(TAG, "Failed to build licenses text", e)

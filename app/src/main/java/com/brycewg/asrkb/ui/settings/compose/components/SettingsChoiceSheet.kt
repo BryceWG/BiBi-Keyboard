@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +86,8 @@ internal data class SettingsChoiceSheetState(
     val groups: List<SettingsChoiceGroup>,
     val selectedIndex: Int,
     val onSelected: (Int) -> Unit,
-    val header: (@Composable (BibiUiMode) -> Unit)? = null
+    val header: (@Composable (BibiUiMode) -> Unit)? = null,
+    val presentationKey: Any? = null
 )
 
 /** Reusable state holder for provider -> model and other cascading choice sheets. */
@@ -170,7 +172,7 @@ private fun MaterialChoiceSheet(
     onDismiss: () -> Unit
 ) {
     if (state == null) return
-    key(state.title, state.groups, state.selectedIndex) {
+    key(state.presentationKey ?: Triple(state.title, state.groups, state.selectedIndex)) {
         MaterialSettingsSheetScaffold(
             title = state.title,
             onDismiss = onDismiss,
@@ -191,8 +193,10 @@ private fun MiuixChoiceSheet(
     onDismiss: () -> Unit
 ) {
     if (state == null) return
-    var show by remember(state) { mutableStateOf(true) }
-    var afterDismiss by remember(state) { mutableStateOf<(() -> Unit)?>(null) }
+    val presentationKey = state.presentationKey ?: state
+    var show by remember(presentationKey) { mutableStateOf(true) }
+    var afterDismiss by remember(presentationKey) { mutableStateOf<(() -> Unit)?>(null) }
+    val currentState by rememberUpdatedState(state)
     // insideMargin 是上下对称的；为避免底部空白挡住列表，这里改为 0，
     // 标题顶部留白改由下方自绘标题承担。
     OverlayDialog(
@@ -206,12 +210,12 @@ private fun MiuixChoiceSheet(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             MiuixDialogTitle(
-                text = state.title,
+                text = currentState.title,
                 topPadding = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
                 horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
             )
             ChoiceSheetList(
-                state = state,
+                state = currentState,
                 uiMode = BibiUiMode.Miuix,
                 onDismiss = { action ->
                     afterDismiss = action
@@ -228,7 +232,7 @@ private fun ChoiceSheetList(
     uiMode: BibiUiMode,
     onDismiss: (afterDismiss: () -> Unit) -> Unit
 ) {
-    var selectionHandled by remember(state) { mutableStateOf(false) }
+    var selectionHandled by remember(state.presentationKey ?: state) { mutableStateOf(false) }
     val hapticTap = LocalSettingsHapticTap.current
     val visibleGroups = state.groups.filter { it.items.isNotEmpty() }
     if (visibleGroups.isEmpty()) return
@@ -383,27 +387,32 @@ private fun ChoiceTitle(item: SettingsChoiceItem, uiMode: BibiUiMode, selected: 
             )
         }
         if (item.recommended) {
-            val description = stringResource(R.string.asr_vendor_tag_recommended)
-            when (uiMode) {
-                BibiUiMode.Material -> Icon(
-                    imageVector = Icons.Rounded.Star,
-                    contentDescription = description,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                BibiUiMode.Miuix -> MiuixIcon(
-                    imageVector = Icons.Rounded.Star,
-                    contentDescription = description,
-                    tint = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            AsrRecommendationStar(uiMode)
         }
     }
 }
 
 @Composable
-private fun ChoiceTags(
+internal fun AsrRecommendationStar(uiMode: BibiUiMode) {
+    val description = stringResource(R.string.asr_vendor_tag_recommended)
+    when (uiMode) {
+        BibiUiMode.Material -> Icon(
+            imageVector = Icons.Rounded.Star,
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        BibiUiMode.Miuix -> MiuixIcon(
+            imageVector = Icons.Rounded.Star,
+            contentDescription = description,
+            tint = MiuixTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+internal fun ChoiceTags(
     tags: List<SettingsChoiceTag>,
     modifier: Modifier = Modifier
 ) {

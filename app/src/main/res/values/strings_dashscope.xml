@@ -1,11 +1,8 @@
 <resources>
     <!-- DashScope (Alibaba Qianwen) ASR configuration strings -->
-    <string name="dash_section_title">Alibaba Qianwen ASR Parameters</string>
     <string name="vendor_dashscope">Alibaba Qianwen</string>
 
     <!-- DashScope configuration -->
-    <string name="label_dash_api_key">DashScope API Key (Bearer)</string>
-    <string name="label_dash_model">Recognition model</string>
     <string name="dash_model_fun_flash">Fun-ASR-Flash (non-streaming)</string>
     <string name="dash_model_qwen_audio_31_flash">Qwen-Audio-3.1-ASR-Flash (non-streaming)</string>
     <string name="dash_model_qwen_audio_flash">Qwen-Audio-3.0-ASR-Flash (non-streaming)</string>
@@ -18,51 +15,18 @@
     <string name="dash_model_qwen_audio_31_realtime">Qwen-Audio-3.1-ASR-Flash-Streaming</string>
     <string name="dash_model_qwen_audio_realtime">Qwen-Audio-3.0-ASR-Flash-Streaming</string>
     <string name="dash_model_qwen3_realtime">Qwen3-ASR-Flash-Realtime</string>
-    <string name="label_dash_prompt">Custom prompt / context (optional)</string>
-    <string name="label_dash_language">Recognition language</string>
-    <string name="label_dash_keep_dialect">Keep dialect expressions</string>
-    <string name="label_dash_auto_polish">Auto polish</string>
-    <string name="dash_language_max_4">Select up to 4 languages</string>
-    <string name="label_dash_streaming">Streaming recognition</string>
-    <string name="label_dash_fun_asr">Use Fun-ASR model (fun-asr-realtime)</string>
-    <string name="dash_lang_auto">Auto detect</string>
-    <string name="label_dash_region">Request endpoint</string>
-    <string name="dash_region_cn">Mainland China (maas.qianwenaiapi.com)</string>
-    <string name="dash_region_intl">International (maas.qwencloudapi.com)</string>
-    <string name="dash_region_custom">Custom</string>
-    <string name="label_dash_custom_endpoint">Custom endpoint</string>
 
     <!-- DashScope language options -->
-    <string name="dash_lang_zh">Chinese (zh)</string>
-    <string name="dash_lang_yue">Cantonese (yue)</string>
-    <string name="dash_lang_en">English (en)</string>
-    <string name="dash_lang_ja">Japanese (ja)</string>
-    <string name="dash_lang_de">German (de)</string>
-    <string name="dash_lang_ko">Korean (ko)</string>
-    <string name="dash_lang_ru">Russian (ru)</string>
-    <string name="dash_lang_fr">French (fr)</string>
-    <string name="dash_lang_pt">Portuguese (pt)</string>
-    <string name="dash_lang_ar">Arabic (ar)</string>
-    <string name="dash_lang_it">Italian (it)</string>
-    <string name="dash_lang_es">Spanish (es)</string>
 
     <!-- ============================================== -->
     <!-- DashScope Settings - Feature Descriptions -->
     <!-- ============================================== -->
 
     <!-- DashScope - Streaming -->
-    <string name="feature_dash_streaming_off_desc">Uses non-streaming recognition. Processing starts after recording ends, which may cause delays. Available for Qwen-Audio-3.0-ASR-Flash, Fun-ASR-Flash, and Qwen3.5/3.8-Omni models.</string>
-    <string name="feature_dash_streaming_on_desc">Uses streaming recognition. Transcription results are displayed in real-time as you speak. Defaults to Qwen-Audio-3.0-ASR-Flash-Streaming; you can optionally switch to Fun-ASR-Realtime below.</string>
 
     <!-- DashScope - Fun-ASR model (streaming) -->
-    <string name="feature_dash_fun_asr_off_desc">Uses Qwen-Audio-3.0-ASR-Flash-Streaming for streaming (default).</string>
-    <string name="feature_dash_fun_asr_on_desc">Uses Fun-ASR-Realtime for streaming.</string>
 
     <!-- Qwen-Audio 3.1 keep dialect -->
-    <string name="feature_dash_keep_dialect_off_desc">Transcribes dialect speech as standard Mandarin.</string>
-    <string name="feature_dash_keep_dialect_on_desc">Preserves dialect expressions in the transcript.</string>
 
     <!-- Qwen-Audio 3.1 flash / message auto polish -->
-    <string name="feature_dash_auto_polish_off_desc">Keeps the raw spoken transcript, including filler words and disfluencies.</string>
-    <string name="feature_dash_auto_polish_on_desc">Filters filler words and stuttered repetitions, and polishes colloquial speech.</string>
 </resources>

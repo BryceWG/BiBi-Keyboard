@@ -149,9 +149,7 @@
   <string name="section_settings_items">主要设置项</string>
   <string name="section_general">后台保活</string>
 
-  <string name="label_app_key">X-Api-App-Key</string>
-  <string name="label_access_key">X-Api-Access-Key</string>
-  <string name="label_asr_vendor">语音识别服务商</string>
+  <string name="label_asr_vendor">语音识别引擎</string>
   <string name="label_backup_asr_engine">备用语音识别引擎</string>
   <string name="label_backup_asr_enabled">启用备用引擎</string>
   <string name="label_backup_asr_vendor">备用服务商</string>
@@ -212,7 +210,6 @@
   <string name="toast_preset_deleted">已删除预设</string>
   <string name="untitled_preset">未命名预设</string>
   <string name="switched_preset">已切换：%1$s</string>
-  <string name="toast_search_changed_asr_vendor">已切换语音识别服务商：%1$s</string>
   <string name="toast_search_changed_llm_vendor">已切换润色模型供应商：%1$s</string>
 
   <!-- ============================================== -->
@@ -299,8 +296,6 @@
   <string name="toast_setup_choose_keyboard">请选择"说点啥"为当前输入法</string>
   <string name="toast_setup_aborted">设置已中止：%1$s</string>
   <string name="setup_abort_reason_ime_timeout">选择输入法超时</string>
-  <string name="btn_get_api_key_guide">去查看配置教程</string>
-  <string name="btn_local_model_guide">去查看配置教程</string>
 
   <!-- ============================================== -->
   <!-- 录音判停设置 -->
@@ -336,8 +331,6 @@
   <string name="external_aidl_guide_open_failed">无法打开浏览器，请手动访问</string>
 
   <!-- 模型选择引导 -->
-  <string name="model_guide_title">选择语音识别模型</string>
-  <string name="model_guide_message">使用说点啥前，请先选择语音识别模型类型：</string>
   <string name="model_guide_option_sf_free">⭐ 免费云服务（推荐）</string>
   <string name="model_guide_option_sf_free_desc">无需任何配置，由硅基流动提供支持。包含免费的语音识别和 AI 文本优化。</string>
   <string name="model_guide_option_sf_free_action">开箱即用，有免费用量限制</string>
@@ -348,9 +341,7 @@
   <string name="model_guide_option_custom">选择其他语音识别服务</string>
   <string name="model_guide_option_custom_desc">自行配置在线服务，或下载其他本地模型</string>
   <string name="model_guide_option_custom_action">进入语音识别设置，选择供应商并完成配置</string>
-  <string name="model_guide_select_prompt">请选择一种模型类型</string>
   <string name="model_guide_downloading">正在下载模型，请稍候…</string>
-  <string name="model_guide_download_complete">模型下载完成</string>
   <string name="label_return_prev_ime_on_hide">键盘收起后切换到指定输入法</string>
   <string name="toast_bt_connect_permission_required">需要蓝牙连接权限以使用耳机麦克风</string>
   <string name="toast_bt_connect_permission_denied">已拒绝蓝牙连接权限，将停用耳机麦克风优先</string>
@@ -361,12 +352,9 @@
   <string name="label_disable_asr_history">关闭识别历史记录</string>
   <string name="label_disable_usage_stats">关闭数据统计记录</string>
   <string name="label_data_collection">匿名使用数据采集</string>
-  <string name="dialog_disable_asr_history_title">确认关闭识别历史？</string>
-  <string name="dialog_disable_asr_history_message">关闭后将清除历史记录，且不再保存新的识别历史。是否确认关闭该功能？</string>
   <string name="dialog_disable_usage_stats_title">确认关闭数据统计？</string>
   <string name="dialog_disable_usage_stats_message">关闭后将清除统计数据（总字数与使用统计），且不再记录新的统计。是否确认关闭该功能？</string>
   <string name="btn_confirm">确认</string>
-  <string name="btn_skip_guide">暂时跳过，稍后配置</string>
   <string name="toast_cleared_history">已清除识别历史</string>
   <string name="btn_clear_clipboard_history">清除剪贴板记录</string>
   <string name="dialog_clear_clipboard_history_title">清除剪贴板记录？</string>

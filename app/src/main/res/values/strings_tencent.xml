@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="vendor_tencent">Tencent Cloud ASR</string>
-    <string name="label_tencent_app_id">AppId</string>
-    <string name="label_tencent_secret_id">SecretId</string>
-    <string name="label_tencent_secret_key">SecretKey</string>
-    <string name="label_tencent_engine_category">Recognition engine</string>
-    <string name="label_tencent_engine_language">Language</string>
     <string name="tencent_lang_zh_en">Chinese &amp; English</string>
     <string name="tencent_lang_multi_lang">Multilingual</string>
     <string name="tencent_category_hy_stream">Hy ASR (Streaming)</string>
@@ -38,7 +33,4 @@
     <string name="tencent_lang_hi">Hindi</string>
     <string name="tencent_lang_fr">French</string>
     <string name="tencent_lang_de">German</string>
-    <string name="label_tencent_vad_enabled">Auto sentence break</string>
-    <string name="feature_tencent_vad_off_desc">Server does not split on silence. Audio exceeding 60s is force-split.</string>
-    <string name="feature_tencent_vad_on_desc">Server splits on silence. Each pause triggers a sentence break.</string>
 </resources>

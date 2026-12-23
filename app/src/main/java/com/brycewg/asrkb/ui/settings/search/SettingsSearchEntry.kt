@@ -26,6 +26,8 @@ data class SettingsSearchEntry(
      * 值为 [com.brycewg.asrkb.asr.AsrVendor.id]。
      */
     val forceAsrVendorId: String? = null,
+    /** Search jump provider id for plugin-backed or local providers without a legacy vendor. */
+    val forceProviderId: String? = null,
     /**
      * 搜索跳转时强制切换到指定 LLM 供应商（用于进入被隐藏的供应商配置分组）。
      *

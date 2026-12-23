@@ -66,8 +66,6 @@
 
     <string name="onboarding_asr_title">اختر خدمة التعرّف على الكلام</string>
     <string name="onboarding_asr_desc">اختر وضعاً يناسب حاجتك. يمكنك تغييره لاحقاً من الإعدادات.</string>
-    <string name="onboarding_asr_btn_apply">تطبيق الاختيار</string>
-    <string name="onboarding_asr_btn_skip">الضبط لاحقاً</string>
 
     <string name="onboarding_privacy_title">الخصوصية والبيانات</string>
     <string name="onboarding_privacy_desc">يمكنك اختيار تفعيل التحليلات المجهولة لتحسين المنتج.</string>

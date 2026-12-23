@@ -314,7 +314,8 @@ internal fun DontShowAgainRow(
     text: String,
     uiMode: BibiUiMode,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val hapticTap = LocalSettingsHapticTap.current
     fun changeWithHaptic(value: Boolean) {
@@ -322,7 +323,7 @@ internal fun DontShowAgainRow(
         onCheckedChange(value)
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(role = Role.Checkbox) { changeWithHaptic(!checked) },
         verticalAlignment = Alignment.CenterVertically
