@@ -6,12 +6,11 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,14 +43,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,13 +68,16 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.plugin.PluginMarketLoadError
 import com.brycewg.asrkb.asr.plugin.PluginMarketSource
 import com.brycewg.asrkb.asr.plugin.PluginMarketSourceError
-import com.brycewg.asrkb.ui.AsrVendorTag
+import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.ui.settings.compose.components.ChoiceTags
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsDialogExitEffect
 import com.brycewg.asrkb.ui.settings.compose.components.MiuixDialogTitle
 import com.brycewg.asrkb.ui.settings.compose.components.ProviderIconBadge
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceTag
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFilterChip
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
@@ -83,17 +92,40 @@ import com.brycewg.asrkb.ui.settings.compose.components.resolveLocalizedText
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import java.util.Locale
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator as MiuixInfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val MarketCardShape = RoundedCornerShape(22.dp)
+private val MarketCompactButtonShape = RoundedCornerShape(SettingsLayoutMetrics.ActionButtonCorner)
+private val MarketCompactButtonMinHeight = 36.dp
+
+private sealed interface MarketConfirmAction {
+    val card: PluginMarketCardItem
+
+    data class Delete(override val card: PluginMarketCardItem) : MarketConfirmAction
+    data class Restore(override val card: PluginMarketCardItem) : MarketConfirmAction
+}
+
+private enum class MarketActionTone {
+    PRIMARY,
+    DANGER,
+    SECONDARY,
+    NEUTRAL
+}
+
+private data class MarketCardActionSpec(
+    @param:StringRes val labelRes: Int,
+    val tone: MarketActionTone,
+    val enabled: Boolean
+)
 
 @Composable
 internal fun AsrPluginMarketScreen(
@@ -109,6 +141,9 @@ internal fun AsrPluginMarketScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var activeFilter by rememberSaveable { mutableStateOf(PluginMarketFilter.ALL) }
     var showSourcesDialog by remember { mutableStateOf(false) }
+    var previewProviderId by remember { mutableStateOf<ProviderId?>(null) }
+    var confirmAction by remember { mutableStateOf<MarketConfirmAction?>(null) }
+    var blockedDelete by remember { mutableStateOf<AsrProviderManagerDeleteBlock?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -119,6 +154,39 @@ internal fun AsrPluginMarketScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(state.selectedSourceId) {
+        previewProviderId = null
+    }
+
+    fun requestDelete(card: PluginMarketCardItem) {
+        if (operationState.busy != null) return
+        val blocked = viewModel.deleteBlockReason(card.item.id)
+        if (blocked != null) {
+            blockedDelete = blocked
+        } else {
+            confirmAction = MarketConfirmAction.Delete(card)
+        }
+    }
+
+    fun handleCardAction(card: PluginMarketCardItem) {
+        if (operationState.busy != null) return
+        when (card.status) {
+            PluginMarketCardStatus.INSTALL,
+            PluginMarketCardStatus.UPDATE -> viewModel.installItem(card.item)
+
+            PluginMarketCardStatus.INSTALLED -> when (card.installedState) {
+                PluginMarketInstalledState.USER_PLUGIN -> requestDelete(card)
+                PluginMarketInstalledState.USER_OVERRIDE_BUILTIN ->
+                    confirmAction = MarketConfirmAction.Restore(card)
+
+                PluginMarketInstalledState.BUILTIN,
+                PluginMarketInstalledState.NOT_INSTALLED -> Unit
+            }
+
+            PluginMarketCardStatus.REQUIRES_APP_UPDATE -> Unit
         }
     }
 
@@ -156,18 +224,7 @@ internal fun AsrPluginMarketScreen(
             contentPadding = SettingsLayoutMetrics.pageContentPadding(innerPadding),
             verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.SectionSpacing)
         ) {
-            if (!state.isLoadingSources) {
-                item("market_sources") {
-                    MarketSourceBar(
-                        uiMode = uiMode,
-                        sources = state.enabledSources,
-                        selectedSourceId = state.selectedSourceId,
-                        catalogFromCache = state.catalogFromCache,
-                        onSelectSource = viewModel::selectSource
-                    )
-                }
-            }
-            item("market_filters") {
+            item("market_controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsSearchField(
                         value = searchQuery,
@@ -175,6 +232,14 @@ internal fun AsrPluginMarketScreen(
                         label = stringResource(R.string.asr_plugin_market_search_placeholder),
                         uiMode = uiMode
                     )
+                    if (!state.isLoadingSources && state.enabledSources.isNotEmpty()) {
+                        MarketSourceBar(
+                            uiMode = uiMode,
+                            sources = state.enabledSources,
+                            selectedSourceId = state.selectedSourceId,
+                            onSelectSource = viewModel::selectSource
+                        )
+                    }
                     MarketFilterRow(
                         uiMode = uiMode,
                         activeFilter = activeFilter,
@@ -216,11 +281,10 @@ internal fun AsrPluginMarketScreen(
                             MarketRefreshing(uiMode = uiMode)
                         }
                     }
-                    state.loadError?.let { error ->
+                    if (state.catalog != null && state.loadError != null) {
                         item("market_refresh_error") {
-                            MarketErrorCard(
+                            MarketOfflineHintCard(
                                 uiMode = uiMode,
-                                message = stringResource(error.messageRes()),
                                 onRetry = viewModel::retryCatalog
                             )
                         }
@@ -256,7 +320,8 @@ internal fun AsrPluginMarketScreen(
                                 card = card,
                                 operationBusy = operationState.busy,
                                 busyProviderId = operationState.busyProviderId,
-                                onInstall = { viewModel.installItem(card.item) }
+                                onOpenDetails = { previewProviderId = card.item.id },
+                                onAction = { handleCardAction(card) }
                             )
                         }
                     }
@@ -279,6 +344,57 @@ internal fun AsrPluginMarketScreen(
                 viewModel.clearSourceMutationError()
                 showSourcesDialog = false
             }
+        )
+    }
+
+    val previewCard = previewProviderId?.let { id ->
+        state.items.firstOrNull { it.item.id == id }
+    }
+    previewCard?.let { card ->
+        MarketPluginPreviewDialog(
+            uiMode = uiMode,
+            card = card,
+            operationBusy = operationState.busy,
+            busyProviderId = operationState.busyProviderId,
+            onDismiss = { previewProviderId = null },
+            onAction = {
+                previewProviderId = null
+                handleCardAction(card)
+            }
+        )
+    }
+
+    confirmAction?.let { action ->
+        MarketConfirmDialog(
+            uiMode = uiMode,
+            action = action,
+            onDismiss = { confirmAction = null },
+            onConfirm = { deleteWeights, deleteConfig ->
+                confirmAction = null
+                when (action) {
+                    is MarketConfirmAction.Delete ->
+                        viewModel.deleteUserPlugin(
+                            action.card.item.id,
+                            deleteWeights,
+                            deleteConfig
+                        )
+
+                    is MarketConfirmAction.Restore ->
+                        viewModel.restoreBuiltin(action.card.item.id)
+                }
+            }
+        )
+    }
+
+    blockedDelete?.let { reason ->
+        SettingsMessageDialog(
+            state = SettingsMessageDialogState(
+                title = stringResource(R.string.asr_plugin_market_delete_blocked_title),
+                message = stringResource(reason.marketMessageRes()),
+                confirmText = stringResource(android.R.string.ok)
+            ),
+            uiMode = uiMode,
+            onDismiss = { blockedDelete = null }
         )
     }
 
@@ -353,30 +469,21 @@ private fun MarketSourceBar(
     uiMode: BibiUiMode,
     sources: List<PluginMarketSource>,
     selectedSourceId: String?,
-    catalogFromCache: Boolean,
     onSelectSource: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            sources.forEach { source ->
-                SettingsFilterChip(
-                    uiMode = uiMode,
-                    label = source.name,
-                    selected = source.id == selectedSourceId,
-                    onClick = { onSelectSource(source.id) }
-                )
-            }
-        }
-        if (catalogFromCache) {
-            MarketSecondaryText(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        sources.forEach { source ->
+            SettingsFilterChip(
                 uiMode = uiMode,
-                text = stringResource(R.string.asr_plugin_market_from_cache)
+                label = source.name,
+                selected = source.id == selectedSourceId,
+                onClick = { onSelectSource(source.id) }
             )
         }
     }
@@ -449,7 +556,10 @@ private fun MarketLoading(uiMode: BibiUiMode) {
                 strokeWidth = 2.5.dp
             )
 
-            BibiUiMode.Miuix -> MiuixCircularProgressIndicator()
+            BibiUiMode.Miuix -> MiuixInfiniteProgressIndicator(
+                color = MiuixTheme.colorScheme.primary,
+                size = 24.dp
+            )
         }
         MarketSecondaryText(
             uiMode = uiMode,
@@ -464,7 +574,7 @@ private fun MarketRefreshing(uiMode: BibiUiMode) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when (uiMode) {
@@ -474,7 +584,10 @@ private fun MarketRefreshing(uiMode: BibiUiMode) {
                 strokeWidth = 2.dp
             )
 
-            BibiUiMode.Miuix -> MiuixCircularProgressIndicator()
+            BibiUiMode.Miuix -> MiuixInfiniteProgressIndicator(
+                color = MiuixTheme.colorScheme.primary,
+                size = 16.dp
+            )
         }
         MarketSecondaryText(
             uiMode = uiMode,
@@ -502,6 +615,32 @@ private fun MarketErrorCard(
                 fontWeight = FontWeight.SemiBold
             )
             MarketSecondaryText(uiMode = uiMode, text = message)
+            SettingsActionButton(
+                uiMode = uiMode,
+                text = stringResource(R.string.asr_plugin_market_retry),
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun MarketOfflineHintCard(
+    uiMode: BibiUiMode,
+    onRetry: () -> Unit
+) {
+    MarketCardContainer(uiMode = uiMode) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MarketSecondaryText(
+                uiMode = uiMode,
+                text = stringResource(R.string.asr_plugin_market_refresh_failed_offline)
+            )
             SettingsActionButton(
                 uiMode = uiMode,
                 text = stringResource(R.string.asr_plugin_market_retry),
@@ -555,206 +694,472 @@ private fun MarketPluginCard(
     uiMode: BibiUiMode,
     card: PluginMarketCardItem,
     operationBusy: AsrPluginMarketBusy?,
-    busyProviderId: com.brycewg.asrkb.asr.provider.ProviderId?,
-    onInstall: () -> Unit
+    busyProviderId: ProviderId?,
+    onOpenDetails: () -> Unit,
+    onAction: () -> Unit
 ) {
     val context = LocalContext.current
+    val hapticTap = LocalSettingsHapticTap.current
     val item = card.item
     val name = item.name.resolveLocalizedText(context).ifBlank { item.id.value }
     val description = item.description?.resolveLocalizedText(context)?.trim()?.takeIf { it.isNotEmpty() }
-    val actionLabelRes: Int
-    val actionable: Boolean
-    when (card.status) {
-        PluginMarketCardStatus.INSTALL -> {
-            actionLabelRes = R.string.asr_plugin_market_action_install
-            actionable = true
-        }
-
-        PluginMarketCardStatus.UPDATE -> {
-            actionLabelRes = R.string.asr_plugin_market_action_update
-            actionable = true
-        }
-
-        PluginMarketCardStatus.INSTALLED -> {
-            actionLabelRes = R.string.asr_plugin_market_action_installed
-            actionable = false
-        }
-
-        PluginMarketCardStatus.REQUIRES_APP_UPDATE -> {
-            actionLabelRes = R.string.asr_plugin_market_action_requires_app_update
-            actionable = false
-        }
+    val tags = rawVendorTagsToChoiceTags(context, item.tags)
+    val versionText = if (card.status == PluginMarketCardStatus.UPDATE &&
+        !card.installedVersion.isNullOrBlank()
+    ) {
+        stringResource(
+            R.string.asr_plugin_market_version_update,
+            card.installedVersion,
+            item.version
+        )
+    } else {
+        stringResource(R.string.asr_plugin_market_version_short, item.version)
     }
+    val actionSpec = resolveMarketCardAction(card)
     val busyForItem = operationBusy != null && busyProviderId == item.id
-    val actionEnabled = actionable && operationBusy == null
-    MarketCardContainer(uiMode = uiMode) {
-        Column(
+    val actionEnabled = operationBusy == null && actionSpec.enabled
+    MarketCardContainer(
+        uiMode = uiMode,
+        onClick = {
+            hapticTap()
+            onOpenDetails()
+        }
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top
+            ProviderIconBadge(
+                uiMode = uiMode,
+                icon = item.icon,
+                isLocal = item.isLocal,
+                size = 40.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                ProviderIconBadge(
-                    uiMode = uiMode,
-                    icon = item.icon,
-                    isLocal = item.isLocal,
-                    size = 44.dp
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MarketBodyText(
+                    MarketTitleText(
                         uiMode = uiMode,
                         text = name,
-                        fontWeight = FontWeight.SemiBold
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1
                     )
+                    MarketVersionText(uiMode = uiMode, text = versionText)
+                }
+                if (description != null) {
                     MarketSecondaryText(
                         uiMode = uiMode,
-                        text = stringResource(
-                            R.string.asr_plugin_market_meta,
-                            item.version,
-                            item.id.value
-                        )
+                        text = description,
+                        maxLines = 2
                     )
-                    item.author?.takeIf { it.isNotBlank() }?.let { author ->
-                        MarketSecondaryText(
-                            uiMode = uiMode,
-                            text = stringResource(R.string.asr_plugin_market_author, author)
-                        )
-                    }
-                    if (description != null) {
-                        MarketSecondaryText(
-                            uiMode = uiMode,
-                            text = description,
-                            maxLines = 4
-                        )
-                    }
-                    if (item.tags.isNotEmpty()) {
-                        MarketTagRow(uiMode = uiMode, tags = item.tags)
-                    }
+                }
+                if (tags.isNotEmpty()) {
+                    ChoiceTags(
+                        tags = tags,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
             if (busyForItem) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = SettingsLayoutMetrics.ActionButtonMinHeight),
-                    contentAlignment = Alignment.Center
-                ) {
-                    when (uiMode) {
-                        BibiUiMode.Material -> CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
-                        )
-
-                        BibiUiMode.Miuix -> MiuixCircularProgressIndicator()
-                    }
-                }
+                MarketCardBusyPill(uiMode = uiMode)
             } else {
-                SettingsActionButton(
+                MarketCompactActionButton(
                     uiMode = uiMode,
-                    text = stringResource(actionLabelRes),
-                    onClick = onInstall,
+                    text = stringResource(actionSpec.labelRes),
                     enabled = actionEnabled,
-                    modifier = Modifier.fillMaxWidth()
+                    tone = actionSpec.tone,
+                    onClick = onAction
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MarketTagRow(uiMode: BibiUiMode, tags: List<String>) {
-    val context = LocalContext.current
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        tags.forEach { tag ->
-            MarketTagChip(uiMode = uiMode, text = marketTagLabel(context, tag))
+private fun MarketCompactActionButton(
+    uiMode: BibiUiMode,
+    text: String,
+    enabled: Boolean,
+    tone: MarketActionTone,
+    onClick: () -> Unit
+) {
+    val hapticTap = LocalSettingsHapticTap.current
+    val clickWithHaptic = {
+        hapticTap()
+        onClick()
+    }
+    val padding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+    when (uiMode) {
+        BibiUiMode.Material -> when {
+            enabled && tone == MarketActionTone.PRIMARY -> Button(
+                onClick = clickWithHaptic,
+                enabled = true,
+                modifier = Modifier.heightIn(min = MarketCompactButtonMinHeight),
+                shape = MarketCompactButtonShape,
+                contentPadding = padding
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            enabled && tone == MarketActionTone.DANGER -> FilledTonalButton(
+                onClick = clickWithHaptic,
+                enabled = true,
+                modifier = Modifier.heightIn(min = MarketCompactButtonMinHeight),
+                shape = MarketCompactButtonShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                ),
+                contentPadding = padding
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            else -> FilledTonalButton(
+                onClick = clickWithHaptic,
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = MarketCompactButtonMinHeight),
+                shape = MarketCompactButtonShape,
+                contentPadding = padding
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        BibiUiMode.Miuix -> MiuixButton(
+            onClick = clickWithHaptic,
+            enabled = enabled,
+            cornerRadius = SettingsLayoutMetrics.ActionButtonCorner,
+            minHeight = MarketCompactButtonMinHeight,
+            insideMargin = padding,
+            colors = if (enabled && tone == MarketActionTone.PRIMARY) {
+                MiuixButtonDefaults.buttonColorsPrimary()
+            } else {
+                MiuixButtonDefaults.buttonColors()
+            }
+        ) {
+            MiuixText(
+                text = text,
+                color = if (enabled && tone == MarketActionTone.DANGER) {
+                    MiuixTheme.colorScheme.error
+                } else {
+                    Color.Unspecified
+                },
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
-private fun marketTagLabel(context: Context, tag: String): String {
-    val vendorTag = when (tag.lowercase(Locale.ROOT)) {
-        "online" -> AsrVendorTag.Online
-        "local" -> AsrVendorTag.Local
-        "recommended" -> AsrVendorTag.Recommended
-        "streaming" -> AsrVendorTag.Streaming
-        "non_streaming" -> AsrVendorTag.NonStreaming
-        "pseudo_streaming" -> AsrVendorTag.PseudoStreaming
-        "custom" -> AsrVendorTag.Custom
-        "chinese_dialect" -> AsrVendorTag.ChineseDialect
-        "russian" -> AsrVendorTag.Russian
-        "accurate" -> AsrVendorTag.Accurate
-        else -> null
-    }
-    return vendorTag?.let { context.getString(it.labelResId) } ?: tag
-}
-
 @Composable
-private fun MarketTagChip(uiMode: BibiUiMode, text: String) {
+private fun MarketCardBusyPill(uiMode: BibiUiMode) {
     val containerColor = when (uiMode) {
         BibiUiMode.Material -> MaterialTheme.colorScheme.surfaceVariant
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.secondaryVariant
     }
     val contentColor = when (uiMode) {
-        BibiUiMode.Material -> MaterialTheme.colorScheme.onSurfaceVariant
-        BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        BibiUiMode.Material -> MaterialTheme.colorScheme.primary
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.primary
     }
-    Box(
-        modifier = Modifier
-            .background(containerColor, RoundedCornerShape(percent = 50))
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+    Surface(
+        shape = MarketCompactButtonShape,
+        color = containerColor,
+        contentColor = contentColor
     ) {
-        when (uiMode) {
-            BibiUiMode.Material -> Text(
-                text = text,
-                color = contentColor,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        Box(
+            modifier = Modifier
+                .heightIn(min = MarketCompactButtonMinHeight)
+                .widthIn(min = 48.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            when (uiMode) {
+                BibiUiMode.Material -> CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    strokeWidth = 2.dp
+                )
 
-            BibiUiMode.Miuix -> MiuixText(
-                text = text,
-                color = contentColor,
-                style = MiuixTheme.textStyles.footnote1,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+                BibiUiMode.Miuix -> MiuixInfiniteProgressIndicator(
+                    color = MiuixTheme.colorScheme.primary,
+                    size = 16.dp
+                )
+            }
         }
     }
+}
+
+private fun resolveMarketCardAction(card: PluginMarketCardItem): MarketCardActionSpec = when (card.status) {
+    PluginMarketCardStatus.INSTALL -> MarketCardActionSpec(
+        labelRes = R.string.asr_plugin_market_action_install,
+        tone = MarketActionTone.PRIMARY,
+        enabled = true
+    )
+
+    PluginMarketCardStatus.UPDATE -> MarketCardActionSpec(
+        labelRes = R.string.asr_plugin_market_action_update,
+        tone = MarketActionTone.PRIMARY,
+        enabled = true
+    )
+
+    PluginMarketCardStatus.REQUIRES_APP_UPDATE -> MarketCardActionSpec(
+        labelRes = R.string.asr_plugin_market_action_requires_app_update,
+        tone = MarketActionTone.NEUTRAL,
+        enabled = false
+    )
+
+    PluginMarketCardStatus.INSTALLED -> when (card.installedState) {
+        PluginMarketInstalledState.USER_PLUGIN -> MarketCardActionSpec(
+            labelRes = R.string.asr_plugin_market_action_delete,
+            tone = MarketActionTone.DANGER,
+            enabled = true
+        )
+
+        PluginMarketInstalledState.USER_OVERRIDE_BUILTIN -> MarketCardActionSpec(
+            labelRes = R.string.asr_plugin_market_action_restore,
+            tone = MarketActionTone.SECONDARY,
+            enabled = true
+        )
+
+        PluginMarketInstalledState.BUILTIN,
+        PluginMarketInstalledState.NOT_INSTALLED -> MarketCardActionSpec(
+            labelRes = R.string.asr_plugin_market_action_builtin,
+            tone = MarketActionTone.NEUTRAL,
+            enabled = false
+        )
+    }
+}
+
+@Composable
+private fun MarketPluginPreviewDialog(
+    uiMode: BibiUiMode,
+    card: PluginMarketCardItem,
+    operationBusy: AsrPluginMarketBusy?,
+    busyProviderId: ProviderId?,
+    onDismiss: () -> Unit,
+    onAction: () -> Unit
+) {
+    val context = LocalContext.current
+    val item = card.item
+    val actionSpec = resolveMarketCardAction(card)
+    val actionText = stringResource(actionSpec.labelRes)
+    val busyForItem = operationBusy != null && busyProviderId == item.id
+    val actionEnabled = operationBusy == null && actionSpec.enabled && !busyForItem
+    val metaLines = buildList {
+        add(stringResource(R.string.asr_plugin_market_details_version_market, item.version))
+        if (!card.installedVersion.isNullOrBlank()) {
+            add(
+                stringResource(
+                    R.string.asr_plugin_market_details_version_installed,
+                    card.installedVersion
+                )
+            )
+        } else {
+            add(stringResource(R.string.asr_plugin_market_details_version_not_installed))
+        }
+        item.author?.takeIf { it.isNotBlank() }?.let { author ->
+            add(stringResource(R.string.asr_plugin_market_author, author))
+        }
+    }
+    val model = ProviderDetailsDialogModel(
+        key = item.id,
+        icon = item.icon,
+        isLocal = item.isLocal,
+        name = item.name.resolveLocalizedText(context).ifBlank { item.id.value },
+        idText = stringResource(R.string.asr_plugin_market_details_id, item.id.value),
+        metaLines = metaLines,
+        description = item.description?.resolveLocalizedText(context)?.trim()?.takeIf { it.isNotEmpty() },
+        tags = rawVendorTagsToChoiceTags(context, item.tags),
+        capabilities = capabilityChoiceTagsFromStrings(context, item.capabilities),
+        showCapabilitiesSection = true,
+        footerLines = listOf(
+            stringResource(R.string.asr_plugin_market_details_source, item.scriptUrl.host),
+            stringResource(R.string.asr_plugin_market_details_sha256, item.sha256.take(12))
+        )
+    )
+    ProviderDetailsDialog(
+        uiMode = uiMode,
+        dialogTitle = stringResource(R.string.asr_plugin_market_details_title),
+        model = model,
+        actions = listOf(
+            SettingsDialogAction(
+                text = actionText,
+                onClick = onAction,
+                enabled = actionEnabled,
+                primary = actionSpec.tone == MarketActionTone.PRIMARY
+            )
+        ),
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun MarketConfirmDialog(
+    uiMode: BibiUiMode,
+    action: MarketConfirmAction,
+    onDismiss: () -> Unit,
+    onConfirm: (deleteWeights: Boolean, deleteConfig: Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    val card = action.card
+    val name = card.item.name.resolveLocalizedText(context).ifBlank { card.item.id.value }
+    val title = stringResource(action.titleRes())
+    val message = stringResource(action.messageRes(), name, card.item.id.value)
+    val confirmText = stringResource(action.confirmActionRes())
+    val dismissText = stringResource(R.string.btn_cancel)
+    val deleteWeightsText = if (action is MarketConfirmAction.Delete && card.item.isLocal) {
+        val sizeMb = card.localModelSizeMb?.takeIf { it > 0 }
+        if (sizeMb != null) {
+            stringResource(R.string.asr_plugin_market_delete_weights, sizeMb)
+        } else {
+            stringResource(R.string.asr_plugin_market_delete_weights_no_size)
+        }
+    } else {
+        null
+    }
+    val deleteConfigText = if (action is MarketConfirmAction.Delete) {
+        stringResource(R.string.asr_plugin_market_delete_clear_config)
+    } else {
+        null
+    }
+    val deleteConfigDescription = if (deleteConfigText != null) {
+        stringResource(R.string.asr_plugin_market_delete_clear_config_desc)
+    } else {
+        null
+    }
+    val hasCheckboxes = deleteConfigText != null || deleteWeightsText != null
+    val dismissState = rememberUpdatedState(onDismiss)
+    val confirmState = rememberUpdatedState(onConfirm)
+    val dialogState = remember(
+        action,
+        title,
+        message,
+        confirmText,
+        dismissText,
+        deleteConfigText,
+        deleteConfigDescription,
+        deleteWeightsText
+    ) {
+        SettingsMessageDialogState(
+            title = title,
+            message = message,
+            confirmText = confirmText,
+            dismissText = dismissText,
+            onDismissAction = { dismissState.value() },
+            onConfirm = if (!hasCheckboxes) {
+                { confirmState.value(false, false) }
+            } else {
+                null
+            },
+            optionalCheckboxText = deleteConfigText,
+            optionalCheckboxDescription = deleteConfigDescription,
+            optionalSecondCheckboxText = deleteWeightsText,
+            onConfirmWithCheckboxes = if (hasCheckboxes) {
+                { deleteConfig, deleteWeights ->
+                    confirmState.value(deleteWeights, deleteConfig)
+                }
+            } else {
+                null
+            }
+        )
+    }
+    SettingsMessageDialog(
+        state = dialogState,
+        uiMode = uiMode,
+        onDismiss = onDismiss
+    )
+}
+
+@StringRes
+private fun MarketConfirmAction.titleRes(): Int = when (this) {
+    is MarketConfirmAction.Delete -> R.string.asr_plugin_market_delete_confirm_title
+    is MarketConfirmAction.Restore -> R.string.asr_plugin_market_restore_confirm_title
+}
+
+@StringRes
+private fun MarketConfirmAction.messageRes(): Int = when (this) {
+    is MarketConfirmAction.Delete -> R.string.asr_plugin_market_delete_confirm_message
+    is MarketConfirmAction.Restore -> R.string.asr_plugin_market_restore_confirm_message
+}
+
+@StringRes
+private fun MarketConfirmAction.confirmActionRes(): Int = when (this) {
+    is MarketConfirmAction.Delete -> R.string.asr_plugin_market_action_delete
+    is MarketConfirmAction.Restore -> R.string.asr_plugin_market_action_restore
 }
 
 @Composable
 private fun MarketCardContainer(
     uiMode: BibiUiMode,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     when (uiMode) {
-        BibiUiMode.Material -> Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MarketCardShape,
-            color = MaterialTheme.colorScheme.surfaceColorAtElevation(
-                SettingsLayoutMetrics.MaterialSectionElevation
-            ),
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            content()
+        BibiUiMode.Material -> if (onClick != null) {
+            Surface(
+                onClick = onClick,
+                modifier = modifier.fillMaxWidth(),
+                shape = MarketCardShape,
+                color = MaterialTheme.colorScheme.surfaceColorAtElevation(
+                    SettingsLayoutMetrics.MaterialSectionElevation
+                ),
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                content()
+            }
+        } else {
+            Surface(
+                modifier = modifier.fillMaxWidth(),
+                shape = MarketCardShape,
+                color = MaterialTheme.colorScheme.surfaceColorAtElevation(
+                    SettingsLayoutMetrics.MaterialSectionElevation
+                ),
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                content()
+            }
         }
 
-        BibiUiMode.Miuix -> MiuixCard(modifier = Modifier.fillMaxWidth()) {
-            content()
+        BibiUiMode.Miuix -> MiuixCard(modifier = modifier.fillMaxWidth()) {
+            if (onClick != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = onClick)
+                ) {
+                    content()
+                }
+            } else {
+                content()
+            }
         }
     }
 }
@@ -763,21 +1168,88 @@ private fun MarketCardContainer(
 private fun MarketBodyText(
     uiMode: BibiUiMode,
     text: String,
-    fontWeight: FontWeight = FontWeight.Normal
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight = FontWeight.Normal,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = if (maxLines == Int.MAX_VALUE) {
+        TextOverflow.Clip
+    } else {
+        TextOverflow.Ellipsis
+    }
 ) {
     when (uiMode) {
         BibiUiMode.Material -> Text(
             text = text,
+            modifier = modifier,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = fontWeight,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = maxLines,
+            overflow = overflow
         )
 
         BibiUiMode.Miuix -> MiuixText(
             text = text,
+            modifier = modifier,
             color = MiuixTheme.colorScheme.onSurface,
             fontWeight = fontWeight,
-            style = MiuixTheme.textStyles.body1
+            style = MiuixTheme.textStyles.body1,
+            maxLines = maxLines,
+            overflow = overflow
+        )
+    }
+}
+
+@Composable
+private fun MarketTitleText(
+    uiMode: BibiUiMode,
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            modifier = modifier,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            style = MiuixTheme.textStyles.body1,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun MarketVersionText(
+    uiMode: BibiUiMode,
+    text: String
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.footnote1,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -786,11 +1258,13 @@ private fun MarketBodyText(
 private fun MarketSecondaryText(
     uiMode: BibiUiMode,
     text: String,
+    modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE
 ) {
     when (uiMode) {
         BibiUiMode.Material -> Text(
             text = text,
+            modifier = modifier,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
             maxLines = maxLines,
@@ -803,6 +1277,7 @@ private fun MarketSecondaryText(
 
         BibiUiMode.Miuix -> MiuixText(
             text = text,
+            modifier = modifier,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             style = MiuixTheme.textStyles.footnote1,
             maxLines = maxLines,
@@ -841,6 +1316,13 @@ private fun MarketSourcesDialog(
     }
     val title = stringResource(R.string.asr_plugin_market_sources_title)
     val exit = rememberSettingsDialogExitController()
+    val builtinTag = remember(context) {
+        SettingsChoiceTag(
+            label = context.getString(R.string.asr_plugin_market_sources_builtin),
+            bgColorResId = R.color.asr_tag_bg_accurate,
+            textColorResId = R.color.asr_tag_fg_accurate
+        )
+    }
     val body: @Composable (Modifier) -> Unit = { modifier ->
         Column(
             modifier = modifier
@@ -871,10 +1353,7 @@ private fun MarketSourcesDialog(
                                 fontWeight = FontWeight.SemiBold
                             )
                             if (source.isBuiltIn) {
-                                MarketTagChip(
-                                    uiMode = uiMode,
-                                    text = stringResource(R.string.asr_plugin_market_sources_builtin)
-                                )
+                                ChoiceTags(tags = listOf(builtinTag))
                             }
                         }
                         MarketSecondaryText(
@@ -940,7 +1419,6 @@ private fun MarketSourcesDialog(
                     if (mutationError != null) onClearError()
                 },
                 label = stringResource(R.string.asr_plugin_market_sources_url_label),
-                placeholder = stringResource(R.string.asr_plugin_market_sources_url_placeholder),
                 modifier = Modifier.fillMaxWidth(),
                 keyboardType = KeyboardType.Uri,
                 materialContainer = false,
@@ -1064,8 +1542,7 @@ private fun PluginMarketCardItem.matchesFilter(filter: PluginMarketFilter): Bool
     PluginMarketFilter.ONLINE -> !item.isLocal
     PluginMarketFilter.LOCAL -> item.isLocal
     PluginMarketFilter.NOT_INSTALLED ->
-        status == PluginMarketCardStatus.INSTALL ||
-            status == PluginMarketCardStatus.REQUIRES_APP_UPDATE
+        installedState == PluginMarketInstalledState.NOT_INSTALLED
 
     PluginMarketFilter.UPDATABLE -> status == PluginMarketCardStatus.UPDATE
 }
@@ -1081,5 +1558,6 @@ private fun PluginMarketCardItem.matchesQuery(context: Context, rawQuery: String
         item.author?.contains(needle, ignoreCase = true) == true ||
         item.id.value.contains(needle, ignoreCase = true) ||
         item.version.contains(needle, ignoreCase = true) ||
-        item.tags.any { it.contains(needle, ignoreCase = true) }
+        item.tags.any { it.contains(needle, ignoreCase = true) } ||
+        item.capabilities.any { it.contains(needle, ignoreCase = true) }
 }

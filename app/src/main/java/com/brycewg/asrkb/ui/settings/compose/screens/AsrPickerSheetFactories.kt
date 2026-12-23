@@ -355,7 +355,10 @@ internal fun isProviderRecommended(
     recommendedVendors: Set<AsrVendor>
 ): Boolean = hasBuiltinBaseline && LegacyVendorIdMapper.legacyVendorFor(providerId) in recommendedVendors
 
-internal fun List<AsrVendorTag>.toChoiceTags(context: Context): List<SettingsChoiceTag> = filterNot { it == AsrVendorTag.Recommended }
+internal fun List<AsrVendorTag>.toChoiceTags(
+    context: Context,
+    includeRecommended: Boolean = false
+): List<SettingsChoiceTag> = filter { includeRecommended || it != AsrVendorTag.Recommended }
     .map { tag ->
         SettingsChoiceTag(
             label = context.getString(tag.labelResId),

@@ -78,9 +78,13 @@
     <string name="asr_provider_manager_restore_failed">組み込み版に戻せませんでした。</string>
     <string name="asr_provider_manager_delete">プラグインを削除</string>
     <string name="asr_provider_manager_delete_confirm_title">プラグインを削除しますか？</string>
-    <string name="asr_provider_manager_delete_confirm_message">%1$s（%2$s）のユーザースクリプトを削除します。保存済みのプロバイダー設定は保持されます。</string>
+    <string name="asr_provider_manager_delete_confirm_message">%1$s（%2$s）のユーザースクリプトを削除します。ダウンロード済みの重みや保存済み設定を同時に消去するかは下で選択できます。</string>
+    <string name="asr_provider_manager_delete_clear_config">保存済みの設定も消去</string>
+    <string name="asr_provider_manager_delete_clear_config_desc">オフのままにすると API キーなどの設定が保持され、再インストール時に再入力が不要です。</string>
     <string name="asr_provider_manager_delete_success_title">プラグインを削除しました</string>
     <string name="asr_provider_manager_delete_success_message">%1$s を削除しました。保存済みのプロバイダー設定は保持されています。</string>
+    <string name="asr_provider_manager_delete_success_message_config_cleared">%1$s を削除し、保存済みのプロバイダー設定も消去しました。</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights_config_cleared">%1$s とダウンロード済みのモデル重みを削除し、保存済みのプロバイダー設定も消去しました。</string>
     <string name="asr_provider_manager_delete_unavailable">削除できるユーザースクリプトが見つかりません。</string>
     <string name="asr_provider_manager_delete_failed">プラグインを削除できませんでした。</string>
     <string name="asr_provider_manager_delete_blocked_title">プラグインを削除できません</string>

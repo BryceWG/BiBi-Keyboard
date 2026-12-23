@@ -78,9 +78,13 @@
     <string name="asr_provider_manager_restore_failed">无法恢复内置版本。</string>
     <string name="asr_provider_manager_delete">删除插件</string>
     <string name="asr_provider_manager_delete_confirm_title">删除插件？</string>
-    <string name="asr_provider_manager_delete_confirm_message">将删除 %1$s（%2$s）的用户脚本。已保存的供应商配置会保留。</string>
+    <string name="asr_provider_manager_delete_confirm_message">将删除 %1$s（%2$s）的用户脚本，可在下方选择同时清理已下载权重或已保存配置。</string>
+    <string name="asr_provider_manager_delete_clear_config">同时清除已保存配置</string>
+    <string name="asr_provider_manager_delete_clear_config_desc">关闭时会保留 API Key 等配置，重装后无需重新填写。</string>
     <string name="asr_provider_manager_delete_success_title">已删除插件</string>
     <string name="asr_provider_manager_delete_success_message">已删除 %1$s，已保存的供应商配置已保留。</string>
+    <string name="asr_provider_manager_delete_success_message_config_cleared">已删除 %1$s，并同时清除了已保存的供应商配置。</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights_config_cleared">已删除 %1$s 及其已下载权重，并同时清除了已保存的供应商配置。</string>
     <string name="asr_provider_manager_delete_unavailable">未找到可删除的用户脚本。</string>
     <string name="asr_provider_manager_delete_failed">删除插件失败。</string>
     <string name="asr_provider_manager_delete_blocked_title">无法删除插件</string>

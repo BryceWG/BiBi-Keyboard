@@ -78,9 +78,13 @@
     <string name="asr_provider_manager_restore_failed">تعذّرت استعادة الإصدار المدمج.</string>
     <string name="asr_provider_manager_delete">حذف الإضافة</string>
     <string name="asr_provider_manager_delete_confirm_title">حذف الإضافة؟</string>
-    <string name="asr_provider_manager_delete_confirm_message">سيتم حذف البرنامج النصي للمستخدم الخاص بـ %1$s (%2$s). يتم الاحتفاظ بإعدادات المزوّد المحفوظة.</string>
+    <string name="asr_provider_manager_delete_confirm_message">سيتم حذف البرنامج النصي للمستخدم الخاص بـ %1$s (%2$s). يمكنك اختيار مسح الأوزان المنزّلة أو الإعدادات المحفوظة أيضاً أدناه.</string>
+    <string name="asr_provider_manager_delete_clear_config">مسح الإعدادات المحفوظة أيضاً</string>
+    <string name="asr_provider_manager_delete_clear_config_desc">عند الإيقاف، يتم الاحتفاظ بمفاتيح API والإعدادات الأخرى، لذا لن تحتاج إلى إدخالها مجدداً بعد إعادة التثبيت.</string>
     <string name="asr_provider_manager_delete_success_title">تم حذف الإضافة</string>
     <string name="asr_provider_manager_delete_success_message">تم حذف %1$s. تم الاحتفاظ بإعدادات المزوّد المحفوظة.</string>
+    <string name="asr_provider_manager_delete_success_message_config_cleared">تم حذف %1$s، وتم أيضاً مسح إعدادات المزوّد المحفوظة.</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights_config_cleared">تم حذف %1$s وأوزان النموذج المنزّلة، وتم أيضاً مسح إعدادات المزوّد المحفوظة.</string>
     <string name="asr_provider_manager_delete_unavailable">لم يتم العثور على برنامج نصي للمستخدم لحذفه.</string>
     <string name="asr_provider_manager_delete_failed">تعذّر حذف الإضافة.</string>
     <string name="asr_provider_manager_delete_blocked_title">لا يمكن حذف الإضافة</string>

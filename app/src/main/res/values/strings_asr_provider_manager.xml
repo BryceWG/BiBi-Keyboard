@@ -78,9 +78,13 @@
     <string name="asr_provider_manager_restore_failed">Couldn’t restore the built-in version.</string>
     <string name="asr_provider_manager_delete">Delete plugin</string>
     <string name="asr_provider_manager_delete_confirm_title">Delete plugin?</string>
-    <string name="asr_provider_manager_delete_confirm_message">The user script for %1$s (%2$s) will be deleted. Saved provider settings are kept.</string>
+    <string name="asr_provider_manager_delete_confirm_message">The user script for %1$s (%2$s) will be deleted. Choose below whether to also clear downloaded weights or saved settings.</string>
+    <string name="asr_provider_manager_delete_clear_config">Also clear saved configuration</string>
+    <string name="asr_provider_manager_delete_clear_config_desc">When off, your API keys and other settings are kept, so reinstalling won’t require re-entering them.</string>
     <string name="asr_provider_manager_delete_success_title">Plugin deleted</string>
     <string name="asr_provider_manager_delete_success_message">%1$s was deleted. Saved provider settings were kept.</string>
+    <string name="asr_provider_manager_delete_success_message_config_cleared">%1$s was deleted, and saved provider settings were cleared.</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights_config_cleared">%1$s was deleted, including downloaded model weights, and saved provider settings were cleared.</string>
     <string name="asr_provider_manager_delete_unavailable">No user-installed script was found to delete.</string>
     <string name="asr_provider_manager_delete_failed">Couldn’t delete the plugin.</string>
     <string name="asr_provider_manager_delete_blocked_title">Can’t delete plugin</string>

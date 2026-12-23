@@ -30,6 +30,7 @@ import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.LocalizedText
 import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderCapability
+import com.brycewg.asrkb.asr.provider.ProviderConfigStore
 import com.brycewg.asrkb.asr.provider.ProviderDescriptor
 import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.asr.provider.ProviderSource
@@ -98,6 +99,17 @@ internal fun AsrProviderManagerDeleteBlock.messageRes(): Int = when (this) {
     AsrProviderManagerDeleteBlock.ENABLED_BACKUP -> R.string.asr_provider_manager_delete_blocked_backup
 }
 
+internal fun providerDeleteBlockReason(
+    prefs: Prefs,
+    providerId: ProviderId
+): AsrProviderManagerDeleteBlock? = when {
+    prefs.primaryProviderId == providerId -> AsrProviderManagerDeleteBlock.PRIMARY
+    prefs.backupAsrEnabled && prefs.backupProviderId == providerId ->
+        AsrProviderManagerDeleteBlock.ENABLED_BACKUP
+
+    else -> null
+}
+
 /**
  * Immutable row metadata for the provider manager.
  *
@@ -117,6 +129,8 @@ internal data class AsrProviderManagerItem(
     val isJsPlugin: Boolean,
     val hasBuiltinBaseline: Boolean,
     val tags: List<AsrVendorTag>,
+    val capabilities: Set<ProviderCapability> = emptySet(),
+    val author: String? = null,
     val allowedDomains: Set<String>,
     val allowUserConfiguredEndpointHost: Boolean,
     val minApiVersion: Int,
@@ -549,7 +563,11 @@ internal class AsrProviderManagerViewModel(
         }
     }
 
-    fun deleteUserPlugin(providerId: ProviderId, deleteModelWeights: Boolean = false) {
+    fun deleteUserPlugin(
+        providerId: ProviderId,
+        deleteModelWeights: Boolean = false,
+        deleteConfig: Boolean = false
+    ) {
         if (_operationState.value.busy != null || _uiState.value.isLoading) return
         deleteBlockReason(providerId)?.let { block ->
             showStandaloneNotice(
@@ -575,6 +593,13 @@ internal class AsrProviderManagerViewModel(
                             Log.w(TAG, "Failed to delete local plugin model weights", t)
                         }
                     }
+                    if (removed && deleteConfig) {
+                        runCatching {
+                            ProviderConfigStore(app).delete(providerId)
+                        }.onFailure { t ->
+                            Log.w(TAG, "Failed to delete provider config after plugin removal", t)
+                        }
+                    }
                     removed
                 }
             } catch (cancelled: CancellationException) {
@@ -591,10 +616,13 @@ internal class AsrProviderManagerViewModel(
             reloadProvidersAfterMutation()
             finishOperationSuccess(
                 titleRes = R.string.asr_provider_manager_delete_success_title,
-                messageRes = if (deleteWeights) {
-                    R.string.asr_provider_manager_delete_success_message_with_weights
-                } else {
-                    R.string.asr_provider_manager_delete_success_message
+                messageRes = when {
+                    deleteWeights && deleteConfig ->
+                        R.string.asr_provider_manager_delete_success_message_with_weights_config_cleared
+
+                    deleteWeights -> R.string.asr_provider_manager_delete_success_message_with_weights
+                    deleteConfig -> R.string.asr_provider_manager_delete_success_message_config_cleared
+                    else -> R.string.asr_provider_manager_delete_success_message
                 },
                 formatArgs = listOf(providerId.value)
             )
@@ -656,16 +684,7 @@ internal class AsrProviderManagerViewModel(
         refreshLocalProviderState(Prefs(getApplication()))
     }
 
-    fun deleteBlockReason(providerId: ProviderId): AsrProviderManagerDeleteBlock? {
-        val prefs = Prefs(getApplication())
-        return when {
-            prefs.primaryProviderId == providerId -> AsrProviderManagerDeleteBlock.PRIMARY
-            prefs.backupAsrEnabled && prefs.backupProviderId == providerId ->
-                AsrProviderManagerDeleteBlock.ENABLED_BACKUP
-
-            else -> null
-        }
-    }
+    fun deleteBlockReason(providerId: ProviderId): AsrProviderManagerDeleteBlock? = providerDeleteBlockReason(Prefs(getApplication()), providerId)
 
     fun consumeNotice(id: Long) {
         _operationState.update { state ->
@@ -894,6 +913,7 @@ internal class AsrProviderManagerViewModel(
                 isJsPlugin = source == ProviderSource.JS_BUILTIN || source == ProviderSource.JS_USER,
                 hasBuiltinBaseline = hasBuiltinBaseline,
                 tags = AsrVendorUi.tags(this),
+                capabilities = capabilities,
                 allowedDomains = allowedDomains,
                 allowUserConfiguredEndpointHost = allowUserConfiguredEndpointHost,
                 minApiVersion = minApiVersion,
@@ -937,6 +957,8 @@ internal class AsrProviderManagerViewModel(
                 isJsPlugin = true,
                 hasBuiltinBaseline = hasBaseline,
                 tags = AsrVendorUi.tags(manifest.tags),
+                capabilities = manifest.capabilities.ifEmpty { descriptor?.capabilities.orEmpty() },
+                author = manifest.author,
                 allowedDomains = manifest.allowedDomains,
                 allowUserConfiguredEndpointHost = manifest.allowUserConfiguredEndpointHost,
                 minApiVersion = manifest.minApiVersion,

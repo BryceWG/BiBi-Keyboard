@@ -100,6 +100,18 @@ internal class ProviderConfigStore(context: Context) {
         return updated
     }
 
+    fun delete(providerId: ProviderId): Boolean {
+        val existed = synchronized(STORE_LOCK) {
+            val file = fileFor(providerId)
+            val fileExisted = file.exists()
+            AtomicFile(file).delete()
+            bumpRevision(providerId)
+            fileExisted
+        }
+        notifyChanged(providerId)
+        return existed
+    }
+
     private fun notifyChanged(providerId: ProviderId) {
         for (listener in changeListeners) {
             runCatching { listener.onProviderConfigChanged(providerId) }

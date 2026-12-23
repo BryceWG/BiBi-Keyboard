@@ -10,6 +10,7 @@ package com.brycewg.asrkb.ui.settings.compose.components
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
@@ -315,7 +317,8 @@ internal fun DontShowAgainRow(
     uiMode: BibiUiMode,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    description: String? = null
 ) {
     val hapticTap = LocalSettingsHapticTap.current
     fun changeWithHaptic(value: Boolean) {
@@ -340,11 +343,30 @@ internal fun DontShowAgainRow(
             )
         }
         Spacer(modifier = Modifier.width(SettingsLayoutMetrics.FeatureExplainerLabelSpacing))
-        FeatureExplainerText(
-            text = text,
-            uiMode = uiMode,
-            modifier = Modifier.weight(1f)
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            FeatureExplainerText(
+                text = text,
+                uiMode = uiMode
+            )
+            if (!description.isNullOrBlank()) {
+                when (uiMode) {
+                    BibiUiMode.Material -> MaterialText(
+                        text = description,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    BibiUiMode.Miuix -> MiuixText(
+                        text = description,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.footnote1
+                    )
+                }
+            }
+        }
     }
 }
 

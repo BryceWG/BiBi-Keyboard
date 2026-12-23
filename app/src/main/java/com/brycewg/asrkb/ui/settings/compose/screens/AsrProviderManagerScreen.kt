@@ -104,6 +104,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceItem
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheet
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheetState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFilterChip
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
@@ -629,14 +630,18 @@ internal fun AsrProviderManagerScreen(
             uiMode = uiMode,
             action = action,
             onDismiss = { confirmAction = null },
-            onConfirm = { deleteWeights ->
+            onConfirm = { deleteWeights, deleteConfig ->
                 confirmAction = null
                 when (action) {
                     is AsrProviderManagerConfirmAction.Restore ->
                         viewModel.restoreBuiltin(action.item.providerId)
 
                     is AsrProviderManagerConfirmAction.Delete ->
-                        viewModel.deleteUserPlugin(action.item.providerId, deleteWeights)
+                        viewModel.deleteUserPlugin(
+                            action.item.providerId,
+                            deleteWeights,
+                            deleteConfig
+                        )
                 }
             }
         )
@@ -901,9 +906,8 @@ private fun ProviderManagerDetailsDialog(
     onDismiss: () -> Unit,
     onCheckUpdate: () -> Unit
 ) {
+    val context = LocalContext.current
     val name = item.displayName.resolveLocalizedText().ifBlank { item.providerId.value }
-    val version = stringResource(R.string.asr_provider_manager_install_confirm_version, item.version)
-    val id = stringResource(R.string.asr_provider_manager_install_confirm_id, item.providerId.value)
     val source = stringResource(
         when (item.origin) {
             AsrProviderManagerOrigin.BUILTIN -> R.string.asr_provider_manager_source_builtin
@@ -911,51 +915,76 @@ private fun ProviderManagerDetailsDialog(
             AsrProviderManagerOrigin.USER_INSTALLED -> R.string.asr_provider_manager_source_user_installed
         }
     )
-    val domains = if (item.isJsPlugin) {
-        val hosts = item.allowedDomains.sorted().joinToString("\n")
-            .ifBlank { stringResource(R.string.asr_provider_manager_install_domains_none) }
-        stringResource(R.string.asr_provider_manager_install_confirm_domains, hosts)
-    } else {
-        null
+    val version = stringResource(R.string.asr_provider_manager_install_confirm_version, item.version)
+    val metaLines = buildList {
+        add(source)
+        add(version)
+        item.author?.takeIf { it.isNotBlank() }?.let { author ->
+            add(stringResource(R.string.asr_plugin_market_author, author))
+        }
     }
-    val customEndpoint = if (item.isJsPlugin) {
-        val access = stringResource(
-            if (item.allowUserConfiguredEndpointHost) {
-                R.string.asr_provider_manager_install_endpoint_allowed
-            } else {
-                R.string.asr_provider_manager_install_endpoint_blocked
-            }
-        )
-        stringResource(R.string.asr_provider_manager_install_confirm_saved_endpoint, access)
-    } else {
-        null
+    val footerLines = buildList {
+        item.updateUrl?.host?.let { host ->
+            add(stringResource(R.string.asr_provider_manager_original_link, host))
+        }
+        if (item.isJsPlugin) {
+            val hosts = item.allowedDomains.sorted().joinToString(", ")
+                .ifBlank { stringResource(R.string.asr_provider_manager_install_domains_none) }
+            add(stringResource(R.string.asr_provider_manager_install_confirm_domains, hosts))
+            val access = stringResource(
+                if (item.allowUserConfiguredEndpointHost) {
+                    R.string.asr_provider_manager_install_endpoint_allowed
+                } else {
+                    R.string.asr_provider_manager_install_endpoint_blocked
+                }
+            )
+            add(stringResource(R.string.asr_provider_manager_install_confirm_saved_endpoint, access))
+        }
     }
-    val description = item.description?.resolveLocalizedText()?.trim()?.takeIf { it.isNotEmpty() }
-    val originalLink = item.updateUrl?.host?.let {
-        stringResource(R.string.asr_provider_manager_original_link, it)
+    val model = ProviderDetailsDialogModel(
+        key = item.providerId,
+        icon = item.icon,
+        isLocal = item.isLocal,
+        name = name,
+        idText = stringResource(R.string.asr_plugin_market_details_id, item.providerId.value),
+        metaLines = metaLines,
+        description = item.description?.resolveLocalizedText()?.trim()?.takeIf { it.isNotEmpty() },
+        tags = item.tags.toChoiceTags(context, includeRecommended = true),
+        capabilities = capabilityChoiceTags(context, item.capabilities),
+        showCapabilitiesSection = item.capabilities.isNotEmpty(),
+        footerLines = footerLines
+    )
+    val actions = buildList {
+        if (item.updateUrl != null) {
+            add(
+                SettingsDialogAction(
+                    text = stringResource(android.R.string.ok),
+                    onClick = onDismiss,
+                    primary = false
+                )
+            )
+            add(
+                SettingsDialogAction(
+                    text = stringResource(R.string.asr_provider_manager_check_update),
+                    onClick = onCheckUpdate,
+                    primary = true
+                )
+            )
+        } else {
+            add(
+                SettingsDialogAction(
+                    text = stringResource(android.R.string.ok),
+                    onClick = onDismiss,
+                    primary = true
+                )
+            )
+        }
     }
-    val paragraphs = listOfNotNull(description, source, "$version · $id", originalLink, domains, customEndpoint)
-    val checkUpdateText = if (originalLink != null) {
-        stringResource(R.string.asr_provider_manager_check_update)
-    } else {
-        null
-    }
-    val dismissText = stringResource(android.R.string.ok)
-    val checkUpdate by rememberUpdatedState(onCheckUpdate)
-    val dialogState = remember(name, paragraphs, checkUpdateText, dismissText) {
-        SettingsNoticeDialogState(
-            title = name,
-            paragraphs = paragraphs,
-            dontShowAgainText = null,
-            confirmText = checkUpdateText,
-            dismissText = dismissText,
-            onDontShowAgain = {},
-            onConfirm = { checkUpdate() }
-        )
-    }
-    SettingsNoticeDialog(
-        state = dialogState,
+    ProviderDetailsDialog(
         uiMode = uiMode,
+        dialogTitle = stringResource(R.string.asr_plugin_market_details_title),
+        model = model,
+        actions = actions,
         onDismiss = onDismiss
     )
 }
@@ -1000,7 +1029,7 @@ private fun ProviderManagerConfirmDialog(
     uiMode: BibiUiMode,
     action: AsrProviderManagerConfirmAction,
     onDismiss: () -> Unit,
-    onConfirm: (Boolean) -> Unit
+    onConfirm: (deleteWeights: Boolean, deleteConfig: Boolean) -> Unit
 ) {
     val name = action.item.displayName.resolveLocalizedText().ifBlank { action.item.providerId.value }
     val title = stringResource(action.titleRes())
@@ -1014,26 +1043,50 @@ private fun ProviderManagerConfirmDialog(
                 action.item.localModelReady == true &&
                 it > 0
         }
-    val checkboxText = deleteWeightsSizeMb?.let {
+    val deleteWeightsText = deleteWeightsSizeMb?.let {
         stringResource(R.string.asr_provider_manager_delete_model_weights, it)
     }
+    val deleteConfigText = if (action is AsrProviderManagerConfirmAction.Delete) {
+        stringResource(R.string.asr_provider_manager_delete_clear_config)
+    } else {
+        null
+    }
+    val deleteConfigDescription = if (deleteConfigText != null) {
+        stringResource(R.string.asr_provider_manager_delete_clear_config_desc)
+    } else {
+        null
+    }
+    val hasCheckboxes = deleteConfigText != null || deleteWeightsText != null
     val dismissState = rememberUpdatedState(onDismiss)
     val confirmState = rememberUpdatedState(onConfirm)
-    val dialogState = remember(action, title, message, confirmText, dismissText, checkboxText) {
+    val dialogState = remember(
+        action,
+        title,
+        message,
+        confirmText,
+        dismissText,
+        deleteConfigText,
+        deleteConfigDescription,
+        deleteWeightsText
+    ) {
         SettingsMessageDialogState(
             title = title,
             message = message,
             confirmText = confirmText,
             dismissText = dismissText,
             onDismissAction = { dismissState.value() },
-            onConfirm = if (checkboxText == null) {
-                { confirmState.value(false) }
+            onConfirm = if (!hasCheckboxes) {
+                { confirmState.value(false, false) }
             } else {
                 null
             },
-            optionalCheckboxText = checkboxText,
-            onConfirmWithCheckbox = if (checkboxText != null) {
-                { checked -> confirmState.value(checked) }
+            optionalCheckboxText = deleteConfigText,
+            optionalCheckboxDescription = deleteConfigDescription,
+            optionalSecondCheckboxText = deleteWeightsText,
+            onConfirmWithCheckboxes = if (hasCheckboxes) {
+                { deleteConfig, deleteWeights ->
+                    confirmState.value(deleteWeights, deleteConfig)
+                }
             } else {
                 null
             }
@@ -1158,9 +1211,9 @@ private fun ProviderManagerMarketEntry(
         hapticTap()
         onClick()
     }
-    val content: @Composable () -> Unit = {
+    val content: @Composable (Modifier) -> Unit = { rowModifier ->
         Row(
-            modifier = Modifier
+            modifier = rowModifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1231,24 +1284,19 @@ private fun ProviderManagerMarketEntry(
     }
     when (uiMode) {
         BibiUiMode.Material -> Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = click),
+            onClick = click,
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(SettingsLayoutMetrics.MaterialSectionShape),
             color = MaterialTheme.colorScheme.surfaceColorAtElevation(
                 SettingsLayoutMetrics.MaterialSectionElevation
             ),
             contentColor = MaterialTheme.colorScheme.onSurface
         ) {
-            content()
+            content(Modifier)
         }
 
-        BibiUiMode.Miuix -> MiuixCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = click)
-        ) {
-            content()
+        BibiUiMode.Miuix -> MiuixCard(modifier = Modifier.fillMaxWidth()) {
+            content(Modifier.clickable(role = Role.Button, onClick = click))
         }
     }
 }

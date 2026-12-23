@@ -78,9 +78,13 @@
     <string name="asr_provider_manager_restore_failed">無法還原內建版本。</string>
     <string name="asr_provider_manager_delete">刪除外掛</string>
     <string name="asr_provider_manager_delete_confirm_title">刪除外掛？</string>
-    <string name="asr_provider_manager_delete_confirm_message">將刪除 %1$s（%2$s）的使用者指令碼。已儲存的供應商設定會保留。</string>
+    <string name="asr_provider_manager_delete_confirm_message">將刪除 %1$s（%2$s）的使用者指令碼，可在下方選擇同時清理已下載權重或已儲存設定。</string>
+    <string name="asr_provider_manager_delete_clear_config">同時清除已儲存設定</string>
+    <string name="asr_provider_manager_delete_clear_config_desc">關閉時會保留 API Key 等設定，重新安裝後無需重新填寫。</string>
     <string name="asr_provider_manager_delete_success_title">已刪除外掛</string>
     <string name="asr_provider_manager_delete_success_message">已刪除 %1$s，已儲存的供應商設定已保留。</string>
+    <string name="asr_provider_manager_delete_success_message_config_cleared">已刪除 %1$s，並同時清除了已儲存的供應商設定。</string>
+    <string name="asr_provider_manager_delete_success_message_with_weights_config_cleared">已刪除 %1$s 及其已下載權重，並同時清除了已儲存的供應商設定。</string>
     <string name="asr_provider_manager_delete_unavailable">找不到可刪除的使用者指令碼。</string>
     <string name="asr_provider_manager_delete_failed">刪除外掛失敗。</string>
     <string name="asr_provider_manager_delete_blocked_title">無法刪除外掛</string>

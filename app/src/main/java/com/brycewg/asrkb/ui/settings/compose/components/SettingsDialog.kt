@@ -9,6 +9,7 @@ package com.brycewg.asrkb.ui.settings.compose.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,7 +53,11 @@ internal data class SettingsMessageDialogState(
     val onDismissAction: (() -> Unit)? = null,
     val onConfirm: (() -> Unit)? = null,
     val optionalCheckboxText: String? = null,
-    val onConfirmWithCheckbox: ((Boolean) -> Unit)? = null
+    val onConfirmWithCheckbox: ((Boolean) -> Unit)? = null,
+    val optionalCheckboxDescription: String? = null,
+    val optionalSecondCheckboxText: String? = null,
+    val optionalSecondCheckboxDescription: String? = null,
+    val onConfirmWithCheckboxes: ((Boolean, Boolean) -> Unit)? = null
 )
 
 internal data class SettingsProgressDialogState(
@@ -77,6 +82,7 @@ internal fun SettingsMessageDialog(
     var show by remember(visibleState) { mutableStateOf(true) }
     var afterDismiss by remember(visibleState) { mutableStateOf<(() -> Unit)?>(null) }
     var checkboxChecked by remember(visibleState) { mutableStateOf(false) }
+    var secondCheckboxChecked by remember(visibleState) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val dismiss: (() -> Unit) -> Unit = { action ->
         if (show) {
@@ -105,7 +111,9 @@ internal fun SettingsMessageDialog(
                 }
             },
             checkboxChecked = checkboxChecked,
-            onCheckboxChange = { checkboxChecked = it }
+            onCheckboxChange = { checkboxChecked = it },
+            secondCheckboxChecked = secondCheckboxChecked,
+            onSecondCheckboxChange = { secondCheckboxChecked = it }
         )
 
         BibiUiMode.Miuix -> MiuixMessageDialog(
@@ -118,7 +126,9 @@ internal fun SettingsMessageDialog(
                 onDismiss()
             },
             checkboxChecked = checkboxChecked,
-            onCheckboxChange = { checkboxChecked = it }
+            onCheckboxChange = { checkboxChecked = it },
+            secondCheckboxChecked = secondCheckboxChecked,
+            onSecondCheckboxChange = { secondCheckboxChecked = it }
         )
     }
 }
@@ -178,7 +188,9 @@ private fun MaterialMessageDialog(
     onDismiss: () -> Unit,
     onDismissAfter: (() -> Unit) -> Unit,
     checkboxChecked: Boolean,
-    onCheckboxChange: (Boolean) -> Unit
+    onCheckboxChange: (Boolean) -> Unit,
+    secondCheckboxChecked: Boolean,
+    onSecondCheckboxChange: (Boolean) -> Unit
 ) {
     val alpha by animateFloatAsState(
         targetValue = if (show) 1f else 0f,
@@ -192,14 +204,17 @@ private fun MaterialMessageDialog(
         text = {
             Column {
                 MaterialText(state.message)
-                val checkboxText = state.optionalCheckboxText
-                if (!checkboxText.isNullOrBlank()) {
+                val hasCheckbox = !state.optionalCheckboxText.isNullOrBlank() ||
+                    !state.optionalSecondCheckboxText.isNullOrBlank()
+                if (hasCheckbox) {
                     Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
-                    DontShowAgainRow(
-                        text = checkboxText,
+                    MessageDialogCheckboxOptions(
+                        state = state,
                         uiMode = BibiUiMode.Material,
-                        checked = checkboxChecked,
-                        onCheckedChange = onCheckboxChange
+                        firstChecked = checkboxChecked,
+                        onFirstChange = onCheckboxChange,
+                        secondChecked = secondCheckboxChecked,
+                        onSecondChange = onSecondCheckboxChange
                     )
                 }
             }
@@ -218,12 +233,12 @@ private fun MaterialMessageDialog(
                     MaterialSettingsDialogAction(
                         text = state.confirmText,
                         onClick = {
-                            val withCheckbox = state.onConfirmWithCheckbox
-                            if (withCheckbox != null) {
-                                onDismissAfter { withCheckbox(checkboxChecked) }
-                            } else {
-                                onDismissAfter { state.onConfirm?.invoke() }
-                            }
+                            confirmMessageDialog(
+                                state = state,
+                                onDismissAfter = onDismissAfter,
+                                firstChecked = checkboxChecked,
+                                secondChecked = secondCheckboxChecked
+                            )
                         }
                     )
                 )
@@ -275,7 +290,9 @@ private fun MiuixMessageDialog(
     onDismissAfter: (() -> Unit) -> Unit,
     onDismissFinished: () -> Unit,
     checkboxChecked: Boolean,
-    onCheckboxChange: (Boolean) -> Unit
+    onCheckboxChange: (Boolean) -> Unit,
+    secondCheckboxChecked: Boolean,
+    onSecondCheckboxChange: (Boolean) -> Unit
 ) {
     OverlayDialog(
         show = show,
@@ -285,16 +302,15 @@ private fun MiuixMessageDialog(
     ) {
         MiuixDialogTitle(text = state.title)
         MiuixDialogSummary(text = state.message)
-        val checkboxText = state.optionalCheckboxText
-        if (!checkboxText.isNullOrBlank()) {
-            DontShowAgainRow(
-                text = checkboxText,
-                uiMode = BibiUiMode.Miuix,
-                checked = checkboxChecked,
-                onCheckedChange = onCheckboxChange,
-                modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
-            )
-        }
+        MessageDialogCheckboxOptions(
+            state = state,
+            uiMode = BibiUiMode.Miuix,
+            firstChecked = checkboxChecked,
+            onFirstChange = onCheckboxChange,
+            secondChecked = secondCheckboxChecked,
+            onSecondChange = onSecondCheckboxChange,
+            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
+        )
         SettingsDialogActionRow(
             uiMode = BibiUiMode.Miuix,
             actions = listOfNotNull(
@@ -309,17 +325,76 @@ private fun MiuixMessageDialog(
                 SettingsDialogAction(
                     text = state.confirmText,
                     onClick = {
-                        val withCheckbox = state.onConfirmWithCheckbox
-                        if (withCheckbox != null) {
-                            onDismissAfter { withCheckbox(checkboxChecked) }
-                        } else {
-                            onDismissAfter { state.onConfirm?.invoke() }
-                        }
+                        confirmMessageDialog(
+                            state = state,
+                            onDismissAfter = onDismissAfter,
+                            firstChecked = checkboxChecked,
+                            secondChecked = secondCheckboxChecked
+                        )
                     },
                     primary = true
                 )
             )
         )
+    }
+}
+
+private fun confirmMessageDialog(
+    state: SettingsMessageDialogState,
+    onDismissAfter: (() -> Unit) -> Unit,
+    firstChecked: Boolean,
+    secondChecked: Boolean
+) {
+    val withCheckboxes = state.onConfirmWithCheckboxes
+    val withCheckbox = state.onConfirmWithCheckbox
+    when {
+        withCheckboxes != null -> onDismissAfter {
+            withCheckboxes(firstChecked, secondChecked)
+        }
+
+        withCheckbox != null -> onDismissAfter {
+            withCheckbox(firstChecked)
+        }
+
+        else -> onDismissAfter { state.onConfirm?.invoke() }
+    }
+}
+
+@Composable
+private fun MessageDialogCheckboxOptions(
+    state: SettingsMessageDialogState,
+    uiMode: BibiUiMode,
+    firstChecked: Boolean,
+    onFirstChange: (Boolean) -> Unit,
+    secondChecked: Boolean,
+    onSecondChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val firstText = state.optionalCheckboxText
+    val secondText = state.optionalSecondCheckboxText
+    if (firstText.isNullOrBlank() && secondText.isNullOrBlank()) return
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (!firstText.isNullOrBlank()) {
+            DontShowAgainRow(
+                text = firstText,
+                uiMode = uiMode,
+                checked = firstChecked,
+                onCheckedChange = onFirstChange,
+                description = state.optionalCheckboxDescription
+            )
+        }
+        if (!secondText.isNullOrBlank()) {
+            DontShowAgainRow(
+                text = secondText,
+                uiMode = uiMode,
+                checked = secondChecked,
+                onCheckedChange = onSecondChange,
+                description = state.optionalSecondCheckboxDescription
+            )
+        }
     }
 }
 

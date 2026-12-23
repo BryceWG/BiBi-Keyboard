@@ -2,13 +2,17 @@
 package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.AsrLocalVendorLifecycles
+import com.brycewg.asrkb.asr.LocalModelCheck
 import com.brycewg.asrkb.asr.plugin.ASR_PLUGIN_API_VERSION
 import com.brycewg.asrkb.asr.plugin.AsrPluginManifestException
+import com.brycewg.asrkb.asr.plugin.LocalSherpaSpec
 import com.brycewg.asrkb.asr.plugin.PluginDownloadTooLargeException
 import com.brycewg.asrkb.asr.plugin.PluginInstallCandidate
 import com.brycewg.asrkb.asr.plugin.PluginMarketCatalog
@@ -27,9 +31,18 @@ import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryException
 import com.brycewg.asrkb.asr.plugin.isNewerPluginVersion
 import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
+import com.brycewg.asrkb.asr.provider.ProviderConfigStore
 import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderSource
+import com.brycewg.asrkb.asr.provider.localSherpaSpec
+import com.brycewg.asrkb.asr.provider.resolveText
+import com.brycewg.asrkb.plugin.local.GenericLocalModelResolver
+import com.brycewg.asrkb.plugin.local.LocalSherpaConfig
 import com.brycewg.asrkb.plugin.local.SherpaCapabilityProbe
+import com.brycewg.asrkb.plugin.local.localSherpaModelStatus
+import com.brycewg.asrkb.store.Prefs
 import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +61,13 @@ internal enum class PluginMarketCardStatus {
     REQUIRES_APP_UPDATE
 }
 
+internal enum class PluginMarketInstalledState {
+    NOT_INSTALLED,
+    USER_PLUGIN,
+    USER_OVERRIDE_BUILTIN,
+    BUILTIN
+}
+
 internal enum class PluginMarketFilter {
     ALL,
     ONLINE,
@@ -59,13 +79,17 @@ internal enum class PluginMarketFilter {
 internal data class PluginMarketCardItem(
     val item: PluginMarketItem,
     val status: PluginMarketCardStatus,
-    val installedVersion: String? = null
+    val installedVersion: String? = null,
+    val installedState: PluginMarketInstalledState = PluginMarketInstalledState.NOT_INSTALLED,
+    val localModelSizeMb: Int? = null
 )
 
 internal enum class AsrPluginMarketBusy {
     DOWNLOADING,
     VALIDATING,
-    INSTALLING
+    INSTALLING,
+    DELETING,
+    RESTORING
 }
 
 @StringRes
@@ -73,6 +97,14 @@ internal fun AsrPluginMarketBusy.messageRes(): Int = when (this) {
     AsrPluginMarketBusy.DOWNLOADING -> R.string.asr_provider_manager_downloading
     AsrPluginMarketBusy.VALIDATING -> R.string.asr_provider_manager_validating
     AsrPluginMarketBusy.INSTALLING -> R.string.asr_provider_manager_installing
+    AsrPluginMarketBusy.DELETING -> R.string.asr_plugin_market_deleting
+    AsrPluginMarketBusy.RESTORING -> R.string.asr_plugin_market_restoring
+}
+
+@StringRes
+internal fun AsrProviderManagerDeleteBlock.marketMessageRes(): Int = when (this) {
+    AsrProviderManagerDeleteBlock.PRIMARY -> R.string.asr_plugin_market_delete_blocked_primary
+    AsrProviderManagerDeleteBlock.ENABLED_BACKUP -> R.string.asr_plugin_market_delete_blocked_backup
 }
 
 internal data class AsrPluginMarketNotice(
@@ -116,6 +148,21 @@ private data class PendingMarketInstall(
     val updateUrl: HttpUrl?,
     val replacing: PluginScriptEntry?,
     val allowUpdateUrlChange: Boolean
+)
+
+private data class PluginMarketInstalledInfo(
+    val version: String,
+    val state: PluginMarketInstalledState,
+    val localModelSizeMb: Int? = null
+)
+
+private data class LocalModelMeta(
+    val sizeMb: Int? = null
+)
+
+private data class MarketDeleteOutcome(
+    val deleted: Boolean,
+    val deletedWeights: Boolean
 )
 
 internal class AsrPluginMarketViewModel(
@@ -162,27 +209,11 @@ internal class AsrPluginMarketViewModel(
     fun refreshInstalledState() {
         if (_uiState.value.items.isEmpty()) return
         viewModelScope.launch {
-            val installed = try {
-                withContext(Dispatchers.IO) { loadInstalledVersions() }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Failed to refresh installed plugin versions", error)
-                return@launch
-            }
-            _uiState.update { state ->
-                state.copy(
-                    items = state.items.map { card ->
-                        val version = installed[card.item.id]
-                        card.copy(
-                            status = computeCardStatus(card.item, version),
-                            installedVersion = version
-                        )
-                    }
-                )
-            }
+            reloadCardsForCurrentCatalog()
         }
     }
+
+    fun deleteBlockReason(providerId: ProviderId): AsrProviderManagerDeleteBlock? = providerDeleteBlockReason(Prefs(getApplication()), providerId)
 
     fun addSource(name: String, url: String) {
         viewModelScope.launch {
@@ -406,36 +437,124 @@ internal class AsrPluginMarketViewModel(
                 finishOperationFailure(R.string.asr_provider_manager_install_save_failed)
                 return@launch
             }
-            try {
-                JsPluginProviderRegistrar.refreshFromRepository(app)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Failed to refresh plugin registry after market install", error)
-            }
-            val installed = try {
-                withContext(Dispatchers.IO) { loadInstalledVersions() }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Failed to refresh installed versions after market install", error)
-                emptyMap()
-            }
-            _uiState.update { state ->
-                state.copy(
-                    items = state.items.map { card ->
-                        val version = installed[card.item.id]
-                        card.copy(
-                            status = computeCardStatus(card.item, version),
-                            installedVersion = version
-                        )
-                    }
-                )
-            }
+            refreshRepositoryRegistry(app, "market install")
+            reloadCardsForCurrentCatalog()
             finishOperationSuccess(
                 titleRes = R.string.asr_provider_manager_install_success_title,
                 messageRes = R.string.asr_provider_manager_install_success_message,
                 formatArgs = listOf(installedEntry.providerId.value, installedEntry.version)
+            )
+        }
+    }
+
+    fun restoreBuiltin(providerId: ProviderId) {
+        if (_operationState.value.busy != null) return
+        if (!startOperation(AsrPluginMarketBusy.RESTORING, providerId)) return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val restored = try {
+                withContext(Dispatchers.IO) {
+                    pluginRepository.restoreBuiltinBaseline(providerId)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to restore built-in plugin baseline", error)
+                finishOperationFailure(R.string.asr_plugin_market_restore_failed)
+                return@launch
+            }
+            if (!restored) {
+                finishOperationFailure(R.string.asr_plugin_market_restore_unavailable)
+                return@launch
+            }
+            refreshRepositoryRegistry(app, "market restore")
+            reloadCardsForCurrentCatalog()
+            finishOperationSuccess(
+                titleRes = R.string.asr_plugin_market_restore_success_title,
+                messageRes = R.string.asr_plugin_market_restore_success_message,
+                formatArgs = listOf(providerId.value)
+            )
+        }
+    }
+
+    fun deleteUserPlugin(
+        providerId: ProviderId,
+        deleteModelWeights: Boolean = false,
+        deleteConfig: Boolean = false
+    ) {
+        if (_operationState.value.busy != null) return
+        deleteBlockReason(providerId)?.let { block ->
+            showStandaloneNotice(
+                titleRes = R.string.asr_plugin_market_delete_blocked_title,
+                messageRes = block.marketMessageRes()
+            )
+            return
+        }
+        if (!startOperation(AsrPluginMarketBusy.DELETING, providerId)) return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val outcome = try {
+                withContext(Dispatchers.IO) {
+                    val entry = pluginRepository.findPlugin(providerId)
+                    if (entry == null ||
+                        entry.source != ProviderSource.JS_USER ||
+                        entry.hasBuiltinBaseline
+                    ) {
+                        MarketDeleteOutcome(deleted = false, deletedWeights = false)
+                    } else {
+                        val localSpec = entry.manifest.localSherpa
+                            ?: AsrProviderRegistry.descriptorFor(providerId)?.localSherpaSpec
+                        val specToClear = if (deleteModelWeights) localSpec else null
+                        val removed = pluginRepository.deleteUserPlugin(providerId)
+                        if (removed && specToClear != null) {
+                            runCatching {
+                                AsrLocalVendorLifecycles.unload(providerId)
+                                GenericLocalModelResolver.clearAllInstalled(app, specToClear)
+                            }.onFailure { error ->
+                                Log.w(TAG, "Failed to delete local plugin model weights", error)
+                            }
+                        }
+                        if (removed && deleteConfig) {
+                            runCatching {
+                                ProviderConfigStore(app).delete(providerId)
+                            }.onFailure { error ->
+                                Log.w(TAG, "Failed to delete provider config after market plugin removal", error)
+                            }
+                        }
+                        MarketDeleteOutcome(
+                            deleted = removed,
+                            deletedWeights = removed && specToClear != null
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to delete market plugin", error)
+                finishOperationFailure(R.string.asr_plugin_market_delete_failed)
+                return@launch
+            }
+            if (!outcome.deleted) {
+                finishOperationFailure(R.string.asr_plugin_market_delete_unavailable)
+                return@launch
+            }
+            refreshRepositoryRegistry(app, "market delete")
+            reloadCardsForCurrentCatalog()
+            finishOperationSuccess(
+                titleRes = R.string.asr_plugin_market_delete_success_title,
+                messageRes = when {
+                    outcome.deletedWeights && deleteConfig ->
+                        R.string.asr_plugin_market_delete_success_with_weights_config_cleared_message
+
+                    outcome.deletedWeights ->
+                        R.string.asr_plugin_market_delete_success_with_weights_message
+
+                    deleteConfig ->
+                        R.string.asr_plugin_market_delete_success_config_cleared_message
+
+                    else -> R.string.asr_plugin_market_delete_success_message
+                },
+                formatArgs = listOf(providerId.value)
             )
         }
     }
@@ -492,7 +611,15 @@ internal class AsrPluginMarketViewModel(
                 )
             }
         } else if (forceRefresh) {
-            _uiState.update { it.copy(isRefreshing = true, loadError = null) }
+            val hasCatalog = state.catalog != null
+            _uiState.update {
+                it.copy(
+                    selectedSourceId = source.id,
+                    isLoadingCatalog = !hasCatalog,
+                    isRefreshing = hasCatalog,
+                    loadError = null
+                )
+            }
         } else {
             val showLoading = state.catalog == null
             _uiState.update {
@@ -505,64 +632,241 @@ internal class AsrPluginMarketViewModel(
             }
         }
         val job = viewModelScope.launch {
-            val result = try {
-                repository.loadCatalog(source, forceRefresh)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w(TAG, "Failed to load market catalog", error)
-                PluginMarketLoadResult.Failure(PluginMarketLoadError.NETWORK)
-            }
-            when (result) {
-                is PluginMarketLoadResult.Failure -> {
-                    _uiState.update { current ->
-                        if (current.selectedSourceId != source.id) {
-                            current
-                        } else {
-                            current.copy(
-                                isLoadingCatalog = false,
-                                isRefreshing = false,
-                                loadError = result.error
-                            )
-                        }
-                    }
-                }
-
-                is PluginMarketLoadResult.Success -> {
-                    val installed = try {
-                        withContext(Dispatchers.IO) { loadInstalledVersions() }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Failed to read installed plugin versions", error)
-                        emptyMap()
-                    }
-                    val cards = result.catalog.plugins.map { item ->
-                        val installedVersion = installed[item.id]
-                        PluginMarketCardItem(
-                            item = item,
-                            status = computeCardStatus(item, installedVersion),
-                            installedVersion = installedVersion
+            if (!forceRefresh) {
+                val initial = loadCatalogSafely(source, forceRefresh = false)
+                if (initial is PluginMarketLoadResult.Success && initial.fromCache) {
+                    applyCatalog(
+                        source = source,
+                        catalog = initial.catalog,
+                        fromCache = true,
+                        refreshing = true
+                    )
+                    val refreshed = loadCatalogSafely(source, forceRefresh = true)
+                    when (refreshed) {
+                        is PluginMarketLoadResult.Success -> applyCatalog(
+                            source = source,
+                            catalog = refreshed.catalog,
+                            fromCache = false,
+                            refreshing = false
                         )
+
+                        is PluginMarketLoadResult.Failure ->
+                            handleCatalogLoadFailure(source, refreshed.error)
                     }
-                    _uiState.update { current ->
-                        if (current.selectedSourceId != source.id) {
-                            current
-                        } else {
-                            current.copy(
-                                catalog = result.catalog,
-                                items = cards,
-                                isLoadingCatalog = false,
-                                isRefreshing = false,
-                                catalogFromCache = result.fromCache,
-                                loadError = null
-                            )
-                        }
-                    }
+                    return@launch
                 }
+                when (initial) {
+                    is PluginMarketLoadResult.Success -> applyCatalog(
+                        source = source,
+                        catalog = initial.catalog,
+                        fromCache = false,
+                        refreshing = false
+                    )
+
+                    is PluginMarketLoadResult.Failure ->
+                        handleCatalogLoadFailure(source, initial.error)
+                }
+                return@launch
+            }
+            val result = loadCatalogSafely(source, forceRefresh = true)
+            when (result) {
+                is PluginMarketLoadResult.Success -> applyCatalog(
+                    source = source,
+                    catalog = result.catalog,
+                    fromCache = false,
+                    refreshing = false
+                )
+
+                is PluginMarketLoadResult.Failure ->
+                    handleCatalogLoadFailure(source, result.error)
             }
         }
         loadCatalogJob = job
+    }
+
+    private suspend fun loadCatalogSafely(
+        source: PluginMarketSource,
+        forceRefresh: Boolean
+    ): PluginMarketLoadResult = try {
+        repository.loadCatalog(source, forceRefresh)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w(TAG, "Failed to load market catalog", error)
+        PluginMarketLoadResult.Failure(PluginMarketLoadError.NETWORK)
+    }
+
+    private suspend fun applyCatalog(
+        source: PluginMarketSource,
+        catalog: PluginMarketCatalog,
+        fromCache: Boolean,
+        refreshing: Boolean
+    ) {
+        val cards = buildCards(catalog)
+        _uiState.update { current ->
+            if (current.selectedSourceId != source.id) {
+                current
+            } else {
+                current.copy(
+                    catalog = catalog,
+                    items = cards,
+                    isLoadingCatalog = false,
+                    isRefreshing = refreshing,
+                    catalogFromCache = fromCache,
+                    loadError = null
+                )
+            }
+        }
+    }
+
+    private fun handleCatalogLoadFailure(
+        source: PluginMarketSource,
+        error: PluginMarketLoadError
+    ) {
+        _uiState.update { current ->
+            if (current.selectedSourceId != source.id) {
+                current
+            } else {
+                current.copy(
+                    isLoadingCatalog = false,
+                    isRefreshing = false,
+                    loadError = error
+                )
+            }
+        }
+    }
+
+    private suspend fun reloadCardsForCurrentCatalog() {
+        val catalog = _uiState.value.catalog ?: return
+        val cards = try {
+            buildCards(catalog)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to refresh market cards", error)
+            return
+        }
+        _uiState.update { current ->
+            if (current.catalog != catalog) {
+                current
+            } else {
+                current.copy(items = cards)
+            }
+        }
+    }
+
+    private suspend fun buildCards(catalog: PluginMarketCatalog): List<PluginMarketCardItem> = withContext(Dispatchers.IO) {
+        val installed = try {
+            loadInstalledInfo()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to read installed plugin metadata", error)
+            emptyMap()
+        }
+        sortCards(
+            catalog.plugins.map { item ->
+                val info = installed[item.id]
+                PluginMarketCardItem(
+                    item = item,
+                    status = computeCardStatus(item, info?.version),
+                    installedVersion = info?.version,
+                    installedState = info?.state ?: PluginMarketInstalledState.NOT_INSTALLED,
+                    localModelSizeMb = info?.localModelSizeMb
+                )
+            }
+        )
+    }
+
+    private fun sortCards(cards: List<PluginMarketCardItem>): List<PluginMarketCardItem> {
+        val context = getApplication<Application>()
+        return cards.sortedWith(
+            compareBy<PluginMarketCardItem> { statusPriority(it.status) }
+                .thenBy { card ->
+                    card.item.name.resolveText(context).trim()
+                        .ifEmpty { card.item.id.value }
+                        .lowercase(Locale.ROOT)
+                }
+                .thenBy { it.item.id.value }
+        )
+    }
+
+    private fun statusPriority(status: PluginMarketCardStatus): Int = when (status) {
+        PluginMarketCardStatus.UPDATE -> 0
+        PluginMarketCardStatus.INSTALL -> 1
+        PluginMarketCardStatus.INSTALLED -> 2
+        PluginMarketCardStatus.REQUIRES_APP_UPDATE -> 3
+    }
+
+    private fun loadInstalledInfo(): Map<ProviderId, PluginMarketInstalledInfo> {
+        val context = getApplication<Application>()
+        val result = LinkedHashMap<ProviderId, PluginMarketInstalledInfo>()
+        val entries = try {
+            pluginRepository.listPlugins()
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to list installed plugin metadata", error)
+            emptyList()
+        }
+        entries.forEach { entry ->
+            val state = when {
+                entry.source != ProviderSource.JS_USER -> PluginMarketInstalledState.BUILTIN
+                entry.hasBuiltinBaseline -> PluginMarketInstalledState.USER_OVERRIDE_BUILTIN
+                else -> PluginMarketInstalledState.USER_PLUGIN
+            }
+            val localSpec = entry.manifest.localSherpa
+                ?: AsrProviderRegistry.descriptorFor(entry.providerId)?.localSherpaSpec
+            result[entry.providerId] = PluginMarketInstalledInfo(
+                version = entry.version,
+                state = state,
+                localModelSizeMb = localSpec?.let {
+                    resolveLocalModelMeta(context, entry.providerId, it)
+                }?.sizeMb
+            )
+        }
+        AsrProviderRegistry.descriptors.forEach { descriptor ->
+            if (!result.containsKey(descriptor.id) &&
+                descriptor.source != ProviderSource.JS_USER
+            ) {
+                val localSpec = descriptor.localSherpaSpec
+                result[descriptor.id] = PluginMarketInstalledInfo(
+                    version = descriptor.version,
+                    state = PluginMarketInstalledState.BUILTIN,
+                    localModelSizeMb = localSpec?.let {
+                        resolveLocalModelMeta(context, descriptor.id, it)
+                    }?.sizeMb
+                )
+            }
+        }
+        return result
+    }
+
+    private fun resolveLocalModelMeta(
+        context: Context,
+        providerId: ProviderId,
+        spec: LocalSherpaSpec
+    ): LocalModelMeta {
+        val check = runCatching {
+            val values = LocalSherpaConfig.loadActiveValues(context, providerId)
+            localSherpaModelStatus(context, spec, values)
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to read local model status for market plugin", error)
+        }.getOrNull()
+        val sizeMb = (check as? LocalModelCheck.Ready)
+            ?.value
+            ?.variant
+            ?.estimatedSizeMb
+            ?.toInt()
+        return LocalModelMeta(sizeMb = sizeMb)
+    }
+
+    private suspend fun refreshRepositoryRegistry(context: Context, reason: String) {
+        try {
+            JsPluginProviderRegistrar.refreshFromRepository(context)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to refresh plugin registry after $reason", error)
+        }
     }
 
     private fun clearCatalogState() {
@@ -578,23 +882,6 @@ internal class AsrPluginMarketViewModel(
                 loadError = null
             )
         }
-    }
-
-    private fun loadInstalledVersions(): Map<ProviderId, String> {
-        val result = LinkedHashMap<ProviderId, String>()
-        try {
-            pluginRepository.listPlugins().forEach { entry ->
-                result[entry.providerId] = entry.version
-            }
-        } catch (error: Exception) {
-            Log.w(TAG, "Failed to list installed plugin metadata", error)
-        }
-        AsrProviderRegistry.descriptors.forEach { descriptor ->
-            if (!result.containsKey(descriptor.id)) {
-                result[descriptor.id] = descriptor.version
-            }
-        }
-        return result
     }
 
     private fun computeCardStatus(
@@ -659,6 +946,15 @@ internal class AsrPluginMarketViewModel(
                 pendingInstall = null,
                 notice = notice
             )
+        }
+    }
+
+    private fun showStandaloneNotice(
+        @StringRes titleRes: Int,
+        @StringRes messageRes: Int
+    ) {
+        _operationState.update {
+            it.copy(notice = nextNotice(titleRes = titleRes, messageRes = messageRes))
         }
     }
 

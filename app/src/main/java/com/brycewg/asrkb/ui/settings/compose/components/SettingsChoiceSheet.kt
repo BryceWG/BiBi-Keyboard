@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -24,14 +25,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -319,29 +321,37 @@ internal fun SettingsChoiceItemRow(
                     onClick = onClick
                 )
             ) { itemModifier ->
-                ListItem(
-                    modifier = itemModifier,
-                    headlineContent = { ChoiceTitle(item = item, uiMode = uiMode, selected = selected) },
-                    supportingContent = item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
-                        { ChoiceTags(tags = tags) }
-                    },
-                    trailingContent = {
-                        RadioButton(
-                            selected = selected,
-                            onClick = null
-                        )
-                    },
-                    overlineContent = null,
-                    leadingContent = item.leadingIcon?.let { leadingIcon ->
-                        { leadingIcon(BibiUiMode.Material) }
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        supportingColor = MaterialTheme.colorScheme.outline
-                    ),
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                )
+                Row(
+                    modifier = itemModifier
+                        .fillMaxWidth()
+                        .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item.leadingIcon?.let { leadingIcon ->
+                        leadingIcon(BibiUiMode.Material)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides MaterialTheme.colorScheme.onSurface
+                            ) {
+                                ChoiceTitle(item = item, uiMode = uiMode, selected = selected)
+                            }
+                        }
+                        item.tags.takeIf { it.isNotEmpty() }?.let { tags ->
+                            ChoiceTags(tags = tags)
+                        }
+                    }
+                    RadioButton(
+                        selected = selected,
+                        onClick = null
+                    )
+                }
             }
         }
 
