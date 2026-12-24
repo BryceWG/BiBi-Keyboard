@@ -165,6 +165,7 @@ internal fun AsrVendorDescriptor.toProviderDescriptor(
         id = resolvedId,
         legacyIds = legacyIds ?: this.legacyIds,
         displayName = displayName ?: LocalizedText.fromStringRes(displayNameResId),
+        releaseNotes = null,
         icon = icon,
         version = LEGACY_PROVIDER_VERSION,
         source = source,

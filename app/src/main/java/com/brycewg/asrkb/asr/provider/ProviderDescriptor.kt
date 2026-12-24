@@ -33,6 +33,7 @@ internal data class ProviderDescriptor(
     val legacyIds: Set<String> = emptySet(),
     val displayName: LocalizedText,
     val description: LocalizedText? = null,
+    val releaseNotes: LocalizedText? = null,
     val icon: PluginIconSpec? = null,
     val version: String,
     val source: ProviderSource,

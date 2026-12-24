@@ -43,6 +43,7 @@ LOCK_SCHEMA_VERSION = 1
 PLUGIN_API_VERSION = 1
 PLUGIN_SOURCE_MAX_BYTES = 2 * 1024 * 1024
 PLUGIN_ICON_URL_MAX_LENGTH = 2048
+PLUGIN_RELEASE_NOTES_MAX_CHARS = 1000
 
 PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
 SEMVER_RE = re.compile(
@@ -341,6 +342,18 @@ def _validate_localized(value: Any, path: str, require_visible: bool) -> None:
             _fail(path, "localized text language key must not be blank")
         if type(item) is not str:
             _fail(f"{path}.translations", "must be a string")
+
+
+def _validate_localized_release_notes(value: Any, path: str) -> None:
+    _validate_localized(value, path, True)
+    entries = [(path, value)] if type(value) is str else list(value.items())
+    for key, item in entries:
+        item_path = path if key == path else f"{path}.{key}"
+        trimmed = item.strip()
+        if trimmed == "":
+            _fail(item_path, "must not be blank")
+        if len(trimmed) > PLUGIN_RELEASE_NOTES_MAX_CHARS:
+            _fail(item_path, f"must be at most {PLUGIN_RELEASE_NOTES_MAX_CHARS} characters")
 
 
 def _allowed_domain_error(raw: Any) -> str | None:
@@ -696,6 +709,8 @@ def validate_manifest(manifest: Any, label: str = "manifest") -> tuple[str, str]
     _validate_localized(_required(manifest, "name", f"{root}.name"), f"{root}.name", True)
     if "description" in manifest:
         _validate_localized(manifest["description"], f"{root}.description", False)
+    if "releaseNotes" in manifest:
+        _validate_localized_release_notes(manifest["releaseNotes"], f"{root}.releaseNotes")
     if "author" in manifest and type(manifest["author"]) is not str:
         _fail(f"{root}.author", "must be a string")
     if "homepage" in manifest and type(manifest["homepage"]) is not str:

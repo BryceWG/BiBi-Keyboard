@@ -27,7 +27,6 @@
     <string name="asr_provider_manager_invalid_link">請輸入外掛程式碼的 HTTPS 連結。</string>
     <string name="asr_provider_manager_downloading">正在下載外掛…</string>
     <string name="asr_provider_manager_download_failed">無法下載外掛程式碼。</string>
-    <string name="asr_provider_manager_download_host">下載來源：%1$s</string>
     <string name="asr_provider_manager_check_update">檢查更新</string>
     <string name="asr_provider_manager_check_all_updates">檢查所有外掛更新</string>
     <string name="asr_provider_manager_checking_all_updates">正在檢查外掛更新…</string>
@@ -53,9 +52,13 @@
     <string name="asr_provider_manager_install_conflict">此外掛 ID 與現有供應商衝突，無法安裝。</string>
     <string name="asr_provider_manager_install_save_failed">儲存外掛失敗，請重試。</string>
     <string name="asr_provider_manager_install_confirm_title">確認安裝外掛？</string>
-    <string name="asr_provider_manager_install_confirm_name">名稱：%1$s</string>
     <string name="asr_provider_manager_install_confirm_id">ID：%1$s</string>
     <string name="asr_provider_manager_install_confirm_version">版本：%1$s</string>
+    <string name="asr_provider_manager_install_release_notes_title">更新說明</string>
+    <string name="asr_provider_manager_install_section_source_permissions">來源與權限</string>
+    <string name="asr_provider_manager_install_label_download_source">下載來源</string>
+    <string name="asr_provider_manager_install_label_allowed_domains">允許存取的網域</string>
+    <string name="asr_provider_manager_install_label_custom_endpoint">自訂端點</string>
     <string name="asr_provider_manager_install_confirm_domains">網域許可：%1$s</string>
     <string name="asr_provider_manager_install_domains_none">無</string>
     <string name="asr_provider_manager_install_confirm_saved_endpoint">已儲存的自訂端點：%1$s</string>
@@ -119,7 +122,7 @@
     <string name="asr_provider_manager_badge_backup">已啟用備用</string>
     <string name="asr_provider_manager_badge_user_version">使用者版本</string>
     <string name="asr_provider_manager_domains_meta">網域：%1$s</string>
-    <string name="asr_provider_manager_permission_changes_title">權限與來源變更：</string>
+    <string name="asr_provider_manager_install_section_permission_changes">權限變更</string>
     <string name="asr_provider_manager_permission_new_domains">新增允許網域：%1$s</string>
     <string name="asr_provider_manager_permission_endpoint_newly_allowed">已儲存的自訂端點主機：新允許（先前不允許）</string>
     <string name="asr_provider_manager_permission_credentials_added">新增敏感憑證欄位：%1$s</string>

@@ -51,6 +51,7 @@
     <string name="asr_plugin_market_details_version_market">إصدار السوق: v%1$s</string>
     <string name="asr_plugin_market_details_version_installed">الإصدار المثبت: v%1$s</string>
     <string name="asr_plugin_market_details_version_not_installed">غير مثبت</string>
+    <string name="asr_plugin_market_details_release_notes">ما الجديد</string>
     <string name="asr_plugin_market_details_tags">الوسوم</string>
     <string name="asr_plugin_market_details_capabilities">القدرات</string>
     <string name="asr_plugin_market_details_capabilities_none">لا شيء</string>

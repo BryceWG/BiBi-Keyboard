@@ -27,7 +27,6 @@
     <string name="asr_provider_manager_invalid_link">أدخل رابط HTTPS لملف المكوّن الإضافي.</string>
     <string name="asr_provider_manager_downloading">جارٍ تنزيل المكوّن الإضافي…</string>
     <string name="asr_provider_manager_download_failed">تعذّر تنزيل ملف المكوّن الإضافي.</string>
-    <string name="asr_provider_manager_download_host">مصدر التنزيل: %1$s</string>
     <string name="asr_provider_manager_check_update">التحقق من التحديث</string>
     <string name="asr_provider_manager_check_all_updates">التحقق من تحديثات كل المكوّنات الإضافية</string>
     <string name="asr_provider_manager_checking_all_updates">جارٍ التحقق من تحديثات المكوّنات الإضافية…</string>
@@ -53,9 +52,13 @@
     <string name="asr_provider_manager_install_conflict">يتعارض معرّف الإضافة هذا مع مزوّد موجود ولا يمكن تثبيته.</string>
     <string name="asr_provider_manager_install_save_failed">تعذّر حفظ الإضافة. حاول مرة أخرى.</string>
     <string name="asr_provider_manager_install_confirm_title">تثبيت الإضافة؟</string>
-    <string name="asr_provider_manager_install_confirm_name">الاسم: %1$s</string>
     <string name="asr_provider_manager_install_confirm_id">المعرّف: %1$s</string>
     <string name="asr_provider_manager_install_confirm_version">الإصدار: %1$s</string>
+    <string name="asr_provider_manager_install_release_notes_title">ما الجديد</string>
+    <string name="asr_provider_manager_install_section_source_permissions">المصدر والأذونات</string>
+    <string name="asr_provider_manager_install_label_download_source">مصدر التنزيل</string>
+    <string name="asr_provider_manager_install_label_allowed_domains">النطاقات المسموح بها</string>
+    <string name="asr_provider_manager_install_label_custom_endpoint">نقاط النهاية المخصّصة</string>
     <string name="asr_provider_manager_install_confirm_domains">النطاقات المسموح بها: %1$s</string>
     <string name="asr_provider_manager_install_domains_none">لا شيء</string>
     <string name="asr_provider_manager_install_confirm_saved_endpoint">مضيفات نقاط النهاية المخصّصة المحفوظة: %1$s</string>
@@ -119,7 +122,7 @@
     <string name="asr_provider_manager_badge_backup">احتياطي مفعّل</string>
     <string name="asr_provider_manager_badge_user_version">إصدار المستخدم</string>
     <string name="asr_provider_manager_domains_meta">النطاقات: %1$s</string>
-    <string name="asr_provider_manager_permission_changes_title">تغييرات الأذونات والمصدر:</string>
+    <string name="asr_provider_manager_install_section_permission_changes">تغييرات الأذونات</string>
     <string name="asr_provider_manager_permission_new_domains">النطاقات المسموح بها المضافة حديثًا: %1$s</string>
     <string name="asr_provider_manager_permission_endpoint_newly_allowed">مضيفات نقاط النهاية المخصصة المحفوظة: مسموح بها حديثًا (لم تكن مسموحًا بها سابقًا)</string>
     <string name="asr_provider_manager_permission_credentials_added">حقول بيانات الاعتماد الحساسة الجديدة: %1$s</string>

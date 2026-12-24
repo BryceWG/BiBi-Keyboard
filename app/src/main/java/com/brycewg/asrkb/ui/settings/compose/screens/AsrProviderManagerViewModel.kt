@@ -121,6 +121,7 @@ internal data class AsrProviderManagerItem(
     val providerId: ProviderId,
     val displayName: LocalizedText,
     val description: LocalizedText?,
+    val releaseNotes: LocalizedText? = null,
     val icon: PluginIconSpec? = null,
     val version: String,
     val source: ProviderSource,
@@ -144,6 +145,9 @@ internal data class AsrProviderManagerPendingInstall(
     val providerId: ProviderId,
     val displayName: LocalizedText,
     val version: String,
+    val releaseNotes: LocalizedText? = null,
+    val icon: PluginIconSpec? = null,
+    val isLocal: Boolean = false,
     val allowedDomains: Set<String>,
     val allowUserConfiguredEndpointHost: Boolean,
     val downloadHost: String? = null,
@@ -908,6 +912,7 @@ internal class AsrProviderManagerViewModel(
                 providerId = id,
                 displayName = displayName,
                 description = description,
+                releaseNotes = releaseNotes,
                 icon = icon,
                 version = version,
                 source = source,
@@ -952,6 +957,7 @@ internal class AsrProviderManagerViewModel(
                 providerId = providerId,
                 displayName = manifest.name,
                 description = manifest.description,
+                releaseNotes = manifest.releaseNotes ?: descriptor?.releaseNotes,
                 icon = manifest.icon ?: descriptor?.icon,
                 version = version,
                 source = source,
@@ -997,11 +1003,19 @@ internal class AsrProviderManagerViewModel(
 
 internal fun PluginInstallCandidate.toProviderManagerPendingInstall(
     downloadHost: String?,
-    installed: PluginScriptEntry?
+    installed: PluginScriptEntry?,
+    fallbackIcon: PluginIconSpec? = null
 ): AsrProviderManagerPendingInstall = AsrProviderManagerPendingInstall(
     providerId = providerId,
     displayName = manifest.name,
     version = version,
+    releaseNotes = manifest.releaseNotes,
+    icon = manifest.icon
+        ?: fallbackIcon
+        ?: installed?.manifest?.icon
+        ?: AsrProviderRegistry.descriptorFor(providerId)?.icon
+        ?: AsrProviderRegistry.builtinBaselineFor(providerId)?.descriptor?.icon,
+    isLocal = manifest.isLocal,
     allowedDomains = manifest.allowedDomains,
     allowUserConfiguredEndpointHost = manifest.allowUserConfiguredEndpointHost,
     downloadHost = downloadHost,

@@ -51,6 +51,7 @@
     <string name="asr_plugin_market_details_version_market">市場版本：v%1$s</string>
     <string name="asr_plugin_market_details_version_installed">已安裝版本：v%1$s</string>
     <string name="asr_plugin_market_details_version_not_installed">未安裝</string>
+    <string name="asr_plugin_market_details_release_notes">更新說明</string>
     <string name="asr_plugin_market_details_tags">標籤</string>
     <string name="asr_plugin_market_details_capabilities">能力</string>
     <string name="asr_plugin_market_details_capabilities_none">無</string>

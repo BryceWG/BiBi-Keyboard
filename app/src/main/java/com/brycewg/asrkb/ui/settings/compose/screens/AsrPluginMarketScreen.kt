@@ -997,6 +997,7 @@ private fun MarketPluginPreviewDialog(
         idText = stringResource(R.string.asr_plugin_market_details_id, item.id.value),
         metaLines = metaLines,
         description = item.description?.resolveLocalizedText(context)?.trim()?.takeIf { it.isNotEmpty() },
+        releaseNotes = item.releaseNotes?.resolveLocalizedText(context)?.trim()?.takeIf { it.isNotEmpty() },
         tags = rawVendorTagsToChoiceTags(context, item.tags),
         capabilities = capabilityChoiceTagsFromStrings(context, item.capabilities),
         showCapabilitiesSection = true,

@@ -14,6 +14,7 @@ import okhttp3.HttpUrl
 
 internal const val PLUGIN_MARKET_SCHEMA_VERSION = 1
 internal const val MAX_PLUGIN_MARKET_URL_LENGTH = 2048
+private const val MAX_MARKET_RELEASE_NOTES_LENGTH = 1000
 
 private val MARKET_STRICT_JSON = Json { isLenient = false }
 private val MARKET_SHA256_REGEX = Regex("^[0-9a-f]{64}$")
@@ -42,6 +43,7 @@ internal data class PluginMarketItem(
     val runtime: String,
     val name: LocalizedText,
     val description: LocalizedText? = null,
+    val releaseNotes: LocalizedText? = null,
     val author: String? = null,
     val tags: List<String> = emptyList(),
     val capabilities: List<String> = emptyList(),
@@ -134,6 +136,7 @@ private fun decodeMarketItem(element: JsonElement, indexUrl: HttpUrl): PluginMar
     val description = obj["description"]?.let {
         decodeMarketLocalizedText(it, requireVisible = false)
     }
+    val releaseNotes = obj["releaseNotes"]?.let(::decodeMarketReleaseNotes)
     val author = obj.optionalString("author")
     val tags = obj.decodeStringList("tags")
     val capabilities = obj.decodeStringList("capabilities")
@@ -162,6 +165,7 @@ private fun decodeMarketItem(element: JsonElement, indexUrl: HttpUrl): PluginMar
         runtime = runtime,
         name = name,
         description = description,
+        releaseNotes = releaseNotes,
         author = author,
         tags = tags,
         capabilities = capabilities,
@@ -219,6 +223,18 @@ private fun decodeMarketLocalizedText(
         translations[lang] = value.content
     }
     return LocalizedText(default = default, translations = translations)
+}
+
+private fun decodeMarketReleaseNotes(element: JsonElement): LocalizedText? {
+    val localized = decodeMarketLocalizedText(element, requireVisible = true) ?: return null
+    if (!isValidMarketReleaseNotesText(localized.default)) return null
+    if (localized.translations.values.any { !isValidMarketReleaseNotesText(it) }) return null
+    return localized
+}
+
+private fun isValidMarketReleaseNotesText(value: String): Boolean {
+    val trimmed = value.trim()
+    return trimmed.isNotEmpty() && trimmed.length <= MAX_MARKET_RELEASE_NOTES_LENGTH
 }
 
 private fun resolveMarketUrl(rawValue: String, indexUrl: HttpUrl): HttpUrl? {

@@ -22,7 +22,6 @@ import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryException
 import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.plugin.provider.toJsProviderDescriptor
 import com.brycewg.asrkb.asr.plugin.resolveAsrPluginTrialConfigGuard
-import com.brycewg.asrkb.asr.plugin.sensitiveCredentialFieldKeys
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.LegacyVendorIdMapper
 import com.brycewg.asrkb.asr.provider.LocalizedText
@@ -873,19 +872,9 @@ internal class AsrPluginEditorViewModel(
 
     private fun PluginInstallCandidate.toPendingInstall(
         installed: PluginScriptEntry?
-    ): AsrProviderManagerPendingInstall = AsrProviderManagerPendingInstall(
-        providerId = providerId,
-        displayName = manifest.name,
-        version = version,
-        allowedDomains = manifest.allowedDomains,
-        allowUserConfiguredEndpointHost = manifest.allowUserConfiguredEndpointHost,
-        installedVersion = installed?.version,
-        previousAllowedDomains = installed?.manifest?.allowedDomains.orEmpty(),
-        previousAllowUserConfiguredEndpointHost = installed?.manifest?.allowUserConfiguredEndpointHost == true,
-        credentialFieldKeys = manifest.sensitiveCredentialFieldKeys(),
-        previousCredentialFieldKeys = installed?.manifest?.sensitiveCredentialFieldKeys().orEmpty(),
-        previousUpdateUrl = previousUpdateUrl ?: installed?.updateUrl,
-        declaredUpdateUrl = declaredUpdateUrl
+    ): AsrProviderManagerPendingInstall = toProviderManagerPendingInstall(
+        downloadHost = null,
+        installed = installed
     )
 
     private fun formatValidationFailure(

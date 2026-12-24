@@ -27,7 +27,6 @@
     <string name="asr_provider_manager_invalid_link">Enter an HTTPS link to the plugin script.</string>
     <string name="asr_provider_manager_downloading">Downloading plugin…</string>
     <string name="asr_provider_manager_download_failed">Could not download the plugin script.</string>
-    <string name="asr_provider_manager_download_host">Download source: %1$s</string>
     <string name="asr_provider_manager_check_update">Check for update</string>
     <string name="asr_provider_manager_check_all_updates">Check all plugin updates</string>
     <string name="asr_provider_manager_checking_all_updates">Checking plugin updates…</string>
@@ -53,9 +52,13 @@
     <string name="asr_provider_manager_install_conflict">This plugin ID conflicts with an existing provider and can’t be installed.</string>
     <string name="asr_provider_manager_install_save_failed">Couldn’t save the plugin. Try again.</string>
     <string name="asr_provider_manager_install_confirm_title">Install plugin?</string>
-    <string name="asr_provider_manager_install_confirm_name">Name: %1$s</string>
     <string name="asr_provider_manager_install_confirm_id">ID: %1$s</string>
     <string name="asr_provider_manager_install_confirm_version">Version: %1$s</string>
+    <string name="asr_provider_manager_install_release_notes_title">What’s new</string>
+    <string name="asr_provider_manager_install_section_source_permissions">Source &amp; permissions</string>
+    <string name="asr_provider_manager_install_label_download_source">Download source</string>
+    <string name="asr_provider_manager_install_label_allowed_domains">Allowed domains</string>
+    <string name="asr_provider_manager_install_label_custom_endpoint">Custom endpoint hosts</string>
     <string name="asr_provider_manager_install_confirm_domains">Allowed domains: %1$s</string>
     <string name="asr_provider_manager_install_domains_none">None</string>
     <string name="asr_provider_manager_install_confirm_saved_endpoint">Saved custom endpoint hosts: %1$s</string>
@@ -119,7 +122,7 @@
     <string name="asr_provider_manager_badge_backup">Enabled backup</string>
     <string name="asr_provider_manager_badge_user_version">User version</string>
     <string name="asr_provider_manager_domains_meta">Domains: %1$s</string>
-    <string name="asr_provider_manager_permission_changes_title">Permission and source changes:</string>
+    <string name="asr_provider_manager_install_section_permission_changes">Permission changes</string>
     <string name="asr_provider_manager_permission_new_domains">Newly added allowed domains: %1$s</string>
     <string name="asr_provider_manager_permission_endpoint_newly_allowed">Saved custom endpoint hosts: newly allowed (previously not allowed)</string>
     <string name="asr_provider_manager_permission_credentials_added">New sensitive credential fields: %1$s</string>

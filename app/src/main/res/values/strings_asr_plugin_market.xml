@@ -51,6 +51,7 @@
     <string name="asr_plugin_market_details_version_market">Market version: v%1$s</string>
     <string name="asr_plugin_market_details_version_installed">Installed version: v%1$s</string>
     <string name="asr_plugin_market_details_version_not_installed">Not installed</string>
+    <string name="asr_plugin_market_details_release_notes">What’s new</string>
     <string name="asr_plugin_market_details_tags">Tags</string>
     <string name="asr_plugin_market_details_capabilities">Capabilities</string>
     <string name="asr_plugin_market_details_capabilities_none">None</string>

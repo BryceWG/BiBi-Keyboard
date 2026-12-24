@@ -51,6 +51,7 @@
     <string name="asr_plugin_market_details_version_market">マーケット版：v%1$s</string>
     <string name="asr_plugin_market_details_version_installed">インストール済みのバージョン：v%1$s</string>
     <string name="asr_plugin_market_details_version_not_installed">未インストール</string>
+    <string name="asr_plugin_market_details_release_notes">更新内容</string>
     <string name="asr_plugin_market_details_tags">タグ</string>
     <string name="asr_plugin_market_details_capabilities">機能</string>
     <string name="asr_plugin_market_details_capabilities_none">なし</string>

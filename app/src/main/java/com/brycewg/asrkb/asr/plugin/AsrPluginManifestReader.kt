@@ -44,6 +44,7 @@ private const val MANIFEST_EVALUATION_TIMEOUT_MILLIS = 500L
 private const val MANIFEST_STREAM_FRAME_MIN_MS = 40
 private const val MANIFEST_STREAM_FRAME_MAX_MS = 500
 private const val MAX_PLUGIN_ICON_URL_LENGTH = 2048
+private const val MAX_PLUGIN_RELEASE_NOTES_LENGTH = 1000
 
 private val STRICT_JSON = Json { isLenient = false }
 
@@ -249,6 +250,10 @@ private fun decodeManifestObject(obj: JsonObject): AsrPluginManifest {
     val description = obj["description"]?.let {
         decodeLocalizedText(it, childPath(root, "description"), requireVisible = false)
     }
+    val releaseNotesPath = childPath(root, "releaseNotes")
+    val releaseNotes = obj["releaseNotes"]?.let {
+        decodeLocalizedReleaseNotes(it, releaseNotesPath)
+    }
     val iconPath = childPath(root, "icon")
     val icon = obj["icon"]?.let { element ->
         decodePluginIcon(element, iconPath)
@@ -396,6 +401,7 @@ private fun decodeManifestObject(obj: JsonObject): AsrPluginManifest {
         legacyIds = legacyIds,
         name = name,
         description = description,
+        releaseNotes = releaseNotes,
         icon = icon,
         author = author,
         homepage = homepage,
@@ -1078,6 +1084,29 @@ private fun decodeLocalizedText(
         translationIndex++
     }
     return LocalizedText(default = default, translations = translations)
+}
+
+private fun decodeLocalizedReleaseNotes(
+    element: JsonElement,
+    path: String
+): LocalizedText {
+    val localized = decodeLocalizedText(element, path, requireVisible = true)
+    val defaultPath = if (element is JsonObject) childPath(path, "default") else path
+    validateReleaseNotesText(localized.default, defaultPath)
+    localized.translations.forEach { (lang, value) ->
+        validateReleaseNotesText(value, childPath(path, lang))
+    }
+    return localized
+}
+
+private fun validateReleaseNotesText(value: String, path: String) {
+    val trimmed = value.trim()
+    if (trimmed.isEmpty()) {
+        failManifest(path, "must not be blank")
+    }
+    if (trimmed.length > MAX_PLUGIN_RELEASE_NOTES_LENGTH) {
+        failManifest(path, "must be at most $MAX_PLUGIN_RELEASE_NOTES_LENGTH characters")
+    }
 }
 
 private fun decodeConfigValue(element: JsonElement, path: String): ConfigValue {

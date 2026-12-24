@@ -129,6 +129,7 @@ internal data class AsrPluginManifest(
     val legacyIds: List<ProviderId> = emptyList(),
     val name: LocalizedText,
     val description: LocalizedText? = null,
+    val releaseNotes: LocalizedText? = null,
     val icon: PluginIconSpec? = null,
     val author: String? = null,
     val homepage: String? = null,
@@ -149,6 +150,11 @@ internal data class AsrPluginManifest(
     val hotwordSync: HotwordSyncSpec? = null,
     val localSherpa: LocalSherpaSpec? = null
 ) {
+    val isLocal: Boolean
+        get() = runtime == AsrPluginRuntime.LOCAL_SHERPA ||
+            localSherpa != null ||
+            ProviderCapability.LOCAL in capabilities
+
     val audioEncodingSpec: AudioEncodingSpec
         get() = AudioEncodingSpec(
             batchFormat = batchAudioFormat,

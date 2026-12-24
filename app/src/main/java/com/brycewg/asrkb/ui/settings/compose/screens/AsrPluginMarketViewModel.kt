@@ -389,7 +389,11 @@ internal class AsrPluginMarketViewModel(
                 return@launch
             }
             val (candidate, installed) = prepared
-            val pending = candidate.toProviderManagerPendingInstall(item.scriptUrl.host, installed)
+            val pending = candidate.toProviderManagerPendingInstall(
+                downloadHost = item.scriptUrl.host,
+                installed = installed,
+                fallbackIcon = item.icon
+            )
             pendingCandidate = PendingMarketInstall(
                 candidate = candidate,
                 updateUrl = item.scriptUrl,

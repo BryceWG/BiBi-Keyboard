@@ -27,7 +27,6 @@
     <string name="asr_provider_manager_invalid_link">プラグインスクリプトの HTTPS リンクを入力してください。</string>
     <string name="asr_provider_manager_downloading">プラグインをダウンロードしています…</string>
     <string name="asr_provider_manager_download_failed">プラグインスクリプトをダウンロードできませんでした。</string>
-    <string name="asr_provider_manager_download_host">ダウンロード元：%1$s</string>
     <string name="asr_provider_manager_check_update">更新を確認</string>
     <string name="asr_provider_manager_check_all_updates">すべてのプラグインの更新を確認</string>
     <string name="asr_provider_manager_checking_all_updates">プラグインの更新を確認しています…</string>
@@ -53,9 +52,13 @@
     <string name="asr_provider_manager_install_conflict">このプラグイン ID は既存のプロバイダーと競合するためインストールできません。</string>
     <string name="asr_provider_manager_install_save_failed">プラグインを保存できませんでした。もう一度お試しください。</string>
     <string name="asr_provider_manager_install_confirm_title">プラグインをインストールしますか？</string>
-    <string name="asr_provider_manager_install_confirm_name">名前：%1$s</string>
     <string name="asr_provider_manager_install_confirm_id">ID：%1$s</string>
     <string name="asr_provider_manager_install_confirm_version">バージョン：%1$s</string>
+    <string name="asr_provider_manager_install_release_notes_title">更新内容</string>
+    <string name="asr_provider_manager_install_section_source_permissions">取得元と権限</string>
+    <string name="asr_provider_manager_install_label_download_source">ダウンロード元</string>
+    <string name="asr_provider_manager_install_label_allowed_domains">許可ドメイン</string>
+    <string name="asr_provider_manager_install_label_custom_endpoint">カスタムエンドポイント</string>
     <string name="asr_provider_manager_install_confirm_domains">許可ドメイン：%1$s</string>
     <string name="asr_provider_manager_install_domains_none">なし</string>
     <string name="asr_provider_manager_install_confirm_saved_endpoint">保存済みカスタムエンドポイント：%1$s</string>
@@ -119,7 +122,7 @@
     <string name="asr_provider_manager_badge_backup">バックアップ有効</string>
     <string name="asr_provider_manager_badge_user_version">ユーザー版</string>
     <string name="asr_provider_manager_domains_meta">ドメイン：%1$s</string>
-    <string name="asr_provider_manager_permission_changes_title">権限と取得元の変更：</string>
+    <string name="asr_provider_manager_install_section_permission_changes">権限の変更</string>
     <string name="asr_provider_manager_permission_new_domains">追加された許可ドメイン：%1$s</string>
     <string name="asr_provider_manager_permission_endpoint_newly_allowed">保存済みのカスタムエンドポイントホスト：新たに許可（以前は不許可）</string>
     <string name="asr_provider_manager_permission_credentials_added">追加された機密認証情報フィールド：%1$s</string>

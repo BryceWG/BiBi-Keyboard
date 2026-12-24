@@ -109,8 +109,6 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsFilterChip
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsNoticeDialog
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsNoticeDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
@@ -768,142 +766,6 @@ internal fun ProviderTopBarTextAction(
 }
 
 @Composable
-internal fun ProviderManagerInstallConfirmDialog(
-    uiMode: BibiUiMode,
-    pending: AsrProviderManagerPendingInstall,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit
-) {
-    val name = pending.displayName.resolveLocalizedText().ifBlank { pending.providerId.value }
-    val domains = if (pending.allowedDomains.isEmpty()) {
-        stringResource(R.string.asr_provider_manager_install_domains_none)
-    } else {
-        pending.allowedDomains.sorted().joinToString(", ")
-    }
-    val savedEndpoint = stringResource(
-        if (pending.allowUserConfiguredEndpointHost) {
-            R.string.asr_provider_manager_install_endpoint_allowed
-        } else {
-            R.string.asr_provider_manager_install_endpoint_blocked
-        }
-    )
-    val title = stringResource(
-        if (pending.installedVersion == null) {
-            R.string.asr_provider_manager_install_confirm_title
-        } else {
-            R.string.asr_provider_manager_update_confirm_title
-        }
-    )
-    val version = if (pending.installedVersion == null) {
-        stringResource(R.string.asr_provider_manager_install_confirm_version, pending.version)
-    } else {
-        stringResource(R.string.asr_provider_manager_update_versions, pending.installedVersion, pending.version)
-    }
-    val downloadSource = pending.downloadHost?.let {
-        stringResource(R.string.asr_provider_manager_download_host, it)
-    }
-    val isOverwrite = pending.installedVersion != null
-    val permissionChangeLines = buildList {
-        if (isOverwrite) {
-            val addedDomains = (pending.allowedDomains - pending.previousAllowedDomains).sorted()
-            if (addedDomains.isNotEmpty()) {
-                add(
-                    stringResource(
-                        R.string.asr_provider_manager_permission_new_domains,
-                        addedDomains.joinToString(", ")
-                    )
-                )
-            }
-            if (!pending.previousAllowUserConfiguredEndpointHost &&
-                pending.allowUserConfiguredEndpointHost
-            ) {
-                add(stringResource(R.string.asr_provider_manager_permission_endpoint_newly_allowed))
-            }
-            val addedCredentials =
-                (pending.credentialFieldKeys - pending.previousCredentialFieldKeys).sorted()
-            if (addedCredentials.isNotEmpty()) {
-                add(
-                    stringResource(
-                        R.string.asr_provider_manager_permission_credentials_added,
-                        addedCredentials.joinToString(", ")
-                    )
-                )
-            }
-            val removedCredentials =
-                (pending.previousCredentialFieldKeys - pending.credentialFieldKeys).sorted()
-            if (removedCredentials.isNotEmpty()) {
-                add(
-                    stringResource(
-                        R.string.asr_provider_manager_permission_credentials_removed,
-                        removedCredentials.joinToString(", ")
-                    )
-                )
-            }
-        }
-        val previousUpdateUrl = pending.previousUpdateUrl
-        val declaredUpdateUrl = pending.declaredUpdateUrl
-        if (declaredUpdateUrl != null) {
-            if (previousUpdateUrl == null) {
-                add(
-                    stringResource(
-                        R.string.asr_provider_manager_permission_update_source_declared,
-                        declaredUpdateUrl.toString()
-                    )
-                )
-            } else if (declaredUpdateUrl != previousUpdateUrl) {
-                add(
-                    stringResource(
-                        R.string.asr_provider_manager_permission_update_source_changed,
-                        previousUpdateUrl.toString(),
-                        declaredUpdateUrl.toString()
-                    )
-                )
-            }
-        }
-    }
-    val paragraphs = buildList {
-        add(stringResource(R.string.asr_provider_manager_install_confirm_name, name))
-        add(stringResource(R.string.asr_provider_manager_install_confirm_id, pending.providerId.value))
-        add(version)
-        downloadSource?.let(::add)
-        add(stringResource(R.string.asr_provider_manager_install_confirm_domains, domains))
-        add(stringResource(R.string.asr_provider_manager_install_confirm_saved_endpoint, savedEndpoint))
-        if (permissionChangeLines.isNotEmpty()) {
-            add(stringResource(R.string.asr_provider_manager_permission_changes_title))
-            addAll(permissionChangeLines)
-        }
-        add(stringResource(R.string.asr_provider_manager_install_confirm_warning))
-    }
-    val confirmText = stringResource(
-        if (pending.installedVersion == null) {
-            R.string.asr_provider_manager_install_confirm_action
-        } else {
-            R.string.asr_provider_manager_update_confirm_action
-        }
-    )
-    val dismissText = stringResource(R.string.btn_cancel)
-    val confirmState = rememberUpdatedState(onConfirm)
-    val cancelState = rememberUpdatedState(onCancel)
-    val dialogState = remember(pending, title, paragraphs, confirmText, dismissText) {
-        SettingsNoticeDialogState(
-            title = title,
-            paragraphs = paragraphs,
-            dontShowAgainText = null,
-            confirmText = confirmText,
-            dismissText = dismissText,
-            onDontShowAgain = {},
-            onConfirm = { confirmState.value() },
-            onCancel = { cancelState.value() }
-        )
-    }
-    SettingsNoticeDialog(
-        state = dialogState,
-        uiMode = uiMode,
-        onDismiss = {}
-    )
-}
-
-@Composable
 private fun ProviderManagerDetailsDialog(
     uiMode: BibiUiMode,
     item: AsrProviderManagerItem,
@@ -953,6 +815,7 @@ private fun ProviderManagerDetailsDialog(
         idText = stringResource(R.string.asr_plugin_market_details_id, item.providerId.value),
         metaLines = metaLines,
         description = item.description?.resolveLocalizedText()?.trim()?.takeIf { it.isNotEmpty() },
+        releaseNotes = item.releaseNotes?.resolveLocalizedText()?.trim()?.takeIf { it.isNotEmpty() },
         tags = item.tags.toChoiceTags(context, includeRecommended = true),
         capabilities = capabilityChoiceTags(context, item.capabilities),
         showCapabilitiesSection = item.capabilities.isNotEmpty(),
