@@ -97,7 +97,13 @@ internal fun ProviderIconBadge(
             )
         } else {
             val placeholder = if (isLocal) Icons.Rounded.Memory else Icons.Rounded.Cloud
-            val iconModifier = Modifier.size(size * 0.55f)
+            // Memory 图形仅占 24dp viewport 的 18/24（75%），铺满容器后可见内容才与品牌 WebP
+            // 的内容盒齐平；Cloud 横向已占满 100%，保留内缩避免贴边过大。
+            val iconModifier = if (isLocal) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.size(size - 6.dp)
+            }
             when (uiMode) {
                 BibiUiMode.Material -> Icon(
                     imageVector = placeholder,

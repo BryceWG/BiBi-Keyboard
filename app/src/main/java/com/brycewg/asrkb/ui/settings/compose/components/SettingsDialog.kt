@@ -312,8 +312,7 @@ private fun MiuixMessageDialog(
             firstChecked = checkboxChecked,
             onFirstChange = onCheckboxChange,
             secondChecked = secondCheckboxChecked,
-            onSecondChange = onSecondCheckboxChange,
-            modifier = Modifier.padding(horizontal = SettingsLayoutMetrics.ComponentSpacing)
+            onSecondChange = onSecondCheckboxChange
         )
         SettingsDialogActionRow(
             uiMode = BibiUiMode.Miuix,

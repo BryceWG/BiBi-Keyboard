@@ -91,8 +91,6 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButtonRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.resolveLocalizedText
@@ -280,17 +278,12 @@ internal fun AsrPluginEditorScreen(
         } else {
             stringResource(notice.messageRes, *notice.formatArgs.toTypedArray())
         }
-        val confirmText = stringResource(android.R.string.ok)
-        val dialogState = remember(notice, title, message, confirmText) {
-            SettingsMessageDialogState(
-                title = title,
-                message = message,
-                confirmText = confirmText
-            )
-        }
-        SettingsMessageDialog(
-            state = dialogState,
+        ProviderNoticeDialog(
             uiMode = uiMode,
+            dialogKey = notice,
+            title = title,
+            message = message,
+            confirmText = stringResource(android.R.string.ok),
             onDismiss = {
                 viewModel.consumeSavedNotice()
                 onBack()

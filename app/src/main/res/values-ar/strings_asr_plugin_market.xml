@@ -7,6 +7,8 @@
     <string name="asr_plugin_market_sources_title">مصادر السوق</string>
     <string name="asr_plugin_market_sources_builtin">مدمج</string>
     <string name="asr_plugin_market_sources_delete">حذف المصدر</string>
+    <string name="asr_plugin_market_sources_delete_confirm_title">حذف مصدر السوق؟</string>
+    <string name="asr_plugin_market_sources_delete_confirm_message">سيتم حذف مصدر السوق المخصص %1$s (%2$s).</string>
     <string name="asr_plugin_market_sources_add_title">إضافة سوق مخصص</string>
     <string name="asr_plugin_market_sources_name_label">اسم المصدر (اختياري)</string>
     <string name="asr_plugin_market_sources_url_label">عنوان URL لـ HTTPS لفهرس السوق</string>

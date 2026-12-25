@@ -51,6 +51,7 @@ import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
+import com.brycewg.asrkb.ui.settings.compose.screens.ProviderActionConfirmDialog
 import com.brycewg.asrkb.ui.settings.compose.state.ProviderConfigEditorState
 import com.brycewg.asrkb.ui.settings.compose.state.ProviderConfigErrorKind
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,11 @@ private data class ProviderConfigFormKey(
     val state: ProviderConfigEditorState,
     val profileId: String,
     val revision: Int
+)
+
+private data class DeleteProfileDialogState(
+    val profileId: String,
+    val displayName: String
 )
 
 @Composable
@@ -143,7 +149,7 @@ internal fun ProviderConfigPanel(
     }
     var showCreateProfile by remember(descriptor.id) { mutableStateOf(false) }
     var deleteDialog by remember(descriptor.id) {
-        mutableStateOf<SettingsMessageDialogState?>(null)
+        mutableStateOf<DeleteProfileDialogState?>(null)
     }
     var messageDialog by remember(descriptor.id) {
         mutableStateOf<SettingsMessageDialogState?>(null)
@@ -233,15 +239,9 @@ internal fun ProviderConfigPanel(
                         titleRes = R.string.plugin_config_profile_delete_action,
                         enabled = !state.busy && state.profiles.size > 1,
                         onClick = {
-                            deleteDialog = SettingsMessageDialogState(
-                                title = context.getString(R.string.plugin_config_profile_delete_title),
-                                message = context.getString(
-                                    R.string.plugin_config_profile_delete_message,
-                                    activeDisplayName
-                                ),
-                                confirmText = context.getString(R.string.plugin_config_profile_delete_action),
-                                dismissText = context.getString(R.string.btn_cancel),
-                                onConfirm = { state.deleteProfile(activeProfile.id) }
+                            deleteDialog = DeleteProfileDialogState(
+                                profileId = activeProfile.id,
+                                displayName = activeDisplayName
                             )
                         }
                     ),
@@ -343,11 +343,25 @@ internal fun ProviderConfigPanel(
             )
         }
 
-        SettingsMessageDialog(
-            state = deleteDialog,
-            uiMode = uiMode,
-            onDismiss = { deleteDialog = null }
-        )
+        deleteDialog?.let { pending ->
+            ProviderActionConfirmDialog(
+                uiMode = uiMode,
+                dialogKey = pending,
+                title = stringResource(R.string.plugin_config_profile_delete_title),
+                message = stringResource(
+                    R.string.plugin_config_profile_delete_message,
+                    pending.displayName
+                ),
+                confirmText = stringResource(R.string.plugin_config_profile_delete_action),
+                dismissText = stringResource(R.string.btn_cancel),
+                destructive = true,
+                onConfirm = {
+                    deleteDialog = null
+                    state.deleteProfile(pending.profileId)
+                },
+                onDismiss = { deleteDialog = null }
+            )
+        }
 
         SettingsMessageDialog(
             state = messageDialog,

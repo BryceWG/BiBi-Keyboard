@@ -7,6 +7,8 @@
     <string name="asr_plugin_market_sources_title">Market sources</string>
     <string name="asr_plugin_market_sources_builtin">Built-in</string>
     <string name="asr_plugin_market_sources_delete">Delete source</string>
+    <string name="asr_plugin_market_sources_delete_confirm_title">Delete market source?</string>
+    <string name="asr_plugin_market_sources_delete_confirm_message">The custom market source %1$s (%2$s) will be removed.</string>
     <string name="asr_plugin_market_sources_add_title">Add custom market</string>
     <string name="asr_plugin_market_sources_name_label">Source name (optional)</string>
     <string name="asr_plugin_market_sources_url_label">Market index HTTPS URL</string>

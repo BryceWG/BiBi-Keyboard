@@ -7,6 +7,8 @@
     <string name="asr_plugin_market_sources_title">マーケットソース</string>
     <string name="asr_plugin_market_sources_builtin">組み込み</string>
     <string name="asr_plugin_market_sources_delete">ソースを削除</string>
+    <string name="asr_plugin_market_sources_delete_confirm_title">マーケットソースを削除しますか？</string>
+    <string name="asr_plugin_market_sources_delete_confirm_message">カスタムマーケットソース %1$s（%2$s）を削除します。</string>
     <string name="asr_plugin_market_sources_add_title">カスタムマーケットを追加</string>
     <string name="asr_plugin_market_sources_name_label">ソース名（任意）</string>
     <string name="asr_plugin_market_sources_url_label">マーケットインデックス HTTPS URL</string>

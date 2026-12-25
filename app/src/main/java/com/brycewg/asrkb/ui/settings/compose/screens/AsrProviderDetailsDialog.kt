@@ -1,4 +1,4 @@
-// Shared rich detail dialog for both the plugin market and provider manager screens.
+// Shared detail, install confirm, action confirm and notice dialogs for plugin market and provider manager screens.
 @file:Suppress("FunctionName")
 
 package com.brycewg.asrkb.ui.settings.compose.screens
@@ -8,6 +8,7 @@ import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,19 +16,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -48,8 +59,10 @@ import com.brycewg.asrkb.ui.settings.compose.components.animateSettingsDialogExi
 import com.brycewg.asrkb.ui.settings.compose.components.rememberSettingsDialogExitController
 import com.brycewg.asrkb.ui.settings.compose.components.resolveLocalizedText
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
+import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import java.util.Locale
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -939,4 +952,343 @@ private fun InstallPermissionChangesCard(
             }
         }
     }
+}
+
+internal data class ProviderConfirmCheckbox(
+    val text: String,
+    val description: String? = null
+)
+
+internal data class ProviderDialogInfoCard(
+    val label: String,
+    val value: String
+)
+
+/**
+ * Shared confirmation/notice dialog for market and provider management.
+ *
+ * Keeps title, body, optional info/checkbox cards, and equal-width actions on the same
+ * horizontal grid in both Material and Miuix modes.
+ */
+@Composable
+internal fun ProviderActionConfirmDialog(
+    uiMode: BibiUiMode,
+    dialogKey: Any?,
+    title: String,
+    message: String,
+    confirmText: String,
+    dismissText: String? = null,
+    checkboxes: List<ProviderConfirmCheckbox> = emptyList(),
+    infoCard: ProviderDialogInfoCard? = null,
+    destructive: Boolean = false,
+    onConfirm: (List<Boolean>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val exit = rememberSettingsDialogExitController(dialogKey)
+    val currentOnConfirm by rememberUpdatedState(onConfirm)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    var checkedStates by remember(dialogKey, checkboxes.size) {
+        mutableStateOf(List(checkboxes.size) { false })
+    }
+    val dismissDialog: () -> Unit = {
+        exit.dismiss { currentOnDismiss() }
+    }
+    val confirmDialog: () -> Unit = {
+        val selected = checkedStates
+        exit.dismiss { currentOnConfirm(selected) }
+    }
+    val toggleOption: (Int) -> Unit = { index ->
+        checkedStates = checkedStates.toMutableList().also { it[index] = !it[index] }
+    }
+    val actions = buildList {
+        if (!dismissText.isNullOrBlank()) {
+            add(
+                SettingsDialogAction(
+                    text = dismissText,
+                    onClick = dismissDialog
+                )
+            )
+        }
+        add(
+            SettingsDialogAction(
+                text = confirmText,
+                onClick = confirmDialog,
+                primary = true,
+                destructive = destructive
+            )
+        )
+    }
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        ProviderActionDialogContent(
+            uiMode = uiMode,
+            message = message,
+            infoCard = infoCard,
+            checkboxes = checkboxes,
+            checkedStates = checkedStates,
+            onToggleOption = toggleOption,
+            modifier = modifier
+        )
+    }
+
+    when (uiMode) {
+        BibiUiMode.Material -> {
+            val alpha = animateSettingsDialogExitAlpha(
+                show = exit.show,
+                label = "ProviderActionConfirmDialogAlpha"
+            )
+            MaterialSettingsDialogExitEffect(show = exit.show, onFinished = exit::finish)
+            MaterialSettingsAlertDialog(
+                title = title,
+                onDismissRequest = dismissDialog,
+                modifier = Modifier.graphicsLayer(alpha = alpha),
+                maxWidth = 420.dp,
+                text = { content(Modifier) },
+                hasButtons = true,
+                buttons = {
+                    SettingsDialogActionRow(
+                        uiMode = BibiUiMode.Material,
+                        actions = actions
+                    )
+                }
+            )
+        }
+
+        BibiUiMode.Miuix -> OverlayDialog(
+            show = exit.show,
+            onDismissRequest = dismissDialog,
+            onDismissFinished = exit::finish,
+            insideMargin = DpSize(0.dp, SettingsLayoutMetrics.ComponentSpacing)
+        ) {
+            val spacing = SettingsLayoutMetrics.ComponentSpacing
+            MiuixDialogTitle(text = title, horizontalPadding = spacing)
+            content(Modifier.padding(horizontal = spacing))
+            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
+            SettingsDialogActionRow(
+                uiMode = BibiUiMode.Miuix,
+                actions = actions,
+                modifier = Modifier.padding(horizontal = spacing)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ProviderNoticeDialog(
+    uiMode: BibiUiMode,
+    dialogKey: Any?,
+    title: String,
+    message: String,
+    confirmText: String,
+    onDismiss: () -> Unit
+) {
+    ProviderActionConfirmDialog(
+        uiMode = uiMode,
+        dialogKey = dialogKey,
+        title = title,
+        message = message,
+        confirmText = confirmText,
+        onConfirm = { onDismiss() },
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun ProviderActionDialogContent(
+    uiMode: BibiUiMode,
+    message: String,
+    infoCard: ProviderDialogInfoCard?,
+    checkboxes: List<ProviderConfirmCheckbox>,
+    checkedStates: List<Boolean>,
+    onToggleOption: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(max = SettingsLayoutMetrics.DialogContentMaxHeight)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        infoCard?.let { card ->
+            ProviderDialogInfoCardBlock(uiMode = uiMode, card = card)
+        }
+        ProviderDialogMessageText(uiMode = uiMode, text = message)
+        if (checkboxes.isNotEmpty()) {
+            ProviderDialogCheckboxGroup(
+                uiMode = uiMode,
+                options = checkboxes,
+                checkedStates = checkedStates,
+                onToggleOption = onToggleOption
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderDialogInfoCardBlock(
+    uiMode: BibiUiMode,
+    card: ProviderDialogInfoCard,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(detailsCardContainerColor(uiMode), shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        DetailsSecondaryText(uiMode = uiMode, text = card.label)
+        DetailsValueText(uiMode = uiMode, text = card.value)
+    }
+}
+
+@Composable
+private fun ProviderDialogMessageText(
+    uiMode: BibiUiMode,
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    when (uiMode) {
+        BibiUiMode.Material -> Text(
+            text = text,
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        BibiUiMode.Miuix -> MiuixText(
+            text = text,
+            modifier = modifier,
+            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+            style = MiuixTheme.textStyles.body1
+        )
+    }
+}
+
+@Composable
+private fun ProviderDialogCheckboxGroup(
+    uiMode: BibiUiMode,
+    options: List<ProviderConfirmCheckbox>,
+    checkedStates: List<Boolean>,
+    onToggleOption: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(detailsCardContainerColor(uiMode), shape)
+    ) {
+        options.forEachIndexed { index, option ->
+            ProviderDialogCheckboxRow(
+                uiMode = uiMode,
+                text = option.text,
+                description = option.description,
+                checked = checkedStates.getOrElse(index) { false },
+                onCheckedChange = { onToggleOption(index) }
+            )
+            if (index < options.lastIndex) {
+                ProviderDialogGroupDivider(uiMode = uiMode)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProviderDialogCheckboxRow(
+    uiMode: BibiUiMode,
+    text: String,
+    description: String?,
+    checked: Boolean,
+    onCheckedChange: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val hapticTap = LocalSettingsHapticTap.current
+    val toggle: (Boolean) -> Unit = {
+        hapticTap()
+        onCheckedChange()
+    }
+    val hasDescription = !description.isNullOrBlank()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = toggle
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            when (uiMode) {
+                BibiUiMode.Material -> Text(
+                    text = text,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+
+                BibiUiMode.Miuix -> MiuixText(
+                    text = text,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium,
+                    style = MiuixTheme.textStyles.body1
+                )
+            }
+            if (hasDescription) {
+                when (uiMode) {
+                    BibiUiMode.Material -> Text(
+                        text = description.orEmpty(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    BibiUiMode.Miuix -> MiuixText(
+                        text = description.orEmpty(),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.body2
+                    )
+                }
+            }
+        }
+        when (uiMode) {
+            BibiUiMode.Material -> Checkbox(
+                checked = checked,
+                onCheckedChange = null,
+                modifier = Modifier
+                    .size(24.dp)
+                    .clearAndSetSemantics {}
+            )
+
+            BibiUiMode.Miuix -> MiuixCheckbox(
+                state = if (checked) ToggleableState.On else ToggleableState.Off,
+                onClick = null,
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProviderDialogGroupDivider(uiMode: BibiUiMode) {
+    val color = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.dividerLine
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .height(1.dp)
+            .background(color)
+    )
 }

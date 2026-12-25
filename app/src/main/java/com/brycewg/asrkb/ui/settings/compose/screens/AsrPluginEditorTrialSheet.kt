@@ -10,13 +10,19 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.runtime.Composable
@@ -45,6 +51,8 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsSheetLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -102,10 +110,15 @@ private fun MaterialTrialSheet(
     onClear: () -> Unit
 ) {
     MaterialSettingsSheetScaffold(
-        title = stringResource(R.string.asr_plugin_editor_trial_title),
+        title = null,
         onDismiss = onDismiss,
         bottomPadding = 0.dp
-    ) { _ ->
+    ) { dismissSheet ->
+        TrialSheetHeader(
+            uiMode = BibiUiMode.Material,
+            title = stringResource(R.string.asr_plugin_editor_trial_title),
+            onClose = { dismissSheet {} }
+        )
         TrialSheetContent(
             requestKey = requestKey,
             uiMode = BibiUiMode.Material,
@@ -140,10 +153,10 @@ private fun MiuixTrialSheet(
         insideMargin = DpSize(0.dp, 0.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            MiuixDialogTitle(
-                text = stringResource(R.string.asr_plugin_editor_trial_title),
-                topPadding = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
-                horizontalPadding = SettingsLayoutMetrics.ComponentSpacing
+            TrialSheetHeader(
+                uiMode = BibiUiMode.Miuix,
+                title = stringResource(R.string.asr_plugin_editor_trial_title),
+                onClose = { show = false }
             )
             TrialSheetContent(
                 requestKey = requestKey,
@@ -161,7 +174,64 @@ private fun MiuixTrialSheet(
 }
 
 @Composable
-private fun TrialSheetContent(
+private fun TrialSheetHeader(
+    uiMode: BibiUiMode,
+    title: String,
+    onClose: () -> Unit
+) {
+    val hapticTap = LocalSettingsHapticTap.current
+    val closeLabel = stringResource(R.string.btn_close)
+    val closeWithHaptic = {
+        hapticTap()
+        onClose()
+    }
+    when (uiMode) {
+        BibiUiMode.Material -> Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = SettingsLayoutMetrics.SheetHorizontalPadding,
+                    end = 6.dp,
+                    bottom = 8.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MaterialText(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge
+            )
+            IconButton(onClick = closeWithHaptic) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = closeLabel
+                )
+            }
+        }
+
+        BibiUiMode.Miuix -> Box(modifier = Modifier.fillMaxWidth()) {
+            MiuixDialogTitle(
+                text = title,
+                topPadding = SettingsLayoutMetrics.SheetDialogTitleTopPadding,
+                horizontalPadding = SettingsLayoutMetrics.ComponentSpacing + 32.dp
+            )
+            MiuixIconButton(
+                onClick = closeWithHaptic,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 4.dp, end = 6.dp)
+            ) {
+                MiuixIcon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = closeLabel
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.TrialSheetContent(
     requestKey: Long,
     uiMode: BibiUiMode,
     candidate: AsrPluginEditorCandidateInfo?,
@@ -177,27 +247,24 @@ private fun TrialSheetContent(
         trial.result != null ||
         trial.cancelled
     val clearEnabled = !trial.running && !trial.recording && hasTrialOutput
+    TrialPermissionBlock(
+        uiMode = uiMode,
+        candidate = candidate
+    )
+    TrialInputBlock(
+        uiMode = uiMode,
+        trial = trial,
+        inputEnabled = candidate?.trialSupported == true,
+        micPermissionDenied = micPermissionDenied,
+        onStartSample = onStartSample,
+        onToggleRecording = onToggleRecording,
+        onStop = onStop
+    )
     SettingsSheetLazyColumn(
         uiMode = uiMode,
+        modifier = Modifier.weight(1f, fill = false),
         contentPadding = PaddingValues(bottom = SettingsLayoutMetrics.SheetBottomPadding)
     ) {
-        item("trial_permission") {
-            TrialPermissionBlock(
-                uiMode = uiMode,
-                candidate = candidate
-            )
-        }
-        item("trial_input") {
-            TrialInputBlock(
-                uiMode = uiMode,
-                trial = trial,
-                inputEnabled = candidate?.trialSupported == true,
-                micPermissionDenied = micPermissionDenied,
-                onStartSample = onStartSample,
-                onToggleRecording = onToggleRecording,
-                onStop = onStop
-            )
-        }
         if (trial.cancelled && !trial.running && !trial.recording) {
             item("trial_cancelled") {
                 TrialSheetText(
@@ -288,7 +355,7 @@ private fun TrialPermissionBlock(
             R.string.asr_provider_manager_install_endpoint_blocked
         }
     )
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -305,7 +372,7 @@ private fun TrialPermissionBlock(
         TrialSheetText(
             uiMode = uiMode,
             text = stringResource(R.string.asr_plugin_editor_trial_disclosure),
-            kind = TrialTextKind.SMALL
+            kind = TrialTextKind.BODY
         )
         if (candidate != null) {
             val savedConfigText = stringResource(
@@ -418,7 +485,7 @@ private fun TrialResultBlock(
     uiMode: BibiUiMode,
     result: AsrPluginEditorTrialResultUi
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     val title = stringResource(
         if (result.success) {
             R.string.asr_plugin_editor_trial_result_title
@@ -674,7 +741,7 @@ private fun TrialSheetText(
                 TrialTextKind.LABEL -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             val style = when (kind) {
-                TrialTextKind.TITLE -> MaterialTheme.typography.titleSmall.copy(
+                TrialTextKind.TITLE -> MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold
                 )
 

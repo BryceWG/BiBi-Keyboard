@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
@@ -107,8 +108,6 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFilterChip
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSectionContainer
@@ -286,6 +285,7 @@ internal fun AsrProviderManagerScreen(
                 )
             ),
             selectedIndex = -1,
+            showSelectionIndicator = false,
             onSelected = { index ->
                 when (index) {
                     0 -> importFileLauncher.launch(IMPORT_FILE_MIME_TYPES)
@@ -330,6 +330,7 @@ internal fun AsrProviderManagerScreen(
                 )
             ),
             selectedIndex = -1,
+            showSelectionIndicator = false,
             onSelected = { index ->
                 when (index) {
                     0 -> onOpenPluginEditor(AsrPluginEditorMode.NEW_BATCH, null)
@@ -649,13 +650,12 @@ internal fun AsrProviderManagerScreen(
     }
 
     blockedDelete?.let { reason ->
-        SettingsMessageDialog(
-            state = SettingsMessageDialogState(
-                title = stringResource(R.string.asr_provider_manager_delete_blocked_title),
-                message = stringResource(reason.messageRes()),
-                confirmText = stringResource(android.R.string.ok)
-            ),
+        ProviderNoticeDialog(
             uiMode = uiMode,
+            dialogKey = reason,
+            title = stringResource(R.string.asr_provider_manager_delete_blocked_title),
+            message = stringResource(reason.messageRes()),
+            confirmText = stringResource(android.R.string.ok),
             onDismiss = { blockedDelete = null }
         )
     }
@@ -667,17 +667,12 @@ internal fun AsrProviderManagerScreen(
         } else {
             stringResource(notice.messageRes, *notice.formatArgs.toTypedArray())
         }
-        val confirmText = stringResource(android.R.string.ok)
-        val dialogState = remember(notice, title, message, confirmText) {
-            SettingsMessageDialogState(
-                title = title,
-                message = message,
-                confirmText = confirmText
-            )
-        }
-        SettingsMessageDialog(
-            state = dialogState,
+        ProviderNoticeDialog(
             uiMode = uiMode,
+            dialogKey = notice,
+            title = title,
+            message = message,
+            confirmText = stringResource(android.R.string.ok),
             onDismiss = { viewModel.consumeNotice(notice.id) }
         )
     }
@@ -712,13 +707,12 @@ private fun ProviderManagerUpdateReport(
     }
     val messages = listOfNotNull(failures)
     if (report.options.isEmpty()) {
-        SettingsMessageDialog(
-            state = SettingsMessageDialogState(
-                title = title,
-                message = (listOf(stringResource(R.string.asr_provider_manager_no_available_updates)) + messages).joinToString("\n\n"),
-                confirmText = stringResource(android.R.string.ok)
-            ),
+        ProviderNoticeDialog(
             uiMode = uiMode,
+            dialogKey = report,
+            title = title,
+            message = (listOf(stringResource(R.string.asr_provider_manager_no_available_updates)) + messages).joinToString("\n\n"),
+            confirmText = stringResource(android.R.string.ok),
             onDismiss = onDismiss
         )
     } else {
@@ -726,7 +720,11 @@ private fun ProviderManagerUpdateReport(
             val name = option.displayName.resolveLocalizedText().ifBlank { option.providerId.value }
             val versions = stringResource(R.string.asr_provider_manager_update_versions, option.installedVersion, option.version)
             val source = stringResource(R.string.asr_provider_manager_original_link, option.sourceHost)
-            SettingsChoiceItem(title = "$name\n$versions\n$source", originalIndex = index)
+            SettingsChoiceItem(
+                title = name,
+                originalIndex = index,
+                subtitle = "$versions · $source"
+            )
         }
         SettingsChoiceSheet(
             state = SettingsChoiceSheetState(
@@ -734,7 +732,8 @@ private fun ProviderManagerUpdateReport(
                 groups = listOf(SettingsChoiceGroup(messages.joinToString("\n"), items)),
                 selectedIndex = -1,
                 onSelected = { index -> onSelect(report.options[index]) },
-                presentationKey = report
+                presentationKey = report,
+                showSelectionIndicator = false
             ),
             uiMode = uiMode,
             onDismiss = onDismiss
@@ -875,20 +874,15 @@ private fun ProviderManagerHideConfirmDialog(
     val dismissText = stringResource(R.string.btn_cancel)
     val confirmState = rememberUpdatedState(onConfirm)
     val cancelState = rememberUpdatedState(onCancel)
-    val dialogState = remember(pending, title, message, confirmText, dismissText) {
-        SettingsMessageDialogState(
-            title = title,
-            message = message,
-            confirmText = confirmText,
-            dismissText = dismissText,
-            onDismissAction = { cancelState.value() },
-            onConfirm = { confirmState.value() }
-        )
-    }
-    SettingsMessageDialog(
-        state = dialogState,
+    ProviderActionConfirmDialog(
         uiMode = uiMode,
-        onDismiss = onCancel
+        dialogKey = pending,
+        title = title,
+        message = message,
+        confirmText = confirmText,
+        dismissText = dismissText,
+        onConfirm = { confirmState.value() },
+        onDismiss = { cancelState.value() }
     )
 }
 
@@ -924,46 +918,43 @@ private fun ProviderManagerConfirmDialog(
     } else {
         null
     }
-    val hasCheckboxes = deleteConfigText != null || deleteWeightsText != null
+    val checkboxes = buildList {
+        if (deleteWeightsText != null) {
+            add(ProviderConfirmCheckbox(text = deleteWeightsText))
+        }
+        if (deleteConfigText != null) {
+            add(
+                ProviderConfirmCheckbox(
+                    text = deleteConfigText,
+                    description = deleteConfigDescription
+                )
+            )
+        }
+    }
+    val weightsIndex = if (deleteWeightsText != null) 0 else -1
+    val configIndex = when {
+        deleteConfigText == null -> -1
+        deleteWeightsText != null -> 1
+        else -> 0
+    }
     val dismissState = rememberUpdatedState(onDismiss)
     val confirmState = rememberUpdatedState(onConfirm)
-    val dialogState = remember(
-        action,
-        title,
-        message,
-        confirmText,
-        dismissText,
-        deleteConfigText,
-        deleteConfigDescription,
-        deleteWeightsText
-    ) {
-        SettingsMessageDialogState(
-            title = title,
-            message = message,
-            confirmText = confirmText,
-            dismissText = dismissText,
-            onDismissAction = { dismissState.value() },
-            onConfirm = if (!hasCheckboxes) {
-                { confirmState.value(false, false) }
-            } else {
-                null
-            },
-            optionalCheckboxText = deleteConfigText,
-            optionalCheckboxDescription = deleteConfigDescription,
-            optionalSecondCheckboxText = deleteWeightsText,
-            onConfirmWithCheckboxes = if (hasCheckboxes) {
-                { deleteConfig, deleteWeights ->
-                    confirmState.value(deleteWeights, deleteConfig)
-                }
-            } else {
-                null
-            }
-        )
-    }
-    SettingsMessageDialog(
-        state = dialogState,
+    ProviderActionConfirmDialog(
         uiMode = uiMode,
-        onDismiss = onDismiss
+        dialogKey = action,
+        title = title,
+        message = message,
+        confirmText = confirmText,
+        dismissText = dismissText,
+        checkboxes = checkboxes,
+        destructive = action is AsrProviderManagerConfirmAction.Delete,
+        onConfirm = { selected ->
+            confirmState.value(
+                weightsIndex >= 0 && selected.getOrElse(weightsIndex) { false },
+                configIndex >= 0 && selected.getOrElse(configIndex) { false }
+            )
+        },
+        onDismiss = { dismissState.value() }
     )
 }
 
@@ -1777,7 +1768,12 @@ private fun ProviderManagerRowActions(
                 }
                 if (canDelete) {
                     DropdownMenuItem(
-                        text = { Text(deleteLabel) },
+                        text = {
+                            Text(
+                                text = deleteLabel,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
                         onClick = {
                             hapticTap()
                             expanded = false
@@ -1859,6 +1855,14 @@ private fun ProviderManagerRowActions(
                             DropdownItem(
                                 text = deleteLabel,
                                 selected = false,
+                                icon = { iconModifier ->
+                                    MiuixIcon(
+                                        imageVector = Icons.Rounded.Delete,
+                                        contentDescription = null,
+                                        modifier = iconModifier,
+                                        tint = MiuixTheme.colorScheme.error
+                                    )
+                                },
                                 onClick = {
                                     hapticTap()
                                     expanded = false

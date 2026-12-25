@@ -7,6 +7,8 @@
     <string name="asr_plugin_market_sources_title">市场源</string>
     <string name="asr_plugin_market_sources_builtin">内置</string>
     <string name="asr_plugin_market_sources_delete">删除市场源</string>
+    <string name="asr_plugin_market_sources_delete_confirm_title">删除市场源？</string>
+    <string name="asr_plugin_market_sources_delete_confirm_message">将移除自定义市场源 %1$s（%2$s）。</string>
     <string name="asr_plugin_market_sources_add_title">添加自定义市场</string>
     <string name="asr_plugin_market_sources_name_label">源名称（可选）</string>
     <string name="asr_plugin_market_sources_url_label">市场索引 HTTPS 地址</string>

@@ -44,6 +44,8 @@ import com.brycewg.asrkb.ui.settings.asr.ModelDownloadService
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.model.DropdownOption
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
+import com.brycewg.asrkb.ui.settings.compose.screens.ProviderActionConfirmDialog
+import com.brycewg.asrkb.ui.settings.compose.screens.ProviderDialogInfoCard
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +89,7 @@ internal fun LocalModelCard(
     }
     var operationError by remember(descriptor.id, selectedVariant.id) { mutableStateOf(false) }
     var showDownloadSourceDialog by remember { mutableStateOf(false) }
-    var clearDialog by remember { mutableStateOf<SettingsMessageDialogState?>(null) }
+    var showClearDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(descriptor.id, selectedVariant.id, fields, values, checkVersion) {
         try {
@@ -270,37 +272,7 @@ internal fun LocalModelCard(
                     enabled = manageEnabled,
                     onClick = {
                         if (check is LocalModelCheck.Ready) {
-                            clearDialog = SettingsMessageDialogState(
-                                title = context.getString(R.string.local_model_status_label),
-                                message = "$statusText\n\n" +
-                                    context.getString(R.string.local_model_clear_confirm_message),
-                                confirmText = context.getString(R.string.local_model_clear),
-                                dismissText = context.getString(R.string.btn_cancel),
-                                onConfirm = {
-                                    clearDialog = null
-                                    scope.launch {
-                                        val success = withContext(Dispatchers.IO) {
-                                            runCatching {
-                                                AsrLocalVendorLifecycles.unload(descriptor.id)
-                                                GenericLocalModelResolver.clearInstalled(
-                                                    appContext,
-                                                    modelSpec,
-                                                    selectedVariant
-                                                )
-                                            }.getOrDefault(false)
-                                        }
-                                        operationMessage = context.getString(
-                                            if (success) {
-                                                R.string.local_model_clear_done
-                                            } else {
-                                                R.string.local_model_clear_failed
-                                            }
-                                        )
-                                        operationError = !success
-                                        checkVersion++
-                                    }
-                                }
-                            )
+                            showClearDialog = true
                         }
                     }
                 ),
@@ -383,9 +355,44 @@ internal fun LocalModelCard(
         )
     }
 
-    SettingsMessageDialog(
-        state = clearDialog,
-        uiMode = uiMode,
-        onDismiss = { clearDialog = null }
-    )
+    if (showClearDialog) {
+        ProviderActionConfirmDialog(
+            uiMode = uiMode,
+            dialogKey = descriptor.id to selectedVariant.id,
+            title = stringResource(R.string.local_model_clear_confirm_title),
+            message = stringResource(R.string.local_model_clear_confirm_message),
+            infoCard = ProviderDialogInfoCard(
+                label = stringResource(R.string.local_model_status_label),
+                value = statusText
+            ),
+            confirmText = stringResource(R.string.local_model_clear),
+            dismissText = stringResource(R.string.btn_cancel),
+            destructive = true,
+            onConfirm = {
+                showClearDialog = false
+                scope.launch {
+                    val success = withContext(Dispatchers.IO) {
+                        runCatching {
+                            AsrLocalVendorLifecycles.unload(descriptor.id)
+                            GenericLocalModelResolver.clearInstalled(
+                                appContext,
+                                modelSpec,
+                                selectedVariant
+                            )
+                        }.getOrDefault(false)
+                    }
+                    operationMessage = context.getString(
+                        if (success) {
+                            R.string.local_model_clear_done
+                        } else {
+                            R.string.local_model_clear_failed
+                        }
+                    )
+                    operationError = !success
+                    checkVersion++
+                }
+            },
+            onDismiss = { showClearDialog = false }
+        )
+    }
 }

@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -78,10 +80,9 @@ import com.brycewg.asrkb.ui.settings.compose.components.SettingsActionButton
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceTag
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogAction
+import com.brycewg.asrkb.ui.settings.compose.components.SettingsDialogActionRow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFilterChip
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialog
-import com.brycewg.asrkb.ui.settings.compose.components.SettingsMessageDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialog
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsProgressDialogState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsSearchField
@@ -387,13 +388,12 @@ internal fun AsrPluginMarketScreen(
     }
 
     blockedDelete?.let { reason ->
-        SettingsMessageDialog(
-            state = SettingsMessageDialogState(
-                title = stringResource(R.string.asr_plugin_market_delete_blocked_title),
-                message = stringResource(reason.marketMessageRes()),
-                confirmText = stringResource(android.R.string.ok)
-            ),
+        ProviderNoticeDialog(
             uiMode = uiMode,
+            dialogKey = reason,
+            title = stringResource(R.string.asr_plugin_market_delete_blocked_title),
+            message = stringResource(reason.marketMessageRes()),
+            confirmText = stringResource(android.R.string.ok),
             onDismiss = { blockedDelete = null }
         )
     }
@@ -414,17 +414,12 @@ internal fun AsrPluginMarketScreen(
         } else {
             stringResource(notice.messageRes, *notice.formatArgs.toTypedArray())
         }
-        val confirmText = stringResource(android.R.string.ok)
-        val dialogState = remember(notice, title, message, confirmText) {
-            SettingsMessageDialogState(
-                title = title,
-                message = message,
-                confirmText = confirmText
-            )
-        }
-        SettingsMessageDialog(
-            state = dialogState,
+        ProviderNoticeDialog(
             uiMode = uiMode,
+            dialogKey = notice,
+            title = title,
+            message = message,
+            confirmText = stringResource(android.R.string.ok),
             onDismiss = { viewModel.consumeNotice(notice.id) }
         )
     }
@@ -1015,7 +1010,8 @@ private fun MarketPluginPreviewDialog(
                 text = actionText,
                 onClick = onAction,
                 enabled = actionEnabled,
-                primary = actionSpec.tone == MarketActionTone.PRIMARY
+                primary = actionSpec.tone == MarketActionTone.PRIMARY,
+                destructive = actionSpec.tone == MarketActionTone.DANGER
             )
         ),
         onDismiss = onDismiss
@@ -1056,46 +1052,43 @@ private fun MarketConfirmDialog(
     } else {
         null
     }
-    val hasCheckboxes = deleteConfigText != null || deleteWeightsText != null
+    val checkboxes = buildList {
+        if (deleteWeightsText != null) {
+            add(ProviderConfirmCheckbox(text = deleteWeightsText))
+        }
+        if (deleteConfigText != null) {
+            add(
+                ProviderConfirmCheckbox(
+                    text = deleteConfigText,
+                    description = deleteConfigDescription
+                )
+            )
+        }
+    }
+    val weightsIndex = if (deleteWeightsText != null) 0 else -1
+    val configIndex = when {
+        deleteConfigText == null -> -1
+        deleteWeightsText != null -> 1
+        else -> 0
+    }
     val dismissState = rememberUpdatedState(onDismiss)
     val confirmState = rememberUpdatedState(onConfirm)
-    val dialogState = remember(
-        action,
-        title,
-        message,
-        confirmText,
-        dismissText,
-        deleteConfigText,
-        deleteConfigDescription,
-        deleteWeightsText
-    ) {
-        SettingsMessageDialogState(
-            title = title,
-            message = message,
-            confirmText = confirmText,
-            dismissText = dismissText,
-            onDismissAction = { dismissState.value() },
-            onConfirm = if (!hasCheckboxes) {
-                { confirmState.value(false, false) }
-            } else {
-                null
-            },
-            optionalCheckboxText = deleteConfigText,
-            optionalCheckboxDescription = deleteConfigDescription,
-            optionalSecondCheckboxText = deleteWeightsText,
-            onConfirmWithCheckboxes = if (hasCheckboxes) {
-                { deleteConfig, deleteWeights ->
-                    confirmState.value(deleteWeights, deleteConfig)
-                }
-            } else {
-                null
-            }
-        )
-    }
-    SettingsMessageDialog(
-        state = dialogState,
+    ProviderActionConfirmDialog(
         uiMode = uiMode,
-        onDismiss = onDismiss
+        dialogKey = action,
+        title = title,
+        message = message,
+        confirmText = confirmText,
+        dismissText = dismissText,
+        checkboxes = checkboxes,
+        destructive = action is MarketConfirmAction.Delete,
+        onConfirm = { selected ->
+            confirmState.value(
+                weightsIndex >= 0 && selected.getOrElse(weightsIndex) { false },
+                configIndex >= 0 && selected.getOrElse(configIndex) { false }
+            )
+        },
+        onDismiss = { dismissState.value() }
     )
 }
 
@@ -1309,6 +1302,7 @@ private fun MarketSourcesDialog(
     var sourceName by rememberSaveable { mutableStateOf("") }
     var sourceUrl by rememberSaveable { mutableStateOf("") }
     var addRequested by remember { mutableStateOf(false) }
+    var pendingDeleteSource by remember { mutableStateOf<PluginMarketSource?>(null) }
     LaunchedEffect(addTick) {
         if (addRequested) {
             sourceName = ""
@@ -1352,7 +1346,9 @@ private fun MarketSourcesDialog(
                             MarketBodyText(
                                 uiMode = uiMode,
                                 text = source.name,
-                                fontWeight = FontWeight.SemiBold
+                                modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2
                             )
                             if (source.isBuiltIn) {
                                 ChoiceTags(tags = listOf(builtinTag))
@@ -1370,7 +1366,7 @@ private fun MarketSourcesDialog(
                             BibiUiMode.Material -> IconButton(
                                 onClick = {
                                     hapticTap()
-                                    onDelete(source.id)
+                                    pendingDeleteSource = source
                                 }
                             ) {
                                 Icon(
@@ -1383,7 +1379,7 @@ private fun MarketSourcesDialog(
                             BibiUiMode.Miuix -> MiuixIconButton(
                                 onClick = {
                                     hapticTap()
-                                    onDelete(source.id)
+                                    pendingDeleteSource = source
                                 }
                             ) {
                                 MiuixIcon(
@@ -1475,6 +1471,12 @@ private fun MarketSourcesDialog(
         }
     }
 
+    val closeAction = SettingsDialogAction(
+        text = stringResource(R.string.btn_close),
+        onClick = { exit.dismiss(onDismiss) },
+        primary = true
+    )
+
     when (uiMode) {
         BibiUiMode.Material -> {
             val alpha = animateSettingsDialogExitAlpha(exit.show, label = "MarketSourcesDialogAlpha")
@@ -1485,8 +1487,13 @@ private fun MarketSourcesDialog(
                 modifier = Modifier.graphicsLayer(alpha = alpha),
                 maxWidth = 420.dp,
                 text = { body(Modifier) },
-                hasButtons = false,
-                buttons = {}
+                hasButtons = true,
+                buttons = {
+                    SettingsDialogActionRow(
+                        uiMode = BibiUiMode.Material,
+                        actions = listOf(closeAction)
+                    )
+                }
             )
         }
 
@@ -1501,7 +1508,34 @@ private fun MarketSourcesDialog(
             body(
                 Modifier.padding(horizontal = spacing)
             )
+            Spacer(modifier = Modifier.height(SettingsLayoutMetrics.DialogContentBottomPadding))
+            SettingsDialogActionRow(
+                uiMode = BibiUiMode.Miuix,
+                actions = listOf(closeAction),
+                contentPadding = PaddingValues(horizontal = spacing)
+            )
         }
+    }
+
+    pendingDeleteSource?.let { source ->
+        ProviderActionConfirmDialog(
+            uiMode = uiMode,
+            dialogKey = source.id,
+            title = stringResource(R.string.asr_plugin_market_sources_delete_confirm_title),
+            message = stringResource(
+                R.string.asr_plugin_market_sources_delete_confirm_message,
+                source.name,
+                source.url
+            ),
+            confirmText = stringResource(R.string.asr_plugin_market_sources_delete),
+            dismissText = stringResource(R.string.btn_cancel),
+            destructive = true,
+            onConfirm = {
+                pendingDeleteSource = null
+                onDelete(source.id)
+            },
+            onDismiss = { pendingDeleteSource = null }
+        )
     }
 }
 
