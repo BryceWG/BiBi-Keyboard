@@ -13,8 +13,10 @@ import com.brycewg.asrkb.asr.LocalModelCheck
 import com.brycewg.asrkb.asr.plugin.ASR_PLUGIN_API_VERSION
 import com.brycewg.asrkb.asr.plugin.AsrPluginManifestException
 import com.brycewg.asrkb.asr.plugin.LocalSherpaSpec
+import com.brycewg.asrkb.asr.plugin.OFFICIAL_MARKET_ID
 import com.brycewg.asrkb.asr.plugin.PluginDownloadTooLargeException
 import com.brycewg.asrkb.asr.plugin.PluginInstallCandidate
+import com.brycewg.asrkb.asr.plugin.PluginInstallOrigin
 import com.brycewg.asrkb.asr.plugin.PluginMarketCatalog
 import com.brycewg.asrkb.asr.plugin.PluginMarketItem
 import com.brycewg.asrkb.asr.plugin.PluginMarketLoadError
@@ -52,7 +54,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
 
 internal enum class PluginMarketCardStatus {
     INSTALL,
@@ -141,13 +142,14 @@ internal data class AsrPluginMarketUiState(
         get() = selectedSourceId?.let { id -> sources.firstOrNull { it.id == id } }
 }
 
-private class MarketProviderMismatchException : Exception()
+private class MarketEntryMismatchException : Exception()
 
 private data class PendingMarketInstall(
     val candidate: PluginInstallCandidate,
-    val updateUrl: HttpUrl?,
+    val item: PluginMarketItem,
     val replacing: PluginScriptEntry?,
-    val allowUpdateUrlChange: Boolean
+    val allowUpdateUrlChange: Boolean,
+    val sourceIsOfficial: Boolean
 )
 
 private data class PluginMarketInstalledInfo(
@@ -327,12 +329,14 @@ internal class AsrPluginMarketViewModel(
     }
 
     fun installItem(item: PluginMarketItem) {
-        val card = _uiState.value.items.firstOrNull { it.item.id == item.id } ?: return
+        val state = _uiState.value
+        val card = state.items.firstOrNull { it.item.id == item.id } ?: return
         if (card.status != PluginMarketCardStatus.INSTALL &&
             card.status != PluginMarketCardStatus.UPDATE
         ) {
             return
         }
+        val sourceIsOfficial = state.selectedSource?.let { it.isBuiltIn && it.id == OFFICIAL_MARKET_ID } == true
         if (!startOperation(AsrPluginMarketBusy.DOWNLOADING, item.id)) return
         viewModelScope.launch {
             val scriptSource = try {
@@ -364,15 +368,15 @@ internal class AsrPluginMarketViewModel(
             val prepared = try {
                 withContext(Dispatchers.IO) {
                     val candidate = pluginRepository.prepareInstallCandidate(scriptSource)
-                    if (candidate.providerId != item.id) {
-                        throw MarketProviderMismatchException()
+                    if (candidate.providerId != item.id || candidate.version != item.version) {
+                        throw MarketEntryMismatchException()
                     }
                     val installed = pluginRepository.findPlugin(candidate.providerId)
                     candidate to installed
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: MarketProviderMismatchException) {
+            } catch (_: MarketEntryMismatchException) {
                 finishOperationFailure(R.string.asr_plugin_market_error_provider_mismatch)
                 return@launch
             } catch (error: AsrPluginManifestException) {
@@ -389,6 +393,14 @@ internal class AsrPluginMarketViewModel(
                 return@launch
             }
             val (candidate, installed) = prepared
+            if (installed != null && !isNewerPluginVersion(candidate.version, installed.version)) {
+                reloadCardsForCurrentCatalog()
+                finishOperationSuccess(
+                    titleRes = R.string.asr_provider_manager_check_update,
+                    messageRes = R.string.asr_provider_manager_no_update
+                )
+                return@launch
+            }
             val pending = candidate.toProviderManagerPendingInstall(
                 downloadHost = item.scriptUrl.host,
                 installed = installed,
@@ -396,9 +408,10 @@ internal class AsrPluginMarketViewModel(
             )
             pendingCandidate = PendingMarketInstall(
                 candidate = candidate,
-                updateUrl = item.scriptUrl,
+                item = item,
                 replacing = installed,
-                allowUpdateUrlChange = pending.hasUpdateUrlChange
+                allowUpdateUrlChange = pending.hasUpdateUrlChange,
+                sourceIsOfficial = sourceIsOfficial
             )
             _operationState.update {
                 it.copy(
@@ -428,9 +441,14 @@ internal class AsrPluginMarketViewModel(
                 withContext(Dispatchers.IO) {
                     pluginRepository.confirmInstall(
                         candidate = pending.candidate,
-                        updateUrl = pending.updateUrl,
                         replacing = pending.replacing,
-                        allowUpdateUrlChange = pending.allowUpdateUrlChange
+                        allowUpdateUrlChange = pending.allowUpdateUrlChange,
+                        marketItem = pending.item,
+                        installOrigin = if (pending.sourceIsOfficial) {
+                            PluginInstallOrigin.OFFICIAL_UPDATE
+                        } else {
+                            PluginInstallOrigin.USER_CUSTOM
+                        }
                     )
                 }
             } catch (cancelled: CancellationException) {

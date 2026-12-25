@@ -178,7 +178,7 @@ private fun decodeMarketItem(element: JsonElement, indexUrl: HttpUrl): PluginMar
     )
 }
 
-private fun decodeMarketIcon(element: JsonElement, indexUrl: HttpUrl): PluginIconSpec? {
+internal fun decodeMarketIcon(element: JsonElement, indexUrl: HttpUrl? = null): PluginIconSpec? {
     if (element is JsonPrimitive) {
         if (!element.isString) return null
         val light = resolveMarketUrl(element.content, indexUrl) ?: return null
@@ -237,7 +237,7 @@ private fun isValidMarketReleaseNotesText(value: String): Boolean {
     return trimmed.isNotEmpty() && trimmed.length <= MAX_MARKET_RELEASE_NOTES_LENGTH
 }
 
-private fun resolveMarketUrl(rawValue: String, indexUrl: HttpUrl): HttpUrl? {
+private fun resolveMarketUrl(rawValue: String, indexUrl: HttpUrl?): HttpUrl? {
     if (rawValue.isBlank() || rawValue != rawValue.trim()) return null
     if (rawValue.length > MAX_PLUGIN_MARKET_URL_LENGTH) return null
     if (rawValue.contains('\\')) return null
@@ -249,7 +249,7 @@ private fun resolveMarketUrl(rawValue: String, indexUrl: HttpUrl): HttpUrl? {
     if (MARKET_SCHEME_PREFIX_REGEX.containsMatchIn(rawValue)) return null
     if (rawValue.contains("..")) return null
     if (rawValue.any { it.isWhitespace() || it.code < 0x20 }) return null
-    val resolved = indexUrl.resolve(rawValue) ?: return null
+    val resolved = indexUrl?.resolve(rawValue) ?: return null
     if (!resolved.isHttps) return null
     if (resolved.username.isNotEmpty() || resolved.password.isNotEmpty()) return null
     if (resolved.fragment != null) return null

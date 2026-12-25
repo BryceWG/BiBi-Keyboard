@@ -777,6 +777,7 @@ private fun ProviderManagerDetailsDialog(
     val source = stringResource(
         when (item.origin) {
             AsrProviderManagerOrigin.BUILTIN -> R.string.asr_provider_manager_source_builtin
+            AsrProviderManagerOrigin.BUILTIN_OFFICIAL_UPDATE -> R.string.asr_provider_manager_source_official_update
             AsrProviderManagerOrigin.BUILTIN_USER_VERSION -> R.string.asr_provider_manager_source_user_version
             AsrProviderManagerOrigin.USER_INSTALLED -> R.string.asr_provider_manager_source_user_installed
         }
@@ -1423,7 +1424,8 @@ private fun ProviderManagerRow(
     val canEdit = item.isJsPlugin
     val canClone = item.isJsPlugin
     val canExport = item.isJsPlugin
-    val canRestore = item.origin == AsrProviderManagerOrigin.BUILTIN_USER_VERSION
+    val canRestore = item.origin == AsrProviderManagerOrigin.BUILTIN_OFFICIAL_UPDATE ||
+        item.origin == AsrProviderManagerOrigin.BUILTIN_USER_VERSION
     val canDelete = item.origin == AsrProviderManagerOrigin.USER_INSTALLED
     val canRefreshIcon = item.icon?.let { it.lightUrl != null || it.darkUrl != null } == true
     val hasActions = canEdit || canClone || canExport || canRestore || canDelete || canRefreshIcon
@@ -1481,12 +1483,25 @@ private fun ProviderManagerRow(
                             style = ProviderManagerBadgeStyle.BACKUP
                         )
                     }
-                    if (item.origin == AsrProviderManagerOrigin.BUILTIN_USER_VERSION) {
-                        ProviderManagerBadge(
-                            uiMode = uiMode,
-                            text = stringResource(R.string.asr_provider_manager_badge_user_version),
-                            style = ProviderManagerBadgeStyle.NEUTRAL
-                        )
+                    when (item.origin) {
+                        AsrProviderManagerOrigin.BUILTIN_OFFICIAL_UPDATE -> {
+                            ProviderManagerBadge(
+                                uiMode = uiMode,
+                                text = stringResource(R.string.asr_provider_manager_badge_official_update),
+                                style = ProviderManagerBadgeStyle.NEUTRAL
+                            )
+                        }
+
+                        AsrProviderManagerOrigin.BUILTIN_USER_VERSION -> {
+                            ProviderManagerBadge(
+                                uiMode = uiMode,
+                                text = stringResource(R.string.asr_provider_manager_badge_user_version),
+                                style = ProviderManagerBadgeStyle.NEUTRAL
+                            )
+                        }
+
+                        AsrProviderManagerOrigin.BUILTIN,
+                        AsrProviderManagerOrigin.USER_INSTALLED -> Unit
                     }
                     if (item.isLocal && item.localSupported == false) {
                         ProviderManagerBadge(

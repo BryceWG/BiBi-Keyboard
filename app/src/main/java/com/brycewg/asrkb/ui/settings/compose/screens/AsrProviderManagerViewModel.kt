@@ -17,12 +17,14 @@ import com.brycewg.asrkb.asr.plugin.ASR_PLUGIN_SOURCE_MAX_BYTES
 import com.brycewg.asrkb.asr.plugin.AsrPluginManifestException
 import com.brycewg.asrkb.asr.plugin.PluginDownloadTooLargeException
 import com.brycewg.asrkb.asr.plugin.PluginInstallCandidate
+import com.brycewg.asrkb.asr.plugin.PluginInstallOrigin
 import com.brycewg.asrkb.asr.plugin.PluginScriptDownload
 import com.brycewg.asrkb.asr.plugin.PluginScriptEntry
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepository
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryError
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryException
 import com.brycewg.asrkb.asr.plugin.isNewerPluginVersion
+import com.brycewg.asrkb.asr.plugin.isOfficialPluginScriptUrl
 import com.brycewg.asrkb.asr.plugin.pluginScriptDownloadUrl
 import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.plugin.sensitiveCredentialFieldKeys
@@ -61,6 +63,7 @@ import okhttp3.HttpUrl
 
 internal enum class AsrProviderManagerOrigin {
     BUILTIN,
+    BUILTIN_OFFICIAL_UPDATE,
     BUILTIN_USER_VERSION,
     USER_INSTALLED
 }
@@ -199,7 +202,8 @@ private data class PendingPluginInstall(
     val candidate: PluginInstallCandidate,
     val updateUrl: HttpUrl?,
     val replacing: PluginScriptEntry?,
-    val allowUpdateUrlChange: Boolean
+    val allowUpdateUrlChange: Boolean,
+    val installOrigin: PluginInstallOrigin
 )
 
 private sealed interface ImportSourceResult {
@@ -445,11 +449,23 @@ internal class AsrProviderManagerViewModel(
             }
             val installed = replacing ?: existingPlugin
             val pendingInstall = candidate.toProviderManagerPendingInstall(updateUrl?.host, installed)
+            val isOfficialUpdate = replacing != null &&
+                !pendingInstall.hasUpdateUrlChange &&
+                (
+                    replacing.source == ProviderSource.JS_BUILTIN ||
+                        replacing.installOrigin == PluginInstallOrigin.OFFICIAL_UPDATE ||
+                        isOfficialPluginScriptUrl(updateUrl)
+                    )
             pendingCandidate = PendingPluginInstall(
                 candidate = candidate,
                 updateUrl = updateUrl,
                 replacing = replacing,
-                allowUpdateUrlChange = pendingInstall.hasUpdateUrlChange
+                allowUpdateUrlChange = pendingInstall.hasUpdateUrlChange,
+                installOrigin = if (isOfficialUpdate) {
+                    PluginInstallOrigin.OFFICIAL_UPDATE
+                } else {
+                    PluginInstallOrigin.USER_CUSTOM
+                }
             )
             pendingInstall
         } catch (cancelled: CancellationException) {
@@ -491,7 +507,8 @@ internal class AsrProviderManagerViewModel(
                         candidate = pending.candidate,
                         updateUrl = pending.updateUrl,
                         replacing = pending.replacing,
-                        allowUpdateUrlChange = pending.allowUpdateUrlChange
+                        allowUpdateUrlChange = pending.allowUpdateUrlChange,
+                        installOrigin = pending.installOrigin
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -916,7 +933,7 @@ internal class AsrProviderManagerViewModel(
                 icon = icon,
                 version = version,
                 source = source,
-                origin = originFor(source, hasBuiltinBaseline),
+                origin = originFor(source, hasBuiltinBaseline, installOrigin = null),
                 isLocal = ProviderCapability.LOCAL in capabilities || isLocalSherpaProvider,
                 isJsPlugin = source == ProviderSource.JS_BUILTIN || source == ProviderSource.JS_USER,
                 hasBuiltinBaseline = hasBuiltinBaseline,
@@ -961,7 +978,7 @@ internal class AsrProviderManagerViewModel(
                 icon = manifest.icon ?: descriptor?.icon,
                 version = version,
                 source = source,
-                origin = originFor(source, hasBaseline),
+                origin = originFor(source, hasBaseline, installOrigin),
                 isLocal = isLocal,
                 isJsPlugin = true,
                 hasBuiltinBaseline = hasBaseline,
@@ -980,12 +997,14 @@ internal class AsrProviderManagerViewModel(
 
         private fun originFor(
             source: ProviderSource,
-            hasBuiltinBaseline: Boolean
+            hasBuiltinBaseline: Boolean,
+            installOrigin: PluginInstallOrigin?
         ): AsrProviderManagerOrigin = when (source) {
-            ProviderSource.JS_USER -> if (hasBuiltinBaseline) {
-                AsrProviderManagerOrigin.BUILTIN_USER_VERSION
-            } else {
-                AsrProviderManagerOrigin.USER_INSTALLED
+            ProviderSource.JS_USER -> when {
+                !hasBuiltinBaseline -> AsrProviderManagerOrigin.USER_INSTALLED
+                installOrigin == PluginInstallOrigin.OFFICIAL_UPDATE ->
+                    AsrProviderManagerOrigin.BUILTIN_OFFICIAL_UPDATE
+                else -> AsrProviderManagerOrigin.BUILTIN_USER_VERSION
             }
 
             ProviderSource.NATIVE_BUILTIN,

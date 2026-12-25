@@ -36,6 +36,8 @@ private const val SCRIPTS_DIR = "scripts"
 private const val STATE_FILENAME = "registry_state.json"
 private const val STATE_SCHEMA_VERSION = 1
 private const val STATE_SOURCE_USER = "js_user"
+private const val STATE_ORIGIN_OFFICIAL_UPDATE = "official_update"
+private const val STATE_ORIGIN_USER_CUSTOM = "user_custom"
 private const val BUILTIN_ASSET_ROOT = "plugins"
 private const val BUILTIN_LOCK_FILENAME = "manifest-lock.json"
 private const val HEX_CHARS = "0123456789abcdef"
@@ -84,6 +86,14 @@ internal class PluginScriptRepositoryException(
     message: String
 ) : Exception(message)
 
+internal enum class PluginInstallOrigin {
+    /** Installed or updated through an official distribution channel; auto-superseded once APK catches up. */
+    OFFICIAL_UPDATE,
+
+    /** Manually edited, locally imported, or installed from a third-party source; never overwritten by APK updates. */
+    USER_CUSTOM
+}
+
 internal data class PluginScriptEntry(
     val providerId: ProviderId,
     val source: ProviderSource,
@@ -91,7 +101,8 @@ internal data class PluginScriptEntry(
     val manifest: AsrPluginManifest,
     val hasBuiltinBaseline: Boolean,
     val scriptSha256: String,
-    val updateUrl: HttpUrl?
+    val updateUrl: HttpUrl?,
+    val installOrigin: PluginInstallOrigin? = null
 )
 
 internal data class PluginScriptSnapshot(
@@ -157,13 +168,16 @@ private data class PluginVersionRecord(
     val scriptSha256: String,
     val manifest: AsrPluginManifest,
     val manifestJson: JsonObject,
-    val updateUrl: HttpUrl? = null
+    val updateUrl: HttpUrl? = null,
+    val marketIcon: PluginIconSpec? = null,
+    val installOrigin: PluginInstallOrigin? = null
 )
 
 private data class RepositoryView(
     val builtins: List<PluginVersionRecord>,
     val builtinsById: Map<ProviderId, PluginVersionRecord>,
-    val stateEntries: Map<ProviderId, PluginVersionRecord>
+    val stateEntries: Map<ProviderId, PluginVersionRecord>,
+    val supersededOfficialIds: Set<ProviderId> = emptySet()
 ) {
     fun effectiveRecords(): List<PluginVersionRecord> {
         val effective = builtins.map { builtin ->
@@ -185,7 +199,8 @@ private data class RepositoryView(
         manifest = record.manifest,
         hasBuiltinBaseline = record.providerId in builtinsById,
         scriptSha256 = record.scriptSha256,
-        updateUrl = record.updateUrl
+        updateUrl = record.updateUrl,
+        installOrigin = record.installOrigin
     )
 }
 
@@ -358,6 +373,8 @@ internal class PluginScriptRepository(
      * A new install may adopt the manifest-declared update URL. Updates keep the previously
      * confirmed update URL unless [allowUpdateUrlChange] is explicitly set after the caller has
      * shown the old/new source difference to the user.
+     * [marketItem] supplies display metadata from a validated catalog entry. Its icon is cached
+     * separately from the script manifest and kept when updating directly from the plugin link.
      * The immutable script file is written first and `registry_state.json` is atomically replaced
      * as the single visibility commit point. Cleanup failures after that commit are logged and do
      * not report the successful install as failed.
@@ -366,7 +383,9 @@ internal class PluginScriptRepository(
         candidate: PluginInstallCandidate,
         updateUrl: HttpUrl? = null,
         replacing: PluginScriptEntry? = null,
-        allowUpdateUrlChange: Boolean = false
+        allowUpdateUrlChange: Boolean = false,
+        marketItem: PluginMarketItem? = null,
+        installOrigin: PluginInstallOrigin = PluginInstallOrigin.USER_CUSTOM
     ): PluginScriptEntry = synchronized(REPOSITORY_LOCK) {
         val validated = candidate as? ValidatedInstallCandidate
             ?: failRepository(
@@ -396,19 +415,46 @@ internal class PluginScriptRepository(
             isBuiltin = false
         )?.let { violation -> failRepository(violation.code, violation.message) }
 
-        val scriptRef = scriptRefFor(decoded.id, computedSha)
-        val scriptFile = resolveProviderScriptFile(decoded.id, scriptRef, computedSha)
         val oldEntry = view.stateEntries[decoded.id]
-        if (replacing != null) {
-            val current = view.effectiveRecord(decoded.id)
-            val matchesCurrent = decoded.id == replacing.providerId &&
-                current?.scriptSha256 == replacing.scriptSha256 &&
-                current.source == replacing.source &&
-                current.updateUrl == replacing.updateUrl
+        val current = view.effectiveRecord(decoded.id)
+        if (replacing != null || marketItem != null) {
+            val matchesCurrent = if (replacing == null) {
+                current == null
+            } else {
+                decoded.id == replacing.providerId &&
+                    current?.scriptSha256 == replacing.scriptSha256 &&
+                    current.source == replacing.source &&
+                    current.updateUrl == replacing.updateUrl
+            }
             if (!matchesCurrent) {
                 failRepository(PluginScriptRepositoryError.UPDATE_SOURCE_CHANGED, "Plugin changed during update confirmation")
             }
         }
+
+        val builtin = view.builtinsById[decoded.id]
+        if (builtin != null &&
+            installOrigin == PluginInstallOrigin.OFFICIAL_UPDATE &&
+            !isNewerPluginVersion(decoded.version, builtin.version)
+        ) {
+            // Official update is already included in (or older than) the APK baseline:
+            // drop any previous user override and return the built-in baseline directly.
+            val updatedEntries = LinkedHashMap(view.stateEntries).apply {
+                remove(decoded.id)
+            }
+            if (oldEntry != null || view.supersededOfficialIds.isNotEmpty()) {
+                writeStateLocked(updatedEntries)
+            }
+            cleanupProviderScriptsLocked(decoded.id, keepScriptSha256 = null)
+            view.supersededOfficialIds.forEach { supersededId ->
+                if (supersededId != decoded.id) {
+                    cleanupProviderScriptsLocked(supersededId, keepScriptSha256 = null)
+                }
+            }
+            return@synchronized view.toEntry(builtin)
+        }
+
+        val scriptRef = scriptRefFor(decoded.id, computedSha)
+        val scriptFile = resolveProviderScriptFile(decoded.id, scriptRef, computedSha)
         val existedBefore = scriptFile.isFile
         if (existedBefore) {
             readVerifiedScriptFile(scriptFile, computedSha)
@@ -420,10 +466,10 @@ internal class PluginScriptRepository(
             }
         }
 
-        val previousUpdateUrl = view.effectiveRecord(decoded.id)?.updateUrl
+        val previousUpdateUrl = current?.updateUrl
         val declaredUpdateUrl = validated.declaredUpdateUrl ?: decoded.updateUrl?.let(::pluginScriptDownloadUrl)
         val resolvedUpdateUrl = when {
-            previousUpdateUrl == null -> declaredUpdateUrl ?: updateUrl
+            previousUpdateUrl == null -> declaredUpdateUrl ?: marketItem?.scriptUrl ?: updateUrl
             allowUpdateUrlChange -> declaredUpdateUrl ?: previousUpdateUrl
             else -> previousUpdateUrl
         }
@@ -432,8 +478,10 @@ internal class PluginScriptRepository(
             manifestJson = document.manifestJson,
             scriptSha256 = computedSha,
             scriptRef = scriptRef,
-            updateUrl = resolvedUpdateUrl
-        )
+            updateUrl = resolvedUpdateUrl,
+            marketIcon = if (marketItem != null) marketItem.icon else oldEntry?.marketIcon,
+            installOrigin = installOrigin
+        ).withDisplayIcon(view.builtinsById)
         val updatedEntries = LinkedHashMap(view.stateEntries).apply {
             put(decoded.id, newRecord)
         }
@@ -447,7 +495,27 @@ internal class PluginScriptRepository(
             failRepository(PluginScriptRepositoryError.WRITE_FAILED, "Failed to commit plugin registry state")
         }
         cleanupProviderScriptsLocked(decoded.id, keepScriptSha256 = computedSha)
+        view.supersededOfficialIds.forEach { supersededId ->
+            if (supersededId != decoded.id) {
+                cleanupProviderScriptsLocked(supersededId, keepScriptSha256 = null)
+            }
+        }
         view.toEntry(newRecord)
+    }
+
+    /**
+     * Prunes official-channel override records whose APK built-in baseline is already at the same
+     * or newer version, cleaning up their stale script files. Provider configs and model files are
+     * untouched. Returns the number of pruned entries.
+     */
+    fun pruneSupersededOfficialUpdates(): Int = synchronized(REPOSITORY_LOCK) {
+        val view = loadRepositoryViewLocked()
+        if (view.supersededOfficialIds.isEmpty()) return@synchronized 0
+        writeStateLocked(view.stateEntries)
+        view.supersededOfficialIds.forEach { providerId ->
+            cleanupProviderScriptsLocked(providerId, keepScriptSha256 = null)
+        }
+        view.supersededOfficialIds.size
     }
 
     /**
@@ -457,9 +525,14 @@ internal class PluginScriptRepository(
     fun restoreBuiltinBaseline(providerId: ProviderId): Boolean = synchronized(REPOSITORY_LOCK) {
         val view = loadRepositoryViewLocked()
         if (providerId !in view.builtinsById) return@synchronized false
-        if (providerId !in view.stateEntries) return@synchronized true
+        if (providerId !in view.stateEntries && providerId !in view.supersededOfficialIds) return@synchronized true
         writeStateLocked(view.stateEntries - providerId)
         cleanupProviderScriptsLocked(providerId, keepScriptSha256 = null)
+        view.supersededOfficialIds.forEach { supersededId ->
+            if (supersededId != providerId) {
+                cleanupProviderScriptsLocked(supersededId, keepScriptSha256 = null)
+            }
+        }
         true
     }
 
@@ -472,6 +545,9 @@ internal class PluginScriptRepository(
         if (providerId !in view.stateEntries) return@synchronized false
         writeStateLocked(view.stateEntries - providerId)
         cleanupProviderScriptsLocked(providerId, keepScriptSha256 = null)
+        view.supersededOfficialIds.forEach { supersededId ->
+            cleanupProviderScriptsLocked(supersededId, keepScriptSha256 = null)
+        }
         true
     }
 
@@ -484,7 +560,12 @@ internal class PluginScriptRepository(
             addAliasesToMap(record.manifest, aliasOwners)
         }
         val stateEntries = LinkedHashMap<ProviderId, PluginVersionRecord>()
+        val supersededOfficialIds = LinkedHashSet<ProviderId>()
         loadStateRecordsLocked().values.forEach { record ->
+            if (isSupersededByBuiltin(record, builtinsById[record.providerId])) {
+                supersededOfficialIds += record.providerId
+                return@forEach
+            }
             val violation = findInstallPolicyViolation(
                 manifest = record.manifest,
                 existingBuiltins = builtinsById,
@@ -499,14 +580,24 @@ internal class PluginScriptRepository(
                 )
                 return@forEach
             }
-            stateEntries[record.providerId] = record
+            stateEntries[record.providerId] = record.withDisplayIcon(builtinsById)
             addAliasesToMap(record.manifest, aliasOwners)
         }
         return RepositoryView(
             builtins = builtins,
             builtinsById = builtinsById,
-            stateEntries = stateEntries
+            stateEntries = stateEntries,
+            supersededOfficialIds = supersededOfficialIds
         )
+    }
+
+    private fun isSupersededByBuiltin(
+        record: PluginVersionRecord,
+        builtin: PluginVersionRecord?
+    ): Boolean {
+        if (builtin == null) return false
+        if (record.installOrigin != PluginInstallOrigin.OFFICIAL_UPDATE) return false
+        return !isNewerPluginVersion(record.version, builtin.version)
     }
 
     private fun loadBuiltinRecordsLocked(): List<PluginVersionRecord> {
@@ -786,12 +877,28 @@ internal class PluginScriptRepository(
             failRepository(PluginScriptRepositoryError.INVALID_STATE, "Plugin registry entry version does not match its manifest")
         }
         val storedUpdateUrl = (obj["updateUrl"] as? JsonPrimitive)?.content?.let(::pluginScriptDownloadUrl)
+        val installOrigin = when (
+            val rawOrigin = obj.optionalStringField(
+                key = "installOrigin",
+                code = PluginScriptRepositoryError.INVALID_STATE,
+                message = "Plugin registry entry installOrigin must be a string"
+            )
+        ) {
+            null, STATE_ORIGIN_USER_CUSTOM -> PluginInstallOrigin.USER_CUSTOM
+            STATE_ORIGIN_OFFICIAL_UPDATE -> PluginInstallOrigin.OFFICIAL_UPDATE
+            else -> failRepository(
+                PluginScriptRepositoryError.INVALID_STATE,
+                "Plugin registry entry installOrigin is invalid"
+            )
+        }
         return userVersionRecord(
             manifest = manifest,
             manifestJson = manifestElement,
             scriptSha256 = sha,
             scriptRef = scriptRef,
-            updateUrl = storedUpdateUrl ?: manifest.updateUrl?.let(::pluginScriptDownloadUrl)
+            updateUrl = storedUpdateUrl ?: manifest.updateUrl?.let(::pluginScriptDownloadUrl),
+            marketIcon = obj["marketIcon"]?.let { decodeMarketIcon(it) },
+            installOrigin = installOrigin
         )
     }
 
@@ -830,11 +937,25 @@ internal class PluginScriptRepository(
                             entry.providerId.value,
                             buildJsonObject {
                                 put("source", STATE_SOURCE_USER)
+                                put(
+                                    "installOrigin",
+                                    when (entry.installOrigin) {
+                                        PluginInstallOrigin.OFFICIAL_UPDATE -> STATE_ORIGIN_OFFICIAL_UPDATE
+                                        PluginInstallOrigin.USER_CUSTOM, null -> STATE_ORIGIN_USER_CUSTOM
+                                    }
+                                )
                                 put("version", entry.version)
                                 put("script", entry.scriptRef)
                                 put("sha256", entry.scriptSha256)
                                 put("manifest", entry.manifestJson)
                                 entry.updateUrl?.let { put("updateUrl", it.toString()) }
+                                entry.marketIcon?.let { icon ->
+                                    val iconJson = buildJsonObject {
+                                        put("light", icon.lightUrl)
+                                        icon.darkUrl?.let { put("dark", it) }
+                                    }
+                                    put("marketIcon", iconJson)
+                                }
                             }
                         )
                     }
@@ -852,12 +973,20 @@ internal class PluginScriptRepository(
         }
     }
 
+    private fun PluginVersionRecord.withDisplayIcon(builtinsById: Map<ProviderId, PluginVersionRecord>): PluginVersionRecord {
+        if (manifest.icon != null) return this
+        val icon = builtinsById[providerId]?.manifest?.icon ?: marketIcon ?: return this
+        return copy(manifest = manifest.copy(icon = icon))
+    }
+
     private fun userVersionRecord(
         manifest: AsrPluginManifest,
         manifestJson: JsonObject,
         scriptSha256: String,
         scriptRef: String,
-        updateUrl: HttpUrl? = null
+        updateUrl: HttpUrl?,
+        marketIcon: PluginIconSpec?,
+        installOrigin: PluginInstallOrigin
     ): PluginVersionRecord = PluginVersionRecord(
         providerId = manifest.id,
         source = ProviderSource.JS_USER,
@@ -866,7 +995,9 @@ internal class PluginScriptRepository(
         scriptSha256 = scriptSha256,
         manifest = manifest,
         manifestJson = manifestJson,
-        updateUrl = updateUrl
+        updateUrl = updateUrl,
+        marketIcon = marketIcon,
+        installOrigin = installOrigin
     )
 
     private fun readVerifiedSnapshot(record: PluginVersionRecord): PluginScriptSnapshot {

@@ -35,6 +35,16 @@ internal const val OFFICIAL_MARKET_ID = "bibi-official"
 internal const val OFFICIAL_MARKET_URL = "https://brycewg.github.io/BiBi-Keyboard-Plugins/market-index.json"
 private const val OFFICIAL_MARKET_NAME = "BiBi Official Plugins"
 
+internal fun isOfficialPluginScriptUrl(url: HttpUrl?): Boolean {
+    if (url == null || !url.isHttps) return false
+    val official = canonicalMarketSourceUrl(OFFICIAL_MARKET_URL) ?: return false
+    if (!url.host.equals(official.host, ignoreCase = true) || url.port != official.port) {
+        return false
+    }
+    val officialBasePath = official.encodedPath.substringBeforeLast('/', missingDelimiterValue = "") + "/"
+    return url.encodedPath.startsWith(officialBasePath)
+}
+
 private val MARKET_SOURCES_JSON = Json { isLenient = false }
 
 internal enum class PluginMarketSourceError {

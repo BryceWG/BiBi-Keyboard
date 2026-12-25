@@ -14,6 +14,7 @@
     <string name="asr_provider_manager_load_failed">プロバイダーを読み込めませんでした。もう一度お試しください。</string>
     <string name="asr_provider_manager_retry">再試行</string>
     <string name="asr_provider_manager_source_builtin">組み込み</string>
+    <string name="asr_provider_manager_source_official_update">組み込み · 公式更新</string>
     <string name="asr_provider_manager_source_user_version">組み込み · ユーザー版</string>
     <string name="asr_provider_manager_source_user_installed">ユーザーがインストール</string>
     <string name="asr_provider_manager_meta">v%1$s · %2$s</string>
@@ -120,6 +121,7 @@
     <string name="asr_provider_manager_show_in_picker">選択候補に %1$s を表示</string>
     <string name="asr_provider_manager_badge_primary">現在のメイン</string>
     <string name="asr_provider_manager_badge_backup">バックアップ有効</string>
+    <string name="asr_provider_manager_badge_official_update">公式更新</string>
     <string name="asr_provider_manager_badge_user_version">ユーザー版</string>
     <string name="asr_provider_manager_domains_meta">ドメイン：%1$s</string>
     <string name="asr_provider_manager_install_section_permission_changes">権限の変更</string>

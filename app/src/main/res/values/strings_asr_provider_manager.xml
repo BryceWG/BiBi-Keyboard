@@ -14,6 +14,7 @@
     <string name="asr_provider_manager_load_failed">Couldn’t load providers. Try again.</string>
     <string name="asr_provider_manager_retry">Retry</string>
     <string name="asr_provider_manager_source_builtin">Built-in</string>
+    <string name="asr_provider_manager_source_official_update">Built-in · Official update</string>
     <string name="asr_provider_manager_source_user_version">Built-in · User version</string>
     <string name="asr_provider_manager_source_user_installed">User installed</string>
     <string name="asr_provider_manager_meta">v%1$s · %2$s</string>
@@ -120,6 +121,7 @@
     <string name="asr_provider_manager_show_in_picker">Show %1$s in picker</string>
     <string name="asr_provider_manager_badge_primary">Primary</string>
     <string name="asr_provider_manager_badge_backup">Enabled backup</string>
+    <string name="asr_provider_manager_badge_official_update">Official update</string>
     <string name="asr_provider_manager_badge_user_version">User version</string>
     <string name="asr_provider_manager_domains_meta">Domains: %1$s</string>
     <string name="asr_provider_manager_install_section_permission_changes">Permission changes</string>

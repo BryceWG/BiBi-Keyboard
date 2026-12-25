@@ -16,6 +16,7 @@ import com.brycewg.asrkb.asr.plugin.AsrPluginTrialDebugEvent
 import com.brycewg.asrkb.asr.plugin.AsrPluginTrialResult
 import com.brycewg.asrkb.asr.plugin.AsrPluginTrialRunner
 import com.brycewg.asrkb.asr.plugin.PluginInstallCandidate
+import com.brycewg.asrkb.asr.plugin.PluginInstallOrigin
 import com.brycewg.asrkb.asr.plugin.PluginScriptEntry
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepository
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryException
@@ -332,7 +333,8 @@ internal class AsrPluginEditorViewModel(
                 withContext(Dispatchers.IO) {
                     repository.confirmInstall(
                         candidate = candidate,
-                        allowUpdateUrlChange = allowUpdateUrlChange
+                        allowUpdateUrlChange = allowUpdateUrlChange,
+                        installOrigin = PluginInstallOrigin.USER_CUSTOM
                     )
                 }
             } catch (cancelled: CancellationException) {

@@ -14,6 +14,7 @@
     <string name="asr_provider_manager_load_failed">无法加载供应商，请重试。</string>
     <string name="asr_provider_manager_retry">重试</string>
     <string name="asr_provider_manager_source_builtin">内置</string>
+    <string name="asr_provider_manager_source_official_update">内置 · 官方更新</string>
     <string name="asr_provider_manager_source_user_version">内置 · 用户版本</string>
     <string name="asr_provider_manager_source_user_installed">用户已安装</string>
     <string name="asr_provider_manager_meta">v%1$s · %2$s</string>
@@ -120,6 +121,7 @@
     <string name="asr_provider_manager_show_in_picker">在选择器中显示 %1$s</string>
     <string name="asr_provider_manager_badge_primary">当前主用</string>
     <string name="asr_provider_manager_badge_backup">已启用备选</string>
+    <string name="asr_provider_manager_badge_official_update">官方更新</string>
     <string name="asr_provider_manager_badge_user_version">用户版本</string>
     <string name="asr_provider_manager_domains_meta">域名：%1$s</string>
     <string name="asr_provider_manager_install_section_permission_changes">权限变更</string>

@@ -14,6 +14,7 @@
     <string name="asr_provider_manager_load_failed">無法載入供應商，請重試。</string>
     <string name="asr_provider_manager_retry">重試</string>
     <string name="asr_provider_manager_source_builtin">內建</string>
+    <string name="asr_provider_manager_source_official_update">內建 · 官方更新</string>
     <string name="asr_provider_manager_source_user_version">內建 · 使用者版本</string>
     <string name="asr_provider_manager_source_user_installed">使用者已安裝</string>
     <string name="asr_provider_manager_meta">v%1$s · %2$s</string>
@@ -120,6 +121,7 @@
     <string name="asr_provider_manager_show_in_picker">在選擇器中顯示 %1$s</string>
     <string name="asr_provider_manager_badge_primary">目前主用</string>
     <string name="asr_provider_manager_badge_backup">已啟用備用</string>
+    <string name="asr_provider_manager_badge_official_update">官方更新</string>
     <string name="asr_provider_manager_badge_user_version">使用者版本</string>
     <string name="asr_provider_manager_domains_meta">網域：%1$s</string>
     <string name="asr_provider_manager_install_section_permission_changes">權限變更</string>

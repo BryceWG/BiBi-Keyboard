@@ -152,16 +152,25 @@ internal object JsPluginProviderRegistrar {
         repository: PluginScriptRepository,
         logContext: Context?
     ): Boolean = try {
+        val prunedOfficialUpdates = try {
+            repository.pruneSupersededOfficialUpdates()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to prune superseded official plugin updates", t)
+            0
+        }
         val layers = repository.listRegistrationMetadata()
         applyLayers(repository, layers)
         if (logContext != null) {
             logBaseSafe(
                 context = logContext,
                 event = "js_plugin_registry_loaded",
-                data = mapOf(
-                    "baselines" to layers.builtinBaselines.size,
-                    "userVersions" to layers.userVersions.size
-                )
+                data = buildMap {
+                    put("baselines", layers.builtinBaselines.size)
+                    put("userVersions", layers.userVersions.size)
+                    if (prunedOfficialUpdates > 0) {
+                        put("prunedOfficialUpdates", prunedOfficialUpdates)
+                    }
+                }
             )
         }
         true

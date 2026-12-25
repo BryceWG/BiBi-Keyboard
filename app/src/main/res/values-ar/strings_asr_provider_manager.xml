@@ -14,6 +14,7 @@
     <string name="asr_provider_manager_load_failed">تعذّر تحميل المزوّدات. حاول مرة أخرى.</string>
     <string name="asr_provider_manager_retry">إعادة المحاولة</string>
     <string name="asr_provider_manager_source_builtin">مدمج</string>
+    <string name="asr_provider_manager_source_official_update">مدمج · تحديث رسمي</string>
     <string name="asr_provider_manager_source_user_version">مدمج · إصدار المستخدم</string>
     <string name="asr_provider_manager_source_user_installed">مثبّت من المستخدم</string>
     <string name="asr_provider_manager_meta">الإصدار %1$s · %2$s</string>
@@ -120,6 +121,7 @@
     <string name="asr_provider_manager_show_in_picker">إظهار %1$s في المحدد</string>
     <string name="asr_provider_manager_badge_primary">الرئيسي الحالي</string>
     <string name="asr_provider_manager_badge_backup">احتياطي مفعّل</string>
+    <string name="asr_provider_manager_badge_official_update">تحديث رسمي</string>
     <string name="asr_provider_manager_badge_user_version">إصدار المستخدم</string>
     <string name="asr_provider_manager_domains_meta">النطاقات: %1$s</string>
     <string name="asr_provider_manager_install_section_permission_changes">تغييرات الأذونات</string>
