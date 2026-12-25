@@ -475,11 +475,6 @@ class AsrSessionManager(
         }
     }
 
-    /**
-     * 确保引擎与当前模式匹配（用于模式切换时避免重建引擎）
-     */
-    fun ensureEngineMatchesMode(): StreamingAsrEngine? = ensureEngineMatchesMode(0L)
-
     private fun tryReuseMatchedEngine(
         matched: StreamingAsrEngine?,
         targetSessionSeq: Long

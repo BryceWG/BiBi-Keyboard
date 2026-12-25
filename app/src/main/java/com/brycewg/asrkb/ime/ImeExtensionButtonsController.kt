@@ -132,7 +132,8 @@ internal class ImeExtensionButtonsController(
     private fun handleLayoutBlockAction(def: BlockDef, panel: KeyboardLayoutPanel, source: View) {
         when (def.id) {
             "mic", "ai_mic" -> {
-                if (checkAsrReady()) {
+                val isIdle = actionHandler.getCurrentState() is KeyboardState.Idle
+                if (!isIdle || checkAsrReady()) {
                     actionHandler.handleMicTapToggle()
                 }
             }

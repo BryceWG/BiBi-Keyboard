@@ -398,15 +398,19 @@ class AsrKeyboardService :
         // 自动启动录音（如果开启了设置）
         if (prefs.autoStartRecordingOnShow) {
             // 与手动开始保持一致的就绪性校验，避免在缺少 Key/模型时进入 Listening 状态
-            if (!checkAsrReady()) {
-                // refreshPermissionUi() 已在校验中处理，这里直接返回
-            } else {
+            if (actionHandler.getCurrentState() is KeyboardState.Idle &&
+                !asrManager.isRunning() &&
+                checkAsrReady()
+            ) {
                 // 延迟一小段时间再启动，确保键盘 UI 已完全显示
                 rootView?.postDelayed({
-                    // 再次确认仍然就绪（期间用户可能改了设置/权限）
+                    // 再次确认仍然空闲且就绪（期间用户可能改了设置/权限）
+                    if (actionHandler.getCurrentState() !is KeyboardState.Idle ||
+                        asrManager.isRunning()
+                    ) {
+                        return@postDelayed
+                    }
                     if (!checkAsrReady()) return@postDelayed
-                    if (asrManager.isRunning()) return@postDelayed
-                    if (actionHandler.getCurrentState() !is KeyboardState.Idle) return@postDelayed
                     actionHandler.startAutoRecording()
                 }, 100)
             }
@@ -921,8 +925,6 @@ class AsrKeyboardService :
                 }
             }
         }
-        // 确保引擎匹配当前模式
-        asrManager.ensureEngineMatchesMode()
         return true
     }
 

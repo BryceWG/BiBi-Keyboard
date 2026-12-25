@@ -57,13 +57,16 @@ internal class MicGestureController(
                 actionHandler.handleLockedMicTap()
                 return@setOnClickListener
             }
-            if (!checkAsrReady()) return@setOnClickListener
+            val state = actionHandler.getCurrentState()
+            // 仅在空闲且准备开始录音时校验就绪状态；
+            // 录音中/处理中再次点击属于停录或取消，不得重建并取消当前引擎。
+            if (state is KeyboardState.Idle && !checkAsrReady()) return@setOnClickListener
             safeLog(
                 event = "mic_click",
                 data = mapOf(
                     "tapToggle" to true,
-                    "state" to actionHandler.getCurrentState().diagnosticName,
-                    "running" to (actionHandler.getCurrentState() is KeyboardState.Listening),
+                    "state" to state.diagnosticName,
+                    "running" to (state is KeyboardState.Listening),
                     "aiPanel" to isAiEditPanelVisible()
                 )
             )
