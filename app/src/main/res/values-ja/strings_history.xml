@@ -49,6 +49,7 @@
     <string name="hint_search_api_log">ベンダー、モデル、ホスト、パス、エラーを検索…</string>
     <string name="api_log_filter_asr">ASR</string>
     <string name="api_log_filter_llm">LLM</string>
+    <string name="api_log_filter_remote">リモート</string>
     <string name="api_log_filter_failed">失敗</string>
     <string name="api_log_status_success">成功</string>
     <string name="api_log_status_failed">失敗</string>

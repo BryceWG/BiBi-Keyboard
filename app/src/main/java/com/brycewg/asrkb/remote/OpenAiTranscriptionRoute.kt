@@ -61,6 +61,53 @@ internal fun Route.installOpenAiTranscriptionRoute(
     audioDecoder: RemoteAudioDecoder
 ) {
     post("/v1/audio/transcriptions") {
+        val apiLog =
+            RemoteApiLogRecorder.begin(
+                call = call,
+                protocol = "HTTP",
+                method = "POST",
+                path = "/v1/audio/transcriptions",
+                defaultVendor = "OpenAI",
+                defaultModel = PROTOCOL_OPENAI_HTTP
+            )
+        var requestSummary = openAiRequestSummary(format = "unknown", audioBytes = 0, audioMs = 0L)
+        var logModel = PROTOCOL_OPENAI_HTTP
+        fun finishLog(
+            statusCode: Int,
+            success: Boolean,
+            responseSummary: String,
+            errorSummary: String = "",
+            canceled: Boolean = false
+        ) {
+            apiLog.finish(
+                requestSummary = requestSummary,
+                requestStructure = "multipart/form-data",
+                responseSummary = responseSummary,
+                httpCode = statusCode,
+                success = success,
+                canceled = canceled,
+                errorSummary = errorSummary,
+                vendor = "OpenAI",
+                model = logModel
+            )
+        }
+        fun finishFailure(status: HttpStatusCode, code: String) {
+            finishLog(
+                statusCode = status.value,
+                success = false,
+                responseSummary = "errorCode=$code",
+                errorSummary = code
+            )
+        }
+        fun finishCanceled() {
+            finishLog(
+                statusCode = 0,
+                success = false,
+                responseSummary = "canceled",
+                errorSummary = "canceled",
+                canceled = true
+            )
+        }
         val authorization = call.request.headers[HttpHeaders.Authorization]
         if (!authGuard.isAuthorized(authorization)) {
             call.respondOpenAiError(
@@ -69,6 +116,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                 type = "invalid_request_error",
                 code = "invalid_api_key"
             )
+            finishFailure(HttpStatusCode.Unauthorized, "invalid_api_key")
             return@post
         }
 
@@ -88,8 +136,10 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "invalid_request_error",
                     code = "file_too_large"
                 )
+                finishFailure(HttpStatusCode.PayloadTooLarge, "file_too_large")
                 return@post
             } catch (e: CancellationException) {
+                finishCanceled()
                 throw e
             } catch (e: Exception) {
                 DebugLogManager.logWarning(
@@ -105,6 +155,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "invalid_request_error",
                     code = "invalid_request"
                 )
+                finishFailure(HttpStatusCode.BadRequest, "invalid_request")
                 return@post
             }
         if (upload == null) {
@@ -114,8 +165,15 @@ internal fun Route.installOpenAiTranscriptionRoute(
                 type = "invalid_request_error",
                 code = "missing_file"
             )
+            finishFailure(HttpStatusCode.BadRequest, "missing_file")
             return@post
         }
+        requestSummary =
+            openAiRequestSummary(
+                format = upload.responseFormat,
+                audioBytes = upload.audioBytes.size,
+                audioMs = 0L
+            )
 
         val decoded =
             try {
@@ -125,6 +183,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     upload.contentType
                 )
             } catch (e: CancellationException) {
+                finishCanceled()
                 throw e
             } catch (e: RemoteAudioDecodeException) {
                 DebugLogManager.logWarning(
@@ -140,6 +199,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "invalid_request_error",
                     code = "invalid_audio"
                 )
+                finishFailure(HttpStatusCode.BadRequest, "invalid_audio")
                 return@post
             } catch (e: Exception) {
                 DebugLogManager.logWarning(
@@ -155,6 +215,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "invalid_request_error",
                     code = "invalid_audio"
                 )
+                finishFailure(HttpStatusCode.BadRequest, "invalid_audio")
                 return@post
             }
         if (decoded.pcm16kMono.isEmpty()) {
@@ -164,13 +225,21 @@ internal fun Route.installOpenAiTranscriptionRoute(
                 type = "invalid_request_error",
                 code = "invalid_audio"
             )
+            finishFailure(HttpStatusCode.BadRequest, "invalid_audio")
             return@post
         }
+        requestSummary =
+            openAiRequestSummary(
+                format = upload.responseFormat,
+                audioBytes = upload.audioBytes.size,
+                audioMs = decoded.durationMs
+            )
 
         val acquireResult =
             try {
                 coordinator.acquireAndStart(PROTOCOL_OPENAI_HTTP)
             } catch (e: CancellationException) {
+                finishCanceled()
                 throw e
             } catch (e: Exception) {
                 DebugLogManager.logWarning(
@@ -186,6 +255,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "server_error",
                     code = "internal_error"
                 )
+                finishFailure(HttpStatusCode.InternalServerError, "internal_error")
                 return@post
             }
         val lease =
@@ -204,6 +274,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                         type = "invalid_request_error",
                         code = "session_busy"
                     )
+                    finishFailure(HttpStatusCode.Conflict, "session_busy")
                     return@post
                 }
                 is RemoteSessionAcquireResult.Unavailable -> {
@@ -231,14 +302,22 @@ internal fun Route.installOpenAiTranscriptionRoute(
                         type = "server_error",
                         code = code
                     )
+                    finishLog(
+                        statusCode = status.value,
+                        success = false,
+                        responseSummary = "errorCode=$code",
+                        errorSummary = "session_unavailable"
+                    )
                     return@post
                 }
             }
+        logModel = remoteApiLogModel(PROTOCOL_OPENAI_HTTP, lease.vendorId)
 
         val outcome =
             try {
                 transcribeWithLease(context, lease, decoded.pcm16kMono)
             } catch (e: CancellationException) {
+                finishCanceled()
                 throw e
             } catch (e: Exception) {
                 DebugLogManager.logWarning(
@@ -275,6 +354,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "server_error",
                     code = "upstream_timeout"
                 )
+                finishFailure(HttpStatusCode.GatewayTimeout, "upstream_timeout")
             }
             is TranscriptionOutcome.Failure -> {
                 DebugLogManager.logWarning(
@@ -294,6 +374,7 @@ internal fun Route.installOpenAiTranscriptionRoute(
                     type = "server_error",
                     code = outcome.code
                 )
+                finishFailure(HttpStatusCode.InternalServerError, outcome.code)
             }
             is TranscriptionOutcome.Success -> {
                 when (upload.responseFormat) {
@@ -321,9 +402,23 @@ internal fun Route.installOpenAiTranscriptionRoute(
                         call.respondText(body, ContentType.Application.Json, HttpStatusCode.OK)
                     }
                 }
+                finishLog(
+                    statusCode = HttpStatusCode.OK.value,
+                    success = true,
+                    responseSummary = "format=${upload.responseFormat}; textChars=${outcome.text.length}"
+                )
             }
         }
     }
+}
+
+private fun openAiRequestSummary(
+    format: String,
+    audioBytes: Int,
+    audioMs: Long
+): String {
+    val safeFormat = format.trim().ifBlank { "unknown" }
+    return "format=$safeFormat; audioBytes=${audioBytes.coerceAtLeast(0)}; audioMs=${audioMs.coerceAtLeast(0L)}"
 }
 
 private suspend fun parseUpload(

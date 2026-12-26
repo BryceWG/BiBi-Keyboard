@@ -80,6 +80,24 @@ private sealed interface ReceiveOutcome {
     data object TimedOut : ReceiveOutcome
 }
 
+private class BibiWsLogState {
+    @Volatile var pcmBytes: Long = 0L
+
+    @Volatile var finalReceived: Boolean = false
+
+    @Volatile var finalTextChars: Int = 0
+
+    @Volatile var polished: Boolean = false
+
+    @Volatile var errorCode: Int? = null
+
+    @Volatile var receiveEnd: ReceiveLoopEnd? = null
+
+    @Volatile var unexpectedErrorType: String? = null
+
+    @Volatile var canceledByCoroutine: Boolean = false
+}
+
 internal fun Route.installBibiWsRoute(
     context: Context,
     authGuard: RemoteAuthGuard,
@@ -88,11 +106,44 @@ internal fun Route.installBibiWsRoute(
     webSocket("/v1/bibi/ws") {
         val session: WebSocketSession = this
         val connection = WsConnection(context, session)
+        val apiLog =
+            RemoteApiLogRecorder.begin(
+                call = call,
+                protocol = "WS",
+                method = "WS",
+                path = "/v1/bibi/ws",
+                defaultVendor = "BiBi WS",
+                defaultModel = PROTOCOL_BIBI_WS
+            )
+        var logVendor = "BiBi WS"
+        var logModel = PROTOCOL_BIBI_WS
+        var logClient: String? = null
+        var logPostProcess: String? = null
+        var hasContextText = false
+        var hasApp = false
+        fun finishEarly(
+            statusCode: Int,
+            code: String,
+            canceled: Boolean = false
+        ) {
+            apiLog.finish(
+                vendor = logVendor,
+                model = logModel,
+                requestSummary = bibiRequestSummary(logClient, logPostProcess, hasContextText, hasApp, 0L),
+                requestStructure = "bibi_ws_v1",
+                responseSummary = if (canceled) "canceled" else "errorCode=$code",
+                httpCode = statusCode,
+                success = false,
+                canceled = canceled,
+                errorSummary = code
+            )
+        }
         val authorization = call.request.headers[HttpHeaders.Authorization]
         val queryToken = call.request.queryParameters["token"]
         if (!authGuard.isAuthorized(authorization, queryToken)) {
             connection.sendError(401, "Unauthorized")
             connection.closeNormal("Unauthorized")
+            finishEarly(401, "unauthorized")
             return@webSocket
         }
 
@@ -108,15 +159,34 @@ internal fun Route.installBibiWsRoute(
                     )
                     connection.sendError(400, startOutcome.message)
                     connection.closeNormal("invalid start")
+                    finishEarly(400, "invalid_start")
                     return@webSocket
                 }
                 StartHandshakeOutcome.Timeout -> {
                     connection.sendError(408, "Timed out waiting for start message")
                     connection.closeNormal("timeout")
+                    finishEarly(408, "start_timeout")
                     return@webSocket
                 }
-                StartHandshakeOutcome.Closed -> return@webSocket
+                StartHandshakeOutcome.Closed -> {
+                    finishEarly(0, "client_disconnected", canceled = true)
+                    return@webSocket
+                }
             }
+
+        val clientName = config.request.client?.name?.trim().orEmpty()
+        logClient = clientName.takeIf { it.isNotEmpty() }
+        logClient?.let { logVendor = it }
+        logPostProcess = config.request.options.postProcess.name.lowercase(Locale.ROOT)
+        val contextText = config.request.context?.text
+        hasContextText =
+            contextText != null &&
+            (
+                !contextText.before.isNullOrBlank() ||
+                    !contextText.after.isNullOrBlank() ||
+                    !contextText.selected.isNullOrBlank()
+                )
+        hasApp = config.request.context?.app != null
 
         val acquireResult = coordinator.acquireAndStart(PROTOCOL_BIBI_WS, config.request)
         val lease =
@@ -131,6 +201,7 @@ internal fun Route.installBibiWsRoute(
                     )
                     connection.sendError(409, "Another recognition session is currently running")
                     connection.closeNormal("busy")
+                    finishEarly(409, "session_busy")
                     return@webSocket
                 }
                 is RemoteSessionAcquireResult.Unavailable -> {
@@ -148,9 +219,12 @@ internal fun Route.installBibiWsRoute(
                     )
                     connection.sendError(503, message)
                     connection.closeNormal("unavailable")
+                    finishEarly(503, code)
                     return@webSocket
                 }
             }
+        logModel = remoteApiLogModel(PROTOCOL_BIBI_WS, lease.vendorId)
+        val logState = BibiWsLogState()
 
         try {
             connection.sendJson(
@@ -188,7 +262,7 @@ internal fun Route.installBibiWsRoute(
                 val forwardJob =
                     launch {
                         try {
-                            forwardEvents(connection, lease)
+                            forwardEvents(connection, lease, logState)
                         } finally {
                             receiveJob.cancel()
                         }
@@ -197,7 +271,9 @@ internal fun Route.installBibiWsRoute(
                     launch {
                         var keepForwarder = false
                         try {
-                            when (receiveAudioLoop(connection, session, lease, config)) {
+                            val loopEnd = receiveAudioLoop(connection, session, lease, config, logState)
+                            logState.receiveEnd = loopEnd
+                            when (loopEnd) {
                                 ReceiveLoopEnd.StopRequested -> keepForwarder = true
                                 ReceiveLoopEnd.Cancelled -> Unit
                                 ReceiveLoopEnd.Closed -> Unit
@@ -220,8 +296,10 @@ internal fun Route.installBibiWsRoute(
                 joinAll(forwardJob, receiveJob)
             }
         } catch (e: CancellationException) {
+            logState.canceledByCoroutine = true
             throw e
         } catch (e: Exception) {
+            logState.unexpectedErrorType = remoteApiLogErrorType(e)
             DebugLogManager.logWarning(
                 context,
                 "remote",
@@ -235,8 +313,101 @@ internal fun Route.installBibiWsRoute(
                 closeLeaseSafely(context, lease)
                 connection.closeNormal("closed")
             }
+            val outcome = classifyBibiWsOutcome(logState)
+            apiLog.finish(
+                vendor = logVendor,
+                model = logModel,
+                requestSummary = bibiRequestSummary(logClient, logPostProcess, hasContextText, hasApp, logState.pcmBytes),
+                requestStructure = "bibi_ws_v1",
+                responseSummary = outcome.responseSummary,
+                httpCode = outcome.httpCode,
+                success = outcome.success,
+                canceled = outcome.canceled,
+                errorSummary = outcome.errorSummary
+            )
         }
     }
+}
+
+private data class BibiWsLogOutcome(
+    val httpCode: Int,
+    val success: Boolean,
+    val canceled: Boolean,
+    val responseSummary: String,
+    val errorSummary: String
+)
+
+private fun classifyBibiWsOutcome(state: BibiWsLogState): BibiWsLogOutcome {
+    state.unexpectedErrorType?.let { type ->
+        return BibiWsLogOutcome(
+            httpCode = 500,
+            success = false,
+            canceled = false,
+            responseSummary = "errorCode=500",
+            errorSummary = type
+        )
+    }
+    state.errorCode?.let { code ->
+        return BibiWsLogOutcome(
+            httpCode = if (code > 0) code else 0,
+            success = false,
+            canceled = false,
+            responseSummary = "errorCode=$code",
+            errorSummary = "session_error"
+        )
+    }
+    if (state.finalReceived) {
+        return BibiWsLogOutcome(
+            httpCode = 0,
+            success = true,
+            canceled = false,
+            responseSummary = "textChars=${state.finalTextChars}; polished=${state.polished}",
+            errorSummary = ""
+        )
+    }
+    if (state.canceledByCoroutine) {
+        return BibiWsLogOutcome(
+            httpCode = 0,
+            success = false,
+            canceled = true,
+            responseSummary = "canceled",
+            errorSummary = "canceled"
+        )
+    }
+    return when (state.receiveEnd) {
+        ReceiveLoopEnd.Cancelled ->
+            BibiWsLogOutcome(0, false, true, "canceled", "user_cancel")
+        ReceiveLoopEnd.Closed ->
+            BibiWsLogOutcome(0, false, true, "canceled", "client_disconnected")
+        ReceiveLoopEnd.TimedOut ->
+            BibiWsLogOutcome(408, false, false, "errorCode=408", "idle_timeout")
+        ReceiveLoopEnd.StopRequested ->
+            BibiWsLogOutcome(0, false, false, "errorCode=session_closed", "session_closed")
+        null ->
+            BibiWsLogOutcome(0, false, false, "errorCode=session_closed", "session_closed")
+    }
+}
+
+private fun bibiRequestSummary(
+    clientName: String?,
+    postProcess: String?,
+    hasContextText: Boolean,
+    hasApp: Boolean,
+    pcmBytes: Long
+): String {
+    val client =
+        clientName
+            ?.trim()
+            ?.replace(';', ',')
+            ?.take(48)
+            ?.takeIf { it.isNotEmpty() }
+            ?: "unknown"
+    val postProcessLabel =
+        postProcess
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "unknown"
+    return "client=$client; postProcess=$postProcessLabel; hasContextText=$hasContextText; hasApp=$hasApp; pcmBytes=${pcmBytes.coerceAtLeast(0L)}"
 }
 
 private class WsConnection(
@@ -400,7 +571,8 @@ private fun JsonObject.intField(key: String): Int? = (this[key] as? JsonPrimitiv
 
 private suspend fun forwardEvents(
     connection: WsConnection,
-    lease: RemoteSessionLease
+    lease: RemoteSessionLease,
+    logState: BibiWsLogState
 ) {
     for (event in lease.events) {
         when (event) {
@@ -441,10 +613,14 @@ private suspend fun forwardEvents(
                         put("durationMs", event.durationMs)
                     }
                 )
+                logState.finalTextChars = event.text.length
+                logState.polished = event.polished
+                logState.finalReceived = true
                 connection.closeNormal("final")
                 return
             }
             is RemoteSessionEvent.Error -> {
+                logState.errorCode = event.code
                 connection.sendJson(
                     buildJsonObject {
                         put("type", "error")
@@ -464,7 +640,8 @@ private suspend fun receiveAudioLoop(
     connection: WsConnection,
     session: WebSocketSession,
     lease: RemoteSessionLease,
-    config: StartConfig
+    config: StartConfig,
+    logState: BibiWsLogState
 ): ReceiveLoopEnd {
     var lastAudioAtMs = System.nanoTime() / 1_000_000L
     while (true) {
@@ -486,6 +663,7 @@ private suspend fun receiveAudioLoop(
                 when (val frame = received.frame) {
                     is Frame.Binary -> {
                         val pcm = frame.readBytes()
+                        logState.pcmBytes += pcm.size.toLong()
                         if (pcm.isNotEmpty()) {
                             val mono =
                                 if (config.channels > 1) {

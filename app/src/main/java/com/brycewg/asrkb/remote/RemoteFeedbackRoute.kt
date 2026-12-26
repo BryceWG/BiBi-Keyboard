@@ -33,6 +33,16 @@ internal fun Route.installRemoteFeedbackRoute(
     authGuard: RemoteAuthGuard
 ) {
     post("/v1/bibi/feedback") {
+        val apiLog =
+            RemoteApiLogRecorder.begin(
+                call = call,
+                protocol = "HTTP",
+                method = "POST",
+                path = "/v1/bibi/feedback",
+                defaultVendor = "Feedback",
+                defaultModel = "feedback"
+            )
+        val unknownSummary = "event=unknown; hasSessionId=false; originalChars=0; editedChars=0"
         val authorization = call.request.headers[HttpHeaders.Authorization]
         if (!authGuard.isAuthorized(authorization)) {
             call.respondOpenAiError(
@@ -41,6 +51,14 @@ internal fun Route.installRemoteFeedbackRoute(
                 type = "invalid_request_error",
                 code = "invalid_api_key"
             )
+            apiLog.finish(
+                requestSummary = unknownSummary,
+                requestStructure = "json_feedback",
+                responseSummary = "errorCode=invalid_api_key",
+                httpCode = HttpStatusCode.Unauthorized.value,
+                success = false,
+                errorSummary = "invalid_api_key"
+            )
             return@post
         }
 
@@ -48,6 +66,13 @@ internal fun Route.installRemoteFeedbackRoute(
             try {
                 readCappedFeedbackBody(call, MAX_FEEDBACK_BODY_BYTES)
             } catch (e: CancellationException) {
+                apiLog.finish(
+                    requestSummary = unknownSummary,
+                    requestStructure = "json_feedback",
+                    responseSummary = "canceled",
+                    canceled = true,
+                    errorSummary = "canceled"
+                )
                 throw e
             } catch (e: FeedbackBodyTooLargeException) {
                 call.respondOpenAiError(
@@ -55,6 +80,14 @@ internal fun Route.installRemoteFeedbackRoute(
                     message = "Feedback body exceeds maximum allowed size",
                     type = "invalid_request_error",
                     code = "payload_too_large"
+                )
+                apiLog.finish(
+                    requestSummary = unknownSummary,
+                    requestStructure = "json_feedback",
+                    responseSummary = "errorCode=payload_too_large",
+                    httpCode = HttpStatusCode.PayloadTooLarge.value,
+                    success = false,
+                    errorSummary = "payload_too_large"
                 )
                 return@post
             } catch (e: Exception) {
@@ -70,6 +103,14 @@ internal fun Route.installRemoteFeedbackRoute(
                     type = "invalid_request_error",
                     code = "invalid_request"
                 )
+                apiLog.finish(
+                    requestSummary = unknownSummary,
+                    requestStructure = "json_feedback",
+                    responseSummary = "errorCode=invalid_request",
+                    httpCode = HttpStatusCode.BadRequest.value,
+                    success = false,
+                    errorSummary = "invalid_request"
+                )
                 return@post
             }
 
@@ -81,8 +122,23 @@ internal fun Route.installRemoteFeedbackRoute(
                 type = "invalid_request_error",
                 code = "invalid_feedback"
             )
+            apiLog.finish(
+                requestSummary = unknownSummary,
+                requestStructure = "json_feedback",
+                responseSummary = "errorCode=invalid_feedback",
+                httpCode = HttpStatusCode.BadRequest.value,
+                success = false,
+                errorSummary = "invalid_feedback"
+            )
             return@post
         }
+        val requestSummary =
+            buildString {
+                append("event=").append(feedback.event)
+                append("; hasSessionId=").append(!feedback.sessionId.isNullOrBlank())
+                append("; originalChars=").append(feedback.originalText.length)
+                append("; editedChars=").append(feedback.editedText?.length ?: 0)
+            }
 
         RemoteProtocolSeams.dispatchFeedback(feedback)
         DebugLogManager.logBase(
@@ -95,6 +151,13 @@ internal fun Route.installRemoteFeedbackRoute(
             buildJsonObject { put("accepted", true) }.toString(),
             ContentType.Application.Json,
             HttpStatusCode.Accepted
+        )
+        apiLog.finish(
+            requestSummary = requestSummary,
+            requestStructure = "json_feedback",
+            responseSummary = "accepted=true",
+            httpCode = HttpStatusCode.Accepted.value,
+            success = true
         )
     }
 }

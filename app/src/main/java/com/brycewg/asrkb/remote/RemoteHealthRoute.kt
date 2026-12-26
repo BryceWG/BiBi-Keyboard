@@ -40,6 +40,15 @@ internal fun Route.installRemoteHealthAndModelsRoutes(
     }
 
     get("/v1/models") {
+        val apiLog =
+            RemoteApiLogRecorder.begin(
+                call = call,
+                protocol = "HTTP",
+                method = "GET",
+                path = "/v1/models",
+                defaultVendor = "Remote",
+                defaultModel = "models"
+            )
         val authorization = call.request.headers[HttpHeaders.Authorization]
         if (!authGuard.isAuthorized(authorization)) {
             call.respondOpenAiError(
@@ -47,6 +56,14 @@ internal fun Route.installRemoteHealthAndModelsRoutes(
                 message = "Invalid API key",
                 type = "invalid_request_error",
                 code = "invalid_api_key"
+            )
+            apiLog.finish(
+                requestSummary = "list=models",
+                requestStructure = "json",
+                responseSummary = "errorCode=invalid_api_key",
+                httpCode = HttpStatusCode.Unauthorized.value,
+                success = false,
+                errorSummary = "invalid_api_key"
             )
             return@get
         }
@@ -76,6 +93,13 @@ internal fun Route.installRemoteHealthAndModelsRoutes(
                 put("data", models)
             }.toString()
         call.respondText(body, ContentType.Application.Json, HttpStatusCode.OK)
+        apiLog.finish(
+            requestSummary = "list=models",
+            requestStructure = "json",
+            responseSummary = "models=${models.size}",
+            httpCode = HttpStatusCode.OK.value,
+            success = true
+        )
     }
 }
 

@@ -89,6 +89,7 @@ private enum class ApiLogFilter(val labelRes: Int) {
     All(R.string.filter_all),
     Asr(R.string.api_log_filter_asr),
     Llm(R.string.api_log_filter_llm),
+    Remote(R.string.api_log_filter_remote),
     Failed(R.string.api_log_filter_failed)
 }
 
@@ -112,6 +113,7 @@ fun ApiLogScreen(
                 ApiLogFilter.All -> true
                 ApiLogFilter.Asr -> record.category.equals("ASR", ignoreCase = true)
                 ApiLogFilter.Llm -> record.category.equals("LLM", ignoreCase = true)
+                ApiLogFilter.Remote -> record.category.equals("REMOTE", ignoreCase = true)
                 ApiLogFilter.Failed -> !record.success && !record.canceled
             }
             val queryMatches = trimmedQuery.isEmpty() ||

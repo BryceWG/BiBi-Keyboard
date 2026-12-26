@@ -48,6 +48,7 @@
     <string name="hint_search_api_log">搜尋供應商、模型、網域、路徑或錯誤…</string>
     <string name="api_log_filter_asr">ASR</string>
     <string name="api_log_filter_llm">LLM</string>
+    <string name="api_log_filter_remote">遠端</string>
     <string name="api_log_filter_failed">失敗</string>
     <string name="api_log_status_success">成功</string>
     <string name="api_log_status_failed">失敗</string>

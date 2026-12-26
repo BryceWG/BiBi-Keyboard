@@ -85,7 +85,23 @@ internal fun formatApiLogEndpoint(context: Context, record: ApiLogStore.ApiLogRe
         val source = formatLocalSource(context, record.source.ifBlank { record.path.ifBlank { record.vendor } })
         return context.getString(R.string.api_log_local_endpoint_format, action, source)
     }
-    return "${record.method.ifBlank { record.protocol }} ${record.host}${record.path}"
+    val action = record.method.ifBlank { record.protocol }.ifBlank { context.getString(R.string.api_log_unknown) }
+    val host = record.host.trim()
+    val path =
+        record.path.trim().let { rawPath ->
+            when {
+                rawPath.isEmpty() -> ""
+                rawPath.startsWith("/") -> rawPath
+                else -> "/$rawPath"
+            }
+        }
+    val target =
+        when {
+            host.isEmpty() -> path.ifBlank { "-" }
+            path.isEmpty() -> host
+            else -> "$host$path"
+        }
+    return "$action $target"
 }
 
 private fun formatLocalAction(context: Context, action: String): String = when (action.lowercase(Locale.US)) {
