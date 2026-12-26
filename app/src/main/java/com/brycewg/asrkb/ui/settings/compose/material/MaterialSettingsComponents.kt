@@ -10,12 +10,16 @@ package com.brycewg.asrkb.ui.settings.compose.material
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
@@ -27,8 +31,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -43,13 +45,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsMaterialItemSurface
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
@@ -179,18 +181,35 @@ private fun MaterialEntryListItem(
     entry: SettingsEntry,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
-    ListItem(
+    val summary = settingsEntrySummary(entry)
+    Row(
         modifier = Modifier
+            .fillMaxWidth()
             .heightIn(min = SettingsLayoutMetrics.SettingsPreferenceMinHeight)
-            .padding(horizontal = SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment),
-        headlineContent = { MaterialEntryHeadline(entry) },
-        supportingContent = settingsEntrySummary(entry)?.let { summary ->
-            { MaterialEntrySupporting(entry, summary) }
-        },
-        leadingContent = entry.icon?.let { { MaterialEntryIcon(entry) } },
-        trailingContent = trailingContent,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    )
+            .padding(
+                horizontal = 16.dp + SettingsLayoutMetrics.MaterialListItemHorizontalAdjustment,
+                vertical = 12.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (entry.icon != null) {
+            MaterialEntryIcon(entry)
+            Spacer(Modifier.width(SettingsLayoutMetrics.SettingsPreferenceIconSpacing))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            MaterialEntryHeadline(entry)
+            if (summary != null) {
+                MaterialEntrySupporting(entry, summary)
+            }
+        }
+        if (trailingContent != null) {
+            Spacer(Modifier.width(SettingsLayoutMetrics.SettingsPreferenceTrailingSpacing))
+            trailingContent()
+        }
+    }
 }
 
 @Composable
