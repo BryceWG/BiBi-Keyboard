@@ -67,6 +67,7 @@ object SettingsSearchIndex {
         val route: BibiSettingsRoute,
         @param:StringRes @field:StringRes val sectionTitleRes: Int? = null,
         val keywords: List<String> = emptyList(),
+        val targetEntryId: String? = null,
         val forceLlmVendorId: String? = null
     ) {
         fun toSearchEntry(context: Context): SettingsSearchEntry = SettingsSearchEntry(
@@ -74,7 +75,7 @@ object SettingsSearchIndex {
             sectionPath = sectionTitleRes?.let { listOf(context.getString(it)) }.orEmpty(),
             screenTitleResId = screenTitleRes,
             composeRoute = route,
-            targetEntryId = context.resources.getResourceEntryName(titleRes).toTargetEntryId(),
+            targetEntryId = targetEntryId ?: context.resources.getResourceEntryName(titleRes).toTargetEntryId(),
             keywords = keywords,
             forceLlmVendorId = forceLlmVendorId
         )
@@ -463,6 +464,46 @@ object SettingsSearchIndex {
         }
         item(R.string.label_ai_post_process_enabled, R.string.section_post_process_scope)
         item(R.string.label_postproc_typewriter_enabled, R.string.section_post_process_scope)
+        add(
+            DeclarativeEntry(
+                titleRes = R.string.label_postproc_input_context_enabled,
+                screenTitleRes = screen,
+                route = route,
+                sectionTitleRes = R.string.section_post_process_scope,
+                keywords = listOf(
+                    "input context",
+                    "context",
+                    "输入框上下文",
+                    "输入框上下文辅助",
+                    "輸入框上下文",
+                    "入力欄のコンテキスト",
+                    "سياق حقل الإدخال"
+                ),
+                targetEntryId = "postproc_input_context"
+            )
+        )
+        add(
+            DeclarativeEntry(
+                titleRes = R.string.label_app_prompt_switch,
+                screenTitleRes = screen,
+                route = route,
+                sectionTitleRes = R.string.section_post_process_scope,
+                keywords = listOf(
+                    "app prompt",
+                    "app-specific prompt",
+                    "per-app prompt",
+                    "应用专属Prompt",
+                    "应用专属 Prompt",
+                    "應用專屬 Prompt",
+                    "アプリ専用プロンプト",
+                    "موجّه خاص بالتطبيق",
+                    "remote app",
+                    "远程语音",
+                    "桌面应用"
+                ),
+                targetEntryId = "app_prompt_settings"
+            )
+        )
         item(R.string.title_ai_skip_under, R.string.section_post_process_scope)
         item(R.string.label_ai_edit_default_use_last_asr, R.string.section_ai_edit)
         item(R.string.label_ai_edit_native_enabled, R.string.section_ai_edit, "Gemini", "Transcribe")

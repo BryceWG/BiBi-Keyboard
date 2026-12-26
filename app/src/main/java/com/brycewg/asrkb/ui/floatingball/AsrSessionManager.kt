@@ -58,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal fun floatingBallLocalAsrMissingModelErrorRes(vendor: AsrVendor): Int? = AsrLocalModelCatalog.missingModelErrorRes(vendor)
 
@@ -77,6 +78,7 @@ class AsrSessionManager(
         private const val TAG = "AsrSessionManager"
         private const val LOCAL_MODEL_READY_WAIT_CONSUMED = -1L
         private const val WARNING_TOAST_RECENT_WINDOW_MS = 5_000L
+        private const val POSTPROCESS_INPUT_CONTEXT_CHARS = 1500
     }
 
     interface AsrSessionListener {
@@ -95,6 +97,7 @@ class AsrSessionManager(
 
     // 会话上下文
     private var focusContext: FocusContext? = null
+    private var postprocessInputContext: LlmPostProcessor.InputFieldContext? = null
     private var lastPartialForPreview: String? = null
 
     @Volatile
@@ -254,6 +257,7 @@ class AsrSessionManager(
 
     private fun clearPreviewSessionContext() {
         focusContext = null
+        postprocessInputContext = null
         lastPartialForPreview = null
         useImeBridgeForSession = false
         lastWrittenA11yPreview = null
@@ -432,6 +436,19 @@ class AsrSessionManager(
         imeBridgeSessionId = null
         useImeBridgeComposingPreviewForSession = bridgeStatus?.let(::prepareImeBridgeSession) ?: false
 
+        postprocessInputContext = null
+        if (editTarget == null && shouldCapturePostprocessInputContext()) {
+            if (useImeBridge) {
+                val bridgeContext = bridgeStatus?.let(::captureImeBridgePostprocessInputContext)
+                if (bridgeContext != null) {
+                    postprocessInputContext = bridgeContext
+                } else {
+                    captureAccessibilityPostprocessInputContext(sessionToken)
+                }
+            } else {
+                captureAccessibilityPostprocessInputContext(sessionToken)
+            }
+        }
         focusContext = if (editTarget == null && !useImeBridge && !useA11yCompatibility) {
             AsrAccessibilityService.getCurrentFocusContext()
         } else {
@@ -1023,6 +1040,7 @@ class AsrSessionManager(
                         prefs,
                         text,
                         postproc,
+                        inputContext = postprocessInputContext,
                         onStreamingUpdate = onStreamingUpdate,
                         aiTimingObserver = object : com.brycewg.asrkb.util.AsrFinalFilters.AiPostprocessTimingObserver {
                             override fun onAiPostprocessStarted() {
@@ -1627,6 +1645,7 @@ class AsrSessionManager(
                     prefs,
                     candidate,
                     postproc,
+                    inputContext = postprocessInputContext,
                     aiTimingObserver = object : com.brycewg.asrkb.util.AsrFinalFilters.AiPostprocessTimingObserver {
                         override fun onAiPostprocessStarted() {
                             activeHistoryTiming?.end(AsrHistoryTimingStage.POSTPROCESS)
@@ -1795,6 +1814,87 @@ class AsrSessionManager(
                 android.widget.Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    private fun shouldCapturePostprocessInputContext(): Boolean = try {
+        prefs.postprocInputContextEnabled && prefs.postProcessEnabled && prefs.hasLlmKeys()
+    } catch (t: Throwable) {
+        Log.w(TAG, "Failed to read postprocess input context preferences", t)
+        false
+    }
+
+    private fun captureAccessibilityPostprocessInputContext(sessionToken: Long) {
+        serviceScope.launch {
+            val snapshot = withContext(Dispatchers.IO) { AsrAccessibilityService.readCurrentEditorText() }
+                ?: return@launch
+            val selection = snapshot.selection ?: return@launch
+            // 预览可能已修改正文，取文晚于预览时不作为本次润色参考。
+            if (!isSessionActive(sessionToken) || lastWrittenA11yPreview != null) return@launch
+            val text = snapshot.text
+            val beforeCursor = text.substring(
+                (selection.first - POSTPROCESS_INPUT_CONTEXT_CHARS).coerceAtLeast(0),
+                selection.first
+            )
+            val afterCursor = text.substring(
+                selection.last,
+                (selection.last + POSTPROCESS_INPUT_CONTEXT_CHARS).coerceAtMost(text.length)
+            )
+            val selectedText = text.substring(selection.first, selection.last)
+                .take(POSTPROCESS_INPUT_CONTEXT_CHARS)
+            postprocessInputContext = LlmPostProcessor.InputFieldContext(
+                beforeCursor = beforeCursor,
+                afterCursor = afterCursor,
+                selectedText = selectedText
+            ).takeIf { it.hasText() }
+        }
+    }
+
+    private fun captureImeBridgePostprocessInputContext(
+        status: ImeBridgeResult
+    ): LlmPostProcessor.InputFieldContext? {
+        if (!status.isSuccess ||
+            !status.supportsInputContext ||
+            !status.hasInputConnection ||
+            status.isSensitiveField
+        ) {
+            if (status.isBridgePresent) {
+                Log.d(
+                    TAG,
+                    "Skip IME bridge input context: code=${status.code}, " +
+                        "supportsInputContext=${status.supportsInputContext}, " +
+                        "hasInputConnection=${status.hasInputConnection}, " +
+                        "sensitive=${status.isSensitiveField}"
+                )
+            }
+            return null
+        }
+
+        val queried = try {
+            imeBridgeClient.queryInputContext(
+                maxChars = POSTPROCESS_INPUT_CONTEXT_CHARS,
+                timeoutMs = 180L
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to query IME bridge input context", t)
+            return null
+        }
+        val result = queried.result
+        if (!queried.isSuccess || result.isSensitiveField) {
+            if (result.isBridgePresent) {
+                Log.d(
+                    TAG,
+                    "IME bridge input context unavailable: code=${result.code}, " +
+                        "target=${result.targetPackage}, message=${result.message}, " +
+                        "sensitive=${result.isSensitiveField}"
+                )
+            }
+            return null
+        }
+        if (!queried.hasText()) return null
+        return LlmPostProcessor.InputFieldContext(
+            beforeCursor = queried.beforeCursor.takeLast(POSTPROCESS_INPUT_CONTEXT_CHARS),
+            afterCursor = queried.afterCursor.take(POSTPROCESS_INPUT_CONTEXT_CHARS)
+        )
     }
 
     private fun queryImeBridgeStatus(): ImeBridgeResult? = try {

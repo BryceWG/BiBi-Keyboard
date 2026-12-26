@@ -33,6 +33,7 @@ internal class PostprocessPipeline(
 
     suspend fun process(
         text: String,
+        inputContext: LlmPostProcessor.InputFieldContext? = null,
         isCancelled: () -> Boolean,
         onStreamingText: (String) -> Unit,
         onFinalReady: () -> Unit,
@@ -100,6 +101,7 @@ internal class PostprocessPipeline(
                 prefs,
                 text,
                 llmPostProcessor,
+                inputContext = inputContext,
                 onStreamingUpdate = onStreamingUpdate,
                 promptOverride = promptOverride,
                 forceAi = forceAi,

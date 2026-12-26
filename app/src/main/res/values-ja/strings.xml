@@ -507,7 +507,7 @@
   <string name="pro_paywall_feature_layout">レイアウト、プリセット、設定バックアップ</string>
   <string name="pro_paywall_feature_continuous">連続発話モード</string>
   <string name="pro_paywall_feature_hotwords">ホットワード、音素強化、学習</string>
-  <string name="pro_paywall_feature_context">入力コンテキスト、AI アシスタント、アプリ Prompt</string>
+  <string name="pro_paywall_feature_context">AI アシスタント</string>
   <string name="pro_paywall_feature_text">繁体字変換と正規表現処理</string>
   <string name="pro_paywall_feature_theme">全方向カーソルと高度なテーマ</string>
   <string name="pro_paywall_feature_webdav">WebDAV 自動バックアップ</string>

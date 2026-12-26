@@ -103,6 +103,17 @@ class AsrAccessibilityService :
             null
         }
 
+        internal fun readCurrentEditorText(): AccessibilityEditorText? = try {
+            instance?.let { service ->
+                service.withDeliveryTarget { node ->
+                    if (service.isEditableLike(node)) AccessibilityEditorText.read(node) else null
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read accessibility editor context", e)
+            null
+        }
+
         internal fun getCurrentEditTarget(): EditTarget? = try {
             instance?.let { service ->
                 service.withDeliveryTarget { node ->
@@ -144,7 +155,7 @@ class AsrAccessibilityService :
         /**
          * 获取当前活动窗口的包名（尽力而为）。
          */
-        private fun getActiveWindowPackage(): String? {
+        internal fun getActiveWindowPackage(): String? {
             val service = instance ?: return null
             return try {
                 val ws = service.windows

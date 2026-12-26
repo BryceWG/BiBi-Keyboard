@@ -16,6 +16,8 @@ internal object ImeBridgeContract {
         "com.brycewg.asrkb.imebridge.action.SET_COMPOSING_TEXT"
     const val ACTION_FINISH_COMPOSING_TEXT: String =
         "com.brycewg.asrkb.imebridge.action.FINISH_COMPOSING_TEXT"
+    const val ACTION_QUERY_INPUT_CONTEXT: String =
+        "com.brycewg.asrkb.imebridge.action.QUERY_INPUT_CONTEXT"
     const val ACTION_IME_WINDOW_VISIBILITY_CHANGED: String =
         "com.brycewg.asrkb.imebridge.action.IME_WINDOW_VISIBILITY_CHANGED"
     const val ACTION_SET_CLIPBOARD_TEXT: String =
@@ -34,6 +36,9 @@ internal object ImeBridgeContract {
     const val EXTRA_SESSION_ID: String = "session_id"
     const val EXTRA_TEXT: String = "text"
     const val EXTRA_CURSOR_POSITION: String = "cursor_position"
+    const val EXTRA_MAX_CONTEXT_CHARS: String = "max_context_chars"
+    const val EXTRA_BEFORE_CURSOR: String = "before_cursor"
+    const val EXTRA_AFTER_CURSOR: String = "after_cursor"
     const val EXTRA_TARGET_PACKAGE: String = "target_package"
     const val EXTRA_HAS_INPUT_CONNECTION: String = "has_input_connection"
     const val EXTRA_IS_SENSITIVE_FIELD: String = "is_sensitive_field"
@@ -43,6 +48,7 @@ internal object ImeBridgeContract {
     const val EXTRA_SUPPORTS_COMPOSING_PREVIEW: String = "supports_composing_preview"
     const val EXTRA_SUPPORTS_FINISH_COMPOSING_TEXT: String = "supports_finish_composing_text"
     const val EXTRA_SUPPORTS_SESSIONS: String = "supports_sessions"
+    const val EXTRA_SUPPORTS_INPUT_CONTEXT: String = "supports_input_context"
     const val EXTRA_SUPPORTS_PCM_RECORDING: String = "supports_pcm_recording"
     const val EXTRA_SUPPORTS_CLIPBOARD: String = "supports_clipboard"
     const val EXTRA_IS_CLIPBOARD_SENSITIVE: String = "is_clipboard_sensitive"

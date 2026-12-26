@@ -14,6 +14,7 @@ import android.os.Parcel
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.aidl.SpeechConfig
+import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.store.Prefs
 import java.util.concurrent.ConcurrentHashMap
 
@@ -27,6 +28,7 @@ class ExternalSpeechService : Service() {
     private val prefs by lazy { Prefs(this) }
     private val sessions = ConcurrentHashMap<Int, ExternalSpeechSession>()
     private val callbackDeathLinks = ConcurrentHashMap<Int, CallbackDeathLink>()
+    private val inputCoordinator by lazy { ExternalSpeechInputContextCoordinator() }
 
     @Volatile private var nextId: Int = 1
 
@@ -107,6 +109,7 @@ class ExternalSpeechService : Service() {
                         return true
                     }
                     sessions[sid] = s
+                    inputCoordinator.registerSession(sid, Binder.getCallingUid())
                     linkCallbackDeath(sid, cbBinder)
                     s.start()
                     reply?.apply {
@@ -125,6 +128,7 @@ class ExternalSpeechService : Service() {
                 TRANSACTION_CANCEL_SESSION -> {
                     data.enforceInterface(DESCRIPTOR_SVC)
                     val sid = data.readInt()
+                    inputCoordinator.clearSession(sid)
                     sessions.remove(sid)?.cancel()
                     unlinkCallbackDeath(sid)
                     reply?.writeNoException()
@@ -197,6 +201,7 @@ class ExternalSpeechService : Service() {
                         return true
                     }
                     sessions[sid] = s
+                    inputCoordinator.registerSession(sid, Binder.getCallingUid())
                     linkCallbackDeath(sid, cbBinder)
                     s.start()
                     reply?.apply {
@@ -220,6 +225,69 @@ class ExternalSpeechService : Service() {
                     val sid = data.readInt()
                     sessions[sid]?.stop()
                     reply?.writeNoException()
+                    return true
+                }
+                TRANSACTION_GET_INPUT_REQUIREMENTS -> {
+                    data.enforceInterface(DESCRIPTOR_SVC)
+                    val sid = data.readInt()
+                    val requirements = inputCoordinator.inputRequirements(
+                        sessionId = sid,
+                        callerUid = Binder.getCallingUid(),
+                        aiContextEnabled = isAiInputContextEnabled()
+                    )
+                    reply?.apply {
+                        writeNoException()
+                        writeInt(requirements)
+                    }
+                    return true
+                }
+                TRANSACTION_SET_INPUT_CONTEXT -> {
+                    data.enforceInterface(DESCRIPTOR_SVC)
+                    val sid = data.readInt()
+                    val generation = data.readLong()
+                    val inputType = data.readInt()
+                    val imeOptions = data.readInt()
+                    val beforeCursor = data.readString().orEmpty()
+                    val afterCursor = data.readString().orEmpty()
+                    val aiContextEnabled = isAiInputContextEnabled()
+                    val result = inputCoordinator.attachInputContext(
+                        sessionId = sid,
+                        callerUid = Binder.getCallingUid(),
+                        generation = generation,
+                        inputType = inputType,
+                        imeOptions = imeOptions,
+                        beforeCursor = beforeCursor,
+                        afterCursor = afterCursor,
+                        aiContextEnabled = aiContextEnabled
+                    )
+                    result.context?.let { attached ->
+                        sessions[sid]?.setPostprocessInputContext(
+                            LlmPostProcessor.InputFieldContext(
+                                beforeCursor = attached.beforeCursor,
+                                afterCursor = attached.afterCursor
+                            )
+                        )
+                    }
+                    if (result.shouldClearSessionContext) {
+                        sessions[sid]?.setPostprocessInputContext(null)
+                    }
+                    reply?.apply {
+                        writeNoException()
+                        writeInt(if (result.accepted) 1 else 0)
+                    }
+                    return true
+                }
+                TRANSACTION_REPORT_EDIT -> {
+                    data.enforceInterface(DESCRIPTOR_SVC)
+                    data.readInt()
+                    data.readLong()
+                    data.readString()
+                    data.readString()
+                    data.readString()
+                    reply?.apply {
+                        writeNoException()
+                        writeInt(0)
+                    }
                     return true
                 }
             }
@@ -296,6 +364,7 @@ class ExternalSpeechService : Service() {
             sessions.remove(sid)?.cancel()
             unlinkCallbackDeath(sid)
         }
+        inputCoordinator.clear()
         super.onDestroy()
     }
 
@@ -347,6 +416,9 @@ class ExternalSpeechService : Service() {
         private const val TRANSACTION_START_PCM_SESSION = IBinder.FIRST_CALL_TRANSACTION + 6
         private const val TRANSACTION_WRITE_PCM = IBinder.FIRST_CALL_TRANSACTION + 7
         private const val TRANSACTION_FINISH_PCM = IBinder.FIRST_CALL_TRANSACTION + 8
+        private const val TRANSACTION_GET_INPUT_REQUIREMENTS = IBinder.FIRST_CALL_TRANSACTION + 9
+        private const val TRANSACTION_SET_INPUT_CONTEXT = IBinder.FIRST_CALL_TRANSACTION + 10
+        private const val TRANSACTION_REPORT_EDIT = IBinder.FIRST_CALL_TRANSACTION + 11
 
         private const val DESCRIPTOR_CB = "com.brycewg.asrkb.aidl.ISpeechCallback"
         private const val CB_ON_STATE = IBinder.FIRST_CALL_TRANSACTION + 0
@@ -371,6 +443,7 @@ class ExternalSpeechService : Service() {
     private fun onSessionDone(sessionId: Int) {
         try {
             sessions.remove(sessionId)
+            inputCoordinator.clearSession(sessionId)
             unlinkCallbackDeath(sessionId)
         } catch (t: Throwable) {
             Log.w(TAG, "sessions.remove failed for id=$sessionId", t)
@@ -394,6 +467,7 @@ class ExternalSpeechService : Service() {
 
     private fun onCallbackDied(sessionId: Int) {
         val session = sessions.remove(sessionId)
+        inputCoordinator.clearSession(sessionId)
         unlinkCallbackDeath(sessionId)
         if (session == null) return
         Log.w(TAG, "external AIDL callback binder died id=$sessionId")
@@ -409,5 +483,15 @@ class ExternalSpeechService : Service() {
         } catch (t: Throwable) {
             Log.w(TAG, "unlinkToDeath failed for external AIDL callback id=$sessionId", t)
         }
+    }
+
+    private fun isAiInputContextEnabled(): Boolean = try {
+        prefs.externalAidlEnabled &&
+            prefs.postprocInputContextEnabled &&
+            prefs.postProcessEnabled &&
+            prefs.hasLlmKeys()
+    } catch (t: Throwable) {
+        Log.w(TAG, "Failed to read AIDL input-context settings", t)
+        false
     }
 }

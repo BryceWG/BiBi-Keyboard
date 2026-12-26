@@ -103,6 +103,7 @@ internal class DictationUseCase(
 
         val postprocessResult = postprocessPipeline.process(
             text = text,
+            inputContext = state.inputContext,
             isCancelled = { isCancelled(seq) },
             onStreamingText = { typed -> dictationSession.update(seq, ic, typed) },
             onFinalReady = {
@@ -213,7 +214,12 @@ internal class DictationUseCase(
             asrManager.isRunning() -> {
                 // 引擎仍在运行：为下一段重新开启会话写入器，保留同一会话代次。
                 onContinueSession()
-                transitionToState(KeyboardState.Listening(lockedBySwipe = state.lockedBySwipe))
+                transitionToState(
+                    KeyboardState.Listening(
+                        lockedBySwipe = state.lockedBySwipe,
+                        inputContext = state.inputContext
+                    )
+                )
             }
             !delivered -> {
                 // 写入失效：结果仍可完成，在键盘提供复制动作，不自动操作剪贴板。
@@ -319,7 +325,12 @@ internal class DictationUseCase(
             asrManager.isRunning() -> {
                 // 引擎仍在运行（畅说）：为下一段重新开启会话写入器，保留同一会话代次。
                 onContinueSession()
-                transitionToState(KeyboardState.Listening(lockedBySwipe = state.lockedBySwipe))
+                transitionToState(
+                    KeyboardState.Listening(
+                        lockedBySwipe = state.lockedBySwipe,
+                        inputContext = state.inputContext
+                    )
+                )
             }
             !delivered -> {
                 // 写入失效：结果仍可完成，在键盘提供复制动作，不自动操作剪贴板。

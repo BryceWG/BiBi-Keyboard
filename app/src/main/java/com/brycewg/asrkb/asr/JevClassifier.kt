@@ -53,10 +53,11 @@ internal class JevClassifier(
         prefs: Prefs,
         provider: JevClassifierProvider,
         candidates: List<com.brycewg.asrkb.store.PromptSelectionCandidate>,
-        asrText: String
+        asrText: String,
+        inputContext: LlmPostProcessor.InputFieldContext? = null
     ): JevSelectionResult {
         val startedAt = System.nanoTime()
-        val request = buildRequest(prefs, provider, candidates, asrText)
+        val request = buildRequest(prefs, provider, candidates, asrText, inputContext)
         return suspendCancellableCoroutine { continuation ->
             val call = client.newCall(request)
             activeCall = call
@@ -142,30 +143,55 @@ internal class JevClassifier(
         prefs: Prefs,
         provider: JevClassifierProvider,
         candidates: List<com.brycewg.asrkb.store.PromptSelectionCandidate>,
-        asrText: String
+        asrText: String,
+        inputContext: LlmPostProcessor.InputFieldContext?
     ): Request {
         val criteria = JSONObject().apply {
             candidates.forEachIndexed { index, candidate ->
                 put("p${index + 1}", candidate.skill.trim())
             }
         }
+        val contextAvailable = inputContext?.hasText() == true
+        val instructions = prefs.getLocalizedString(R.string.prompt_selection_jev_instructions).let {
+            if (contextAvailable) {
+                it + "\n" + prefs.getLocalizedString(R.string.prompt_selection_context_instruction)
+            } else {
+                it
+            }
+        }
         val questions = JSONObject().put(
             QUESTION_ID,
             JSONObject()
                 .put("type", "choice")
-                .put("instructions", prefs.getLocalizedString(R.string.prompt_selection_jev_instructions))
+                .put("instructions", instructions)
                 .put("criteria", criteria)
         )
+        val decisionInput = inputContext?.takeIf { contextAvailable }?.let { context ->
+            JSONObject()
+                .put("transcript", asrText)
+                .put(
+                    "inputContext",
+                    JSONObject()
+                        .put("beforeCursor", context.beforeCursor)
+                        .put("afterCursor", context.afterCursor)
+                        .apply {
+                            if (context.selectedText.isNotBlank()) {
+                                put("selectedText", context.selectedText)
+                            }
+                        }
+                )
+                .toString()
+        } ?: asrText
         val model = jevModelId(prefs, provider)
         val payload = JSONObject().put("model", model)
         val requestStructure = when (provider) {
             JevClassifierProvider.GEMINI -> {
-                payload.put("input", asrText).put("questions", questions)
+                payload.put("input", decisionInput).put("questions", questions)
                 "json object keys=model, input, questions"
             }
 
             JevClassifierProvider.CLOUDFLARE -> {
-                payload.put("input", JSONObject().put("state", asrText).put("questions", questions))
+                payload.put("input", JSONObject().put("state", decisionInput).put("questions", questions))
                 "json object keys=model,input; input keys=state,questions"
             }
 
@@ -174,7 +200,7 @@ internal class JevClassifier(
             JevClassifierProvider.BASETEN,
             JevClassifierProvider.OPENROUTER,
             JevClassifierProvider.CUSTOM -> {
-                payload.put("state", asrText).put("questions", questions)
+                payload.put("state", decisionInput).put("questions", questions)
                 "json object keys=model, state, questions"
             }
         }

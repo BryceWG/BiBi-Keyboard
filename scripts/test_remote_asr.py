@@ -102,7 +102,11 @@ def run_health(args):
     if health.get("protocolVersion") != 1:
         raise RuntimeError(f"/health missing protocolVersion=1: {health}")
     capabilities = health.get("capabilities")
-    if not isinstance(capabilities, list) or "post_process_control" not in capabilities:
+    if (
+        not isinstance(capabilities, list)
+        or "post_process_control" not in capabilities
+        or "context_text" not in capabilities
+    ):
         raise RuntimeError(f"/health missing required capabilities: {health}")
     allowed_capabilities = {"post_process_control", "context_text", "edit_feedback"}
     if any(cap not in allowed_capabilities for cap in capabilities):

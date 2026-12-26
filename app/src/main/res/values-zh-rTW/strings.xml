@@ -506,7 +506,7 @@
   <string name="pro_paywall_feature_layout">鍵盤配置、預設與設定備份</string>
   <string name="pro_paywall_feature_continuous">暢說模式</string>
   <string name="pro_paywall_feature_hotwords">熱詞、音素增強與糾正學習</string>
-  <string name="pro_paywall_feature_context">輸入框上下文、AI 助手與應用 Prompt</string>
+  <string name="pro_paywall_feature_context">AI 助手</string>
   <string name="pro_paywall_feature_text">繁體轉換與正則後處理</string>
   <string name="pro_paywall_feature_theme">全向游標與進階主題</string>
   <string name="pro_paywall_feature_webdav">WebDAV 自動備份</string>

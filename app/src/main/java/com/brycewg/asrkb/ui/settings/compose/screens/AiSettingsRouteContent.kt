@@ -47,6 +47,7 @@ internal fun AiSettingsRouteContent(
                     AiPostProcessSection(
                         uiMode = uiMode,
                         postProcessEnabled = postProcessEnabled,
+                        inputContextEnabled = inputContextEnabled,
                         typewriterEnabled = typewriterEnabled,
                         skipUnderChars = skipUnderChars,
                         onPostProcessChange = { checked ->
@@ -64,6 +65,21 @@ internal fun AiSettingsRouteContent(
                                 { onSendRefreshBroadcast() }
                             )
                         },
+                        onInputContextChange = { checked ->
+                            onShowExplainedSwitch(
+                                inputContextEnabled,
+                                checked,
+                                R.string.label_postproc_input_context_enabled,
+                                R.string.feature_postproc_input_context_off_desc,
+                                R.string.feature_postproc_input_context_on_desc,
+                                "postproc_input_context_enabled_explained",
+                                { value ->
+                                    prefs.postprocInputContextEnabled = value
+                                    onInputContextEnabledChange(value)
+                                },
+                                {}
+                            )
+                        },
                         onTypewriterChange = { checked ->
                             onShowExplainedSwitch(
                                 typewriterEnabled,
@@ -78,6 +94,9 @@ internal fun AiSettingsRouteContent(
                                 },
                                 {}
                             )
+                        },
+                        onOpenAppPromptSettings = {
+                            onOpenAppPromptSettings()
                         },
                         onSkipUnderCharsChange = { next ->
                             onSkipUnderCharsChange(next)

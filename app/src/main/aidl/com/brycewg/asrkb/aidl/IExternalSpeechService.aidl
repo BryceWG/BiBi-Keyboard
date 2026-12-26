@@ -42,4 +42,26 @@ interface IExternalSpeechService {
    * 结束 PCM 推送并进入处理阶段，等价于 stopSession。
    */
   void finishPcm(int sessionId);
+
+  /** 查询当前会话需要的可选输入信息：bit 0=AI 上下文，bit 1=纠正观察。*/
+  int getInputRequirements(int sessionId);
+
+  /** 为当前会话绑定受限光标上下文；旧服务会把该事务作为未知事务拒绝。*/
+  boolean setInputContext(
+      int sessionId,
+      long generation,
+      int inputType,
+      int imeOptions,
+      String beforeCursor,
+      String afterCursor
+  );
+
+  /** 回报同一输入目标上的结算快照。*/
+  boolean reportEdit(
+      int sessionId,
+      long generation,
+      String beforeCursor,
+      String afterCursor,
+      String reason
+  );
 }

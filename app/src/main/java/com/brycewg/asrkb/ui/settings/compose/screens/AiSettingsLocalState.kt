@@ -17,6 +17,7 @@ import com.brycewg.asrkb.ui.settings.ai.AiPostSettingsViewModel
 
 internal class AiSettingsLocalState(private val prefs: Prefs) {
     var postProcessEnabled by mutableStateOf(prefs.postProcessEnabled)
+    var inputContextEnabled by mutableStateOf(prefs.postprocInputContextEnabled)
     var typewriterEnabled by mutableStateOf(prefs.postprocTypewriterEnabled)
     var aiEditPreferLastAsr by mutableStateOf(prefs.aiEditDefaultToLastAsr)
     var aiEditNativeEnabled by mutableStateOf(prefs.aiEditNativeEnabled)
@@ -62,6 +63,7 @@ internal class AiSettingsLocalState(private val prefs: Prefs) {
         activeProfile = activeProfile,
         activePromptPreset = activePromptPreset,
         postProcessEnabled = postProcessEnabled,
+        inputContextEnabled = inputContextEnabled,
         typewriterEnabled = typewriterEnabled,
         aiEditPreferLastAsr = aiEditPreferLastAsr,
         aiEditNativeEnabled = aiEditNativeEnabled,

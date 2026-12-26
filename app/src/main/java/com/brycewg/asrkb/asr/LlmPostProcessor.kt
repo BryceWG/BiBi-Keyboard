@@ -5,14 +5,17 @@
  */
 package com.brycewg.asrkb.asr
 
+import android.content.Context
 import android.util.Log
 import com.brycewg.asrkb.BuildConfig
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.PromptPreset
 import com.brycewg.asrkb.store.PromptSelectionStatus
 import com.brycewg.asrkb.store.ResolvedLlmModelConfig
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import com.brycewg.asrkb.store.debug.StreamingPreviewDiag
+import com.brycewg.asrkb.ui.AsrAccessibilityService
 import com.brycewg.asrkb.util.TextSanitizer
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -191,6 +194,40 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         // 自动选择提示词的结果快照；未启用自动选择时为 null。
         val promptSelectionStatus: PromptSelectionStatus? = null
     )
+
+    /** Returns the valid app-specific Prompt mapping for the current foreground app, if any. */
+    internal fun getAppPromptPreset(
+        prefs: Prefs,
+        appIdOverride: String? = null,
+        appNameOverride: String? = null,
+        allowLocalAppLookup: Boolean = true
+    ): PromptPreset? {
+        if (!prefs.appPromptSwitchEnabled) return null
+        val hasOverride = !appIdOverride.isNullOrBlank() || !appNameOverride.isNullOrBlank()
+        val promptId = if (hasOverride) {
+            prefs.getPromptIdForApp(appIdOverride, appNameOverride)
+        } else {
+            if (!allowLocalAppLookup) return null
+            val packageName = try {
+                AsrAccessibilityService.getActiveWindowPackage()
+            } catch (_: Throwable) {
+                null
+            } ?: return null
+            prefs.getPromptIdForPackage(packageName)
+        } ?: return null
+        return prefs.getPromptPresets().firstOrNull { it.id == promptId }
+    }
+
+    /**
+     * 录音开始前捕获的输入框上下文，仅作为后处理参考，不作为待处理正文。
+     */
+    data class InputFieldContext(
+        val beforeCursor: String = "",
+        val afterCursor: String = "",
+        val selectedText: String = ""
+    ) {
+        fun hasText(): Boolean = beforeCursor.isNotBlank() || afterCursor.isNotBlank() || selectedText.isNotBlank()
+    }
 
     /**
      * LLM 请求配置
@@ -1793,6 +1830,12 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         return@withContext LlmModelsResult(true, models = models.distinct())
     }
 
+    private fun buildSystemPromptForPreset(
+        context: Context?,
+        preset: PromptPreset,
+        inputText: String
+    ): String = preset.content
+
     /**
      * 与 process 等价，但返回是否成功及错误信息，便于 UI 反馈。
      *
@@ -1803,7 +1846,13 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         input: String,
         prefs: Prefs,
         promptOverride: String? = null,
-        onStreamingUpdate: ((String) -> Unit)? = null
+        onStreamingUpdate: ((String) -> Unit)? = null,
+        context: Context? = null,
+        inputContext: InputFieldContext? = null,
+        preferAppPrompt: Boolean = false,
+        appIdOverride: String? = null,
+        appNameOverride: String? = null,
+        allowLocalAppLookup: Boolean = true
     ): LlmProcessResult = withContext(Dispatchers.IO) {
         cancelRequested = false
         if (input.isBlank()) {
@@ -1818,9 +1867,61 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         }
 
         val config = getActiveConfig(prefs, input)
-        val systemPrompt = (promptOverride ?: prefs.activePromptContent)
+        val contextForPrompt = inputContext?.takeIf { it.hasText() }
+        val appSpecificPreset = getAppPromptPreset(
+            prefs,
+            appIdOverride,
+            appNameOverride,
+            allowLocalAppLookup
+        )
+        val baseSystemPrompt = when {
+            preferAppPrompt && appSpecificPreset != null ->
+                buildSystemPromptForPreset(context, appSpecificPreset, input)
+            promptOverride != null -> promptOverride
+            appSpecificPreset != null ->
+                buildSystemPromptForPreset(context, appSpecificPreset, input)
+            else -> {
+                val activePreset = prefs.activePromptPreset
+                if (activePreset != null) {
+                    buildSystemPromptForPreset(context, activePreset, input)
+                } else {
+                    prefs.activePromptContent
+                }
+            }
+        }
+        val systemPrompt = buildString {
+            append(baseSystemPrompt.trimEnd())
+            if (contextForPrompt != null) {
+                append("\n\n")
+                append(prefs.getLocalizedString(R.string.llm_prompt_input_context_system_note))
+            }
+        }
         val userInputPrefix = prefs.getLocalizedString(R.string.llm_prompt_user_input_prefix)
-        val userContent = "$userInputPrefix$input"
+        val userContent = if (contextForPrompt != null) {
+            buildString {
+                append(
+                    prefs.getLocalizedString(
+                        R.string.llm_prompt_input_context_content,
+                        contextForPrompt.beforeCursor,
+                        contextForPrompt.afterCursor
+                    )
+                )
+                if (contextForPrompt.selectedText.isNotBlank()) {
+                    append("\n\n")
+                    append(
+                        prefs.getLocalizedString(
+                            R.string.llm_prompt_input_context_selected,
+                            contextForPrompt.selectedText
+                        )
+                    )
+                }
+                append("\n\n")
+                append(userInputPrefix)
+                append(input)
+            }
+        } else {
+            "$userInputPrefix$input"
+        }
 
         val messages = JSONArray().apply {
             put(

@@ -136,6 +136,7 @@ internal object PrefsBackup {
         o.put(KEY_TRANSLATION_SOURCE, translationSourceLanguage)
         o.put(KEY_TRANSLATION_TARGET, translationTargetLanguage)
         o.put(KEY_POSTPROC_ENABLED, postProcessEnabled)
+        o.put(KEY_POSTPROC_INPUT_CONTEXT_ENABLED, postprocInputContextEnabled)
         o.put(KEY_POSTPROC_TYPEWRITER_ENABLED, postprocTypewriterEnabled)
         o.put(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR, aiEditDefaultToLastAsr)
         o.put(KEY_AI_EDIT_NATIVE_ENABLED, aiEditNativeEnabled)
@@ -198,6 +199,9 @@ internal object PrefsBackup {
         o.put(KEY_LLM_PROMPT, llmPrompt)
         o.put(KEY_LLM_PROMPT_PRESETS, promptPresetsJson)
         o.put(KEY_LLM_PROMPT_ACTIVE_ID, activePromptId)
+        // 应用专属 Prompt
+        o.put(KEY_APP_PROMPT_SWITCH_ENABLED, appPromptSwitchEnabled)
+        o.put(KEY_APP_PROMPT_MAPPINGS, appPromptMappingsJson)
         // 自动选择提示词（润色模式）
         o.put(KEY_PROMPT_AUTO_SELECT_ENABLED, promptAutoSelectEnabled)
         o.put(KEY_PROMPT_SELECT_CANDIDATE_IDS, org.json.JSONArray(getPromptSelectionCandidateIds()))
@@ -524,6 +528,7 @@ internal object PrefsBackup {
         optString(KEY_TRANSLATION_SOURCE)?.let { translationSourceLanguage = it }
         optString(KEY_TRANSLATION_TARGET)?.let { translationTargetLanguage = it }
         optBool(KEY_POSTPROC_ENABLED)?.let { postProcessEnabled = it }
+        optBool(KEY_POSTPROC_INPUT_CONTEXT_ENABLED)?.let { postprocInputContextEnabled = it }
         optBool(KEY_POSTPROC_TYPEWRITER_ENABLED)?.let { postprocTypewriterEnabled = it }
         optBool(KEY_HEADSET_MIC_PRIORITY_ENABLED)?.let { headsetMicPriorityEnabled = it }
         // SiliconFlow 免费/付费 LLM 配置
@@ -691,6 +696,9 @@ internal object PrefsBackup {
         if (importedPresets.isNullOrBlank()) {
             optString(KEY_LLM_PROMPT)?.let { llmPrompt = it }
         }
+        // 应用专属 Prompt
+        optBool(KEY_APP_PROMPT_SWITCH_ENABLED)?.let { appPromptSwitchEnabled = it }
+        optString(KEY_APP_PROMPT_MAPPINGS)?.let { appPromptMappingsJson = it }
         // 自动选择提示词（润色模式）
         optBool(KEY_PROMPT_AUTO_SELECT_ENABLED)?.let { promptAutoSelectEnabled = it }
         PromptSelectionStore.importCandidateIdsIfPresent(

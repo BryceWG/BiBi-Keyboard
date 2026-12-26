@@ -99,11 +99,15 @@ object AsrFinalFilters {
         postProcessor: LlmPostProcessor = LlmPostProcessor(),
         promptOverride: String? = null,
         forceAi: Boolean = false,
+        inputContext: LlmPostProcessor.InputFieldContext? = null,
         onStreamingUpdate: ((String) -> Unit)? = null,
         aiTimingObserver: AiPostprocessTimingObserver? = null,
         promptSelectionMode: PromptSelectionMode = PromptSelectionMode.DISABLED,
         isCancelled: (() -> Boolean)? = null,
-        onPolishPrompt: ((selecting: Boolean, title: String?) -> Unit)? = null
+        onPolishPrompt: ((selecting: Boolean, title: String?) -> Unit)? = null,
+        appIdOverride: String? = null,
+        appNameOverride: String? = null,
+        allowLocalAppLookup: Boolean = true
     ): LlmPostProcessor.LlmProcessResult {
         if (input.isBlank()) {
             return LlmPostProcessor.LlmProcessResult(
@@ -191,29 +195,59 @@ object AsrFinalFilters {
         val autoSelectionRequested =
             promptSelectionMode == PromptSelectionMode.AUTO_IF_ENABLED && isAutoSelectEnabled(prefs)
         if (!skipForShort && (forceAi || prefs.postProcessEnabled) && prefs.hasLlmKeys()) {
+            val appPromptPreset = postProcessor.getAppPromptPreset(
+                prefs,
+                appIdOverride = appIdOverride,
+                appNameOverride = appNameOverride,
+                allowLocalAppLookup = allowLocalAppLookup
+            )
             var effectivePromptOverride = promptOverride
+            var preferAppPrompt = false
             var skipPolish = false
             var polishTitle: String? = null
             if (autoSelectionRequested) {
-                // 自动选择失败必须使用当前激活预设；手动模式下的 override 不参与自动流程回退。
+                if (appPromptPreset != null) {
+                    // 应用专属 Prompt 优先于自动选择，命中时跳过分类请求。
+                    effectivePromptOverride = null
+                    preferAppPrompt = true
+                    if (onPolishPrompt != null) {
+                        polishTitle = appPromptPreset.title.takeIf { it.isNotBlank() }
+                            ?: resolvePromptTitle(prefs, promptOverride = null)
+                    }
+                } else {
+                    // 自动选择失败必须使用当前激活预设；手动模式下的 override 不参与自动流程回退。
+                    effectivePromptOverride = null
+                    notifyPolishPrompt(onPolishPrompt, selecting = true, title = null)
+                    val selection = runPromptSelection(
+                        prefs,
+                        postProcessor,
+                        base,
+                        inputContext,
+                        aiTimingObserver
+                    )
+                    selectionStatus = selection.status
+                    when (val candidate = selection.candidate) {
+                        null -> {
+                            if (onPolishPrompt != null) {
+                                polishTitle = resolvePromptTitle(prefs, promptOverride = null)
+                            }
+                        }
+                        is PromptSelectionCandidate.Preset -> {
+                            effectivePromptOverride = candidate.contentForPolish
+                            if (onPolishPrompt != null) {
+                                polishTitle = candidate.displayTitle.takeIf { it.isNotBlank() }
+                                    ?: resolvePromptTitle(prefs, promptOverride = null)
+                            }
+                        }
+                        is PromptSelectionCandidate.SkipPolish -> skipPolish = true
+                    }
+                }
+            } else if (promptOverride == null && appPromptPreset != null) {
                 effectivePromptOverride = null
-                notifyPolishPrompt(onPolishPrompt, selecting = true, title = null)
-                val selection = runPromptSelection(prefs, postProcessor, base, aiTimingObserver)
-                selectionStatus = selection.status
-                when (val candidate = selection.candidate) {
-                    null -> {
-                        if (onPolishPrompt != null) {
-                            polishTitle = resolvePromptTitle(prefs, promptOverride = null)
-                        }
-                    }
-                    is PromptSelectionCandidate.Preset -> {
-                        effectivePromptOverride = candidate.contentForPolish
-                        if (onPolishPrompt != null) {
-                            polishTitle = candidate.displayTitle.takeIf { it.isNotBlank() }
-                                ?: resolvePromptTitle(prefs, promptOverride = null)
-                        }
-                    }
-                    is PromptSelectionCandidate.SkipPolish -> skipPolish = true
+                preferAppPrompt = true
+                if (onPolishPrompt != null) {
+                    polishTitle = appPromptPreset.title.takeIf { it.isNotBlank() }
+                        ?: resolvePromptTitle(prefs, promptOverride = null)
                 }
             } else if (onPolishPrompt != null) {
                 polishTitle = resolvePromptTitle(prefs, effectivePromptOverride)
@@ -232,10 +266,16 @@ object AsrFinalFilters {
                 notifyAiTimingStarted(aiTimingObserver)
                 try {
                     val res = postProcessor.processWithStatus(
-                        base,
-                        prefs,
-                        effectivePromptOverride,
-                        onStreamingUpdate = onStreamingUpdate
+                        input = base,
+                        prefs = prefs,
+                        promptOverride = effectivePromptOverride,
+                        onStreamingUpdate = onStreamingUpdate,
+                        context = context,
+                        inputContext = inputContext,
+                        preferAppPrompt = preferAppPrompt,
+                        appIdOverride = appIdOverride,
+                        appNameOverride = appNameOverride,
+                        allowLocalAppLookup = allowLocalAppLookup
                     )
                     ok = res.ok
                     processed = res.text
@@ -315,6 +355,7 @@ object AsrFinalFilters {
         prefs: Prefs,
         postProcessor: LlmPostProcessor,
         text: String,
+        inputContext: LlmPostProcessor.InputFieldContext?,
         observer: AiPostprocessTimingObserver?
     ): PromptSelectionOutcome {
         val startedAtNs = System.nanoTime()
@@ -326,6 +367,7 @@ object AsrFinalFilters {
                 asrText = text,
                 candidates = candidateState.resolved,
                 modelRef = prefs.promptSelectorModelRef,
+                inputContext = inputContext,
                 onRequestStarted = { notifyPromptSelectionStarted(observer) },
                 onRequestFinished = { notifyPromptSelectionFinished(observer) }
             )

@@ -1,5 +1,7 @@
 package com.brycewg.asrkb.ime
 
+import com.brycewg.asrkb.asr.LlmPostProcessor
+
 /**
  * 键盘状态机：使用 sealed class 明确定义各种状态，替代布尔标志位。
  * 状态转换将变得明确且易于跟踪。
@@ -14,11 +16,13 @@ sealed class KeyboardState {
      * 普通听写模式：正在录音
      * @param partialText 当前的中间识别结果（用于实时预览）
      * @param committedStableLen 已提交的稳定长度（分段录音使用）
+     * @param inputContext 录音开始前捕获的输入框上下文，用于 AI 后处理参考
      */
     data class Listening(
         val partialText: String? = null,
         val committedStableLen: Int = 0,
-        val lockedBySwipe: Boolean = false
+        val lockedBySwipe: Boolean = false,
+        val inputContext: LlmPostProcessor.InputFieldContext? = null
     ) : KeyboardState()
 
     /**

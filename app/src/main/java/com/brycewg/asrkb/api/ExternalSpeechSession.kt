@@ -144,6 +144,15 @@ internal class ExternalSpeechSession(
 
     private val terminalGate = ExternalSpeechSessionTerminalGate()
 
+    @Volatile private var postprocessInputContext: LlmPostProcessor.InputFieldContext? = null
+
+    @Volatile private var remoteAppId: String? = null
+
+    @Volatile private var remoteAppName: String? = null
+
+    private val allowLocalAppLookup: Boolean
+        get() = sourceTag != "remote"
+
     @Volatile private var canceled: Boolean = false
 
     @Volatile private var hasAsrPartial: Boolean = false
@@ -345,6 +354,7 @@ internal class ExternalSpeechSession(
                     "timeout"
                 }
                 Log.w(TAG, "Processing timeout fired (audioMs=$audioMs, timeoutMs=$timeoutMs)")
+                resetPostprocessContext()
                 archiveHistoryFailure(
                     status = AsrHistoryStore.AsrHistoryStatus.FAILED,
                     failStage = AsrHistoryStore.AsrHistoryFailStage.RECOGNITION,
@@ -383,6 +393,7 @@ internal class ExternalSpeechSession(
     }
 
     fun prepare(): Boolean {
+        resetPostprocessContext()
         pushPcmInput = false
         activeRoute = null
         activeBackupRoute = null
@@ -469,6 +480,7 @@ internal class ExternalSpeechSession(
     }
 
     fun preparePushPcm(): Boolean {
+        resetPostprocessContext()
         pushPcmInput = true
         activeRoute = null
         activeBackupRoute = null
@@ -592,6 +604,7 @@ internal class ExternalSpeechSession(
             hasAsrPartial = false
             lastPartialText = null
             terminalGate.reset()
+            resetPostprocessContext()
             cancelProcessingTimeout()
             archiveHistoryFailure(
                 status = AsrHistoryStore.AsrHistoryStatus.CANCELLED,
@@ -699,6 +712,7 @@ internal class ExternalSpeechSession(
         canceled = true
         voxLockJob?.cancel()
         terminalGate.markFinished()
+        resetPostprocessContext()
         releaseAutoStopSuppression()
         cancelLocalModelReadyWait()
         cancelProcessingTimeout()
@@ -725,6 +739,33 @@ internal class ExternalSpeechSession(
     suspend fun awaitReady(timeoutMs: Long = LOCAL_MODEL_READY_WAIT_MAX_MS): Boolean {
         if (canceled || terminalGate.isFinished) return false
         return (engine as? ExternalPcmConsumer)?.awaitReady(timeoutMs) ?: true
+    }
+
+    fun setPostprocessInputContext(inputContext: LlmPostProcessor.InputFieldContext?) {
+        if (canceled || terminalGate.isFinished) return
+        postprocessInputContext = inputContext
+    }
+
+    fun setRemoteAppContext(appId: String?, appName: String?) {
+        if (canceled || terminalGate.isFinished) return
+        remoteAppId = appId?.trim()?.takeIf { it.isNotEmpty() }
+        remoteAppName = appName?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun resetPostprocessContext() {
+        postprocessInputContext = null
+        remoteAppId = null
+        remoteAppName = null
+    }
+
+    private fun currentPostprocessInputContext(): LlmPostProcessor.InputFieldContext? {
+        val enabled = try {
+            prefs.postprocInputContextEnabled && prefs.postProcessEnabled && prefs.hasLlmKeys()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to read postprocess input-context settings", t)
+            false
+        }
+        return postprocessInputContext.takeIf { enabled }
     }
 
     private fun recordPcmFrameStats(pcm: ByteArray, sampleRate: Int, channels: Int) {
@@ -821,7 +862,14 @@ internal class ExternalSpeechSession(
         ) {
             false
         }
-        if (doAi || prefs.translationEnabled) {
+        val doTranslate = try {
+            prefs.translationEnabled
+        } catch (
+            _: Throwable
+        ) {
+            false
+        }
+        if (doAi) {
             if (!hasAsrPartial && text.isNotEmpty()) {
                 hasAsrPartial = true
                 safe { callbacks.onPartialWithStage(id, text, "asr") }
@@ -896,6 +944,7 @@ internal class ExternalSpeechSession(
                         context,
                         prefs,
                         text,
+                        inputContext = currentPostprocessInputContext(),
                         onStreamingUpdate = onStreamingUpdate,
                         aiTimingObserver = object : com.brycewg.asrkb.util.AsrFinalFilters.AiPostprocessTimingObserver {
                             override fun onAiPostprocessStarted() {
@@ -920,7 +969,10 @@ internal class ExternalSpeechSession(
                         },
                         // 外部识别链路同样属于自动流程。
                         promptSelectionMode = com.brycewg.asrkb.util.AsrFinalFilters.PromptSelectionMode.AUTO_IF_ENABLED,
-                        isCancelled = { canceled }
+                        isCancelled = { canceled },
+                        appIdOverride = remoteAppId,
+                        appNameOverride = remoteAppName,
+                        allowLocalAppLookup = allowLocalAppLookup
                     )
                     aiUsed = (res.usedAi && res.ok)
                     aiPostMs = if (res.attempted) res.llmMs else 0L
@@ -1008,6 +1060,7 @@ internal class ExternalSpeechSession(
                     )
                     safe { callbacks.onError(id, 500, context.getString(com.brycewg.asrkb.R.string.translation_failed)) }
                     safe { callbacks.onState(id, STATE_IDLE, "translation_error") }
+                    resetPostprocessContext()
                     callbacks.onSessionDone(id)
                     return@launch
                 }
@@ -1087,6 +1140,7 @@ internal class ExternalSpeechSession(
                     )
                 }
                 safe { callbacks.onState(id, STATE_IDLE, "final") }
+                resetPostprocessContext()
                 try {
                     callbacks.onSessionDone(id)
                 } catch (
@@ -1095,102 +1149,149 @@ internal class ExternalSpeechSession(
                     Log.w(TAG, "remove session on final failed", t)
                 }
             }
+        } else if (doTranslate) {
+            sessionScope.launch(Dispatchers.Main) {
+                if (canceled) return@launch
+                var out = try {
+                    com.brycewg.asrkb.util.AsrFinalFilters.applySimple(context, prefs, text)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "applySimple failed, fallback to raw text", t)
+                    text
+                }
+                var translation: com.brycewg.asrkb.store.TranslationRecord? = null
+                try {
+                    out = com.brycewg.asrkb.translation.TranslationPipeline.translate(
+                        context,
+                        prefs,
+                        out,
+                        historyTiming,
+                        enabled = true
+                    ) { translation = it }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    archiveHistoryFailure(
+                        status = AsrHistoryStore.AsrHistoryStatus.FAILED,
+                        failStage = AsrHistoryStore.AsrHistoryFailStage.TRANSLATION,
+                        failReasonCode = "translation_failed",
+                        rawText = text,
+                        audioAlreadySaved = true
+                    )
+                    safe { callbacks.onError(id, 500, context.getString(com.brycewg.asrkb.R.string.translation_failed)) }
+                    safe { callbacks.onState(id, STATE_IDLE, "translation_error") }
+                    resetPostprocessContext()
+                    callbacks.onSessionDone(id)
+                    return@launch
+                }
+                if (canceled) return@launch
+                completeSimpleFinal(text, out, translation)
+            }
         } else {
             if (canceled) return
-            // 应用简单末处理：去尾标点和预置替换
             val out = try {
                 com.brycewg.asrkb.util.AsrFinalFilters.applySimple(context, prefs, text)
             } catch (t: Throwable) {
                 Log.w(TAG, "applySimple failed, fallback to raw text", t)
                 text
             }
-            try {
-                DebugLogManager.logBase(
-                    category = "asr",
-                    event = "ai_commit",
-                    data = StreamingPreviewDiag.shape(lastAsrPartial, out) + mapOf(
-                        "src" to sourceTag,
-                        "id" to id,
-                        "aiUsed" to false
-                    )
+            completeSimpleFinal(text, out, null)
+        }
+    }
+
+    private fun completeSimpleFinal(
+        rawText: String,
+        out: String,
+        translation: com.brycewg.asrkb.store.TranslationRecord?
+    ) {
+        try {
+            DebugLogManager.logBase(
+                category = "asr",
+                event = "ai_commit",
+                data = StreamingPreviewDiag.shape(lastAsrPartial, out) + mapOf(
+                    "src" to sourceTag,
+                    "id" to id,
+                    "aiUsed" to false
                 )
-            } catch (_: Throwable) { }
-            transitionPostprocessToDelivery()
-            // 记录使用统计与识别历史（来源标记为 external；尊重开关）
-            try {
-                val audioMs = lastAudioMsForStats
-                val totalElapsedMs = popTotalElapsedMsForStats()
-                val procMs = computeProcMsForStats()
-                val chars = try {
-                    com.brycewg.asrkb.util.TextSanitizer.countEffectiveChars(out)
-                } catch (
-                    _: Throwable
-                ) {
-                    out.length
-                }
-                val vendorIdForRecord = resolveFinalVendorIdForRecord()
-                if (out.isNotBlank()) {
-                    AnalyticsManager.recordAsrEvent(
-                        context = context,
-                        vendorId = vendorIdForRecord,
-                        audioMs = audioMs,
-                        procMs = procMs,
-                        source = sourceTag,
-                        aiProcessed = false,
-                        charCount = chars
-                    )
-                    if (!prefs.disableUsageStats) {
-                        prefs.recordUsageCommit(sourceTag, vendorIdForRecord, audioMs, chars, procMs)
-                    }
-                }
-                if (!prefs.disableAsrHistory) {
-                    if (out.isBlank()) {
-                        archiveHistoryFailure(
-                            status = AsrHistoryStore.AsrHistoryStatus.FAILED,
-                            failStage = AsrHistoryStore.AsrHistoryFailStage.RECOGNITION,
-                            failReasonCode = AsrFailReasonCodes.EMPTY_RESULT,
-                            rawText = text.takeIf { it.isNotBlank() } ?: lastPartialText,
-                            audioAlreadySaved = true
-                        )
-                    } else {
-                        persistSuccessfulHistory(
-                            text = out,
-                            rawText = text,
-                            audioMs = audioMs,
-                            totalElapsedMs = totalElapsedMs,
-                            procMs = procMs,
-                            chars = chars,
-                            vendorId = vendorIdForRecord,
-                            aiProcessed = false
-                        )
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to add ASR history ($sourceTag, simple)", e)
-            }
-            safe {
-                callbacks.onFinalWithMetadata(
-                    id,
-                    out,
-                    rawText = text,
-                    polished = false,
-                    durationMs = lastAudioMsForStats
-                )
-            }
-            safe { callbacks.onState(id, STATE_IDLE, "final") }
-            try {
-                callbacks.onSessionDone(id)
+            )
+        } catch (_: Throwable) { }
+        transitionPostprocessToDelivery()
+        // 记录使用统计与识别历史（来源标记为 external；尊重开关）
+        try {
+            val audioMs = lastAudioMsForStats
+            val totalElapsedMs = popTotalElapsedMsForStats()
+            val procMs = computeProcMsForStats()
+            val chars = try {
+                com.brycewg.asrkb.util.TextSanitizer.countEffectiveChars(out)
             } catch (
-                t: Throwable
+                _: Throwable
             ) {
-                Log.w(TAG, "remove session on final failed", t)
+                out.length
             }
+            val vendorIdForRecord = resolveFinalVendorIdForRecord()
+            if (out.isNotBlank()) {
+                AnalyticsManager.recordAsrEvent(
+                    context = context,
+                    vendorId = vendorIdForRecord,
+                    audioMs = audioMs,
+                    procMs = procMs,
+                    source = sourceTag,
+                    aiProcessed = false,
+                    charCount = chars
+                )
+                if (!prefs.disableUsageStats) {
+                    prefs.recordUsageCommit(sourceTag, vendorIdForRecord, audioMs, chars, procMs)
+                }
+            }
+            if (!prefs.disableAsrHistory) {
+                if (out.isBlank()) {
+                    archiveHistoryFailure(
+                        status = AsrHistoryStore.AsrHistoryStatus.FAILED,
+                        failStage = AsrHistoryStore.AsrHistoryFailStage.RECOGNITION,
+                        failReasonCode = AsrFailReasonCodes.EMPTY_RESULT,
+                        rawText = rawText.takeIf { it.isNotBlank() } ?: lastPartialText,
+                        audioAlreadySaved = true
+                    )
+                } else {
+                    persistSuccessfulHistory(
+                        text = out,
+                        rawText = rawText,
+                        audioMs = audioMs,
+                        totalElapsedMs = totalElapsedMs,
+                        procMs = procMs,
+                        chars = chars,
+                        vendorId = vendorIdForRecord,
+                        aiProcessed = false,
+                        translation = translation
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to add ASR history ($sourceTag, simple)", e)
+        }
+        safe {
+            callbacks.onFinalWithMetadata(
+                id,
+                out,
+                rawText = rawText,
+                polished = false,
+                durationMs = lastAudioMsForStats
+            )
+        }
+        safe { callbacks.onState(id, STATE_IDLE, "final") }
+        resetPostprocessContext()
+        try {
+            callbacks.onSessionDone(id)
+        } catch (
+            t: Throwable
+        ) {
+            Log.w(TAG, "remove session on final failed", t)
         }
     }
 
     override fun onError(message: String) {
         if (canceled || !terminalGate.tryFinish()) return
         voxLockInput?.cancel()
+        resetPostprocessContext()
         releaseAutoStopSuppression()
         processingEndUptimeMs = SystemClock.uptimeMillis()
         cancelLocalModelReadyWait()
@@ -1207,6 +1308,7 @@ internal class ExternalSpeechSession(
             callbacks.onError(id, 500, message)
             callbacks.onState(id, STATE_ERROR, message)
         }
+        resetPostprocessContext()
         try {
             callbacks.onSessionDone(id)
         } catch (

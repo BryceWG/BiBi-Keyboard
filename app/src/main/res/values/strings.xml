@@ -507,7 +507,7 @@
   <string name="pro_paywall_feature_layout">Layouts, presets and settings backup</string>
   <string name="pro_paywall_feature_continuous">Continuous speaking mode</string>
   <string name="pro_paywall_feature_hotwords">Hotwords, phoneme enhancement and learning</string>
-  <string name="pro_paywall_feature_context">Input context, AI Assistant and app prompts</string>
+  <string name="pro_paywall_feature_context">AI Assistant</string>
   <string name="pro_paywall_feature_text">Traditional Chinese and regex processing</string>
   <string name="pro_paywall_feature_theme">Omni-direction cursor and advanced themes</string>
   <string name="pro_paywall_feature_webdav">Automatic WebDAV backup</string>

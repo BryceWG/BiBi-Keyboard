@@ -42,7 +42,7 @@ internal data class RemoteTextContext(
             after: String? = null,
             selected: String? = null
         ): RemoteTextContext = RemoteTextContext(
-            before = before?.take(MAX_TEXT_BEFORE_CHARS),
+            before = before?.takeLast(MAX_TEXT_BEFORE_CHARS),
             after = after?.take(MAX_TEXT_AFTER_CHARS),
             selected = selected?.take(MAX_TEXT_SELECTED_CHARS)
         )
@@ -96,11 +96,10 @@ internal object RemoteProtocolSeams {
     }
 
     fun advertisedCapabilities(): List<String> {
-        val hasContextConsumer = contextConsumer != null
         val hasFeedbackHandler = feedbackHandler != null
         return buildList {
             add("post_process_control")
-            if (hasContextConsumer) add("context_text")
+            add("context_text")
             if (hasFeedbackHandler) add("edit_feedback")
         }
     }

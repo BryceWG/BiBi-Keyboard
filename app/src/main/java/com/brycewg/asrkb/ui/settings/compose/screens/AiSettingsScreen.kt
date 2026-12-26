@@ -31,6 +31,7 @@ import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.ime.AsrKeyboardService
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.settings.ai.AiPostSettingsViewModel
+import com.brycewg.asrkb.ui.settings.ai.AppPromptSwitchActivity
 import com.brycewg.asrkb.ui.settings.asr.LargePromptEditorActivity
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsChoiceSheetState
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsFeatureExplainerDialogState
@@ -284,6 +285,7 @@ fun AiSettingsScreen(
             ),
             routeActions = AiSettingsRouteActions(
                 onPostProcessEnabledChange = { localState.postProcessEnabled = it },
+                onInputContextEnabledChange = { localState.inputContextEnabled = it },
                 onTypewriterEnabledChange = { localState.typewriterEnabled = it },
                 onAiEditPreferLastAsrChange = { localState.aiEditPreferLastAsr = it },
                 onAiEditNativeEnabledChange = { localState.aiEditNativeEnabled = it },
@@ -340,6 +342,9 @@ fun AiSettingsScreen(
                     if (!openUrlSafely(context, url)) {
                         showAiMessage(R.string.error_open_browser)
                     }
+                },
+                onOpenAppPromptSettings = {
+                    context.startActivity(Intent(context, AppPromptSwitchActivity::class.java))
                 },
                 onTestLlmCall = ::testLlmCall
             )

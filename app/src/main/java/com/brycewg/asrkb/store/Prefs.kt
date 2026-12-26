@@ -914,6 +914,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_POSTPROC_ENABLED, false)
         set(value) = sp.edit { putBoolean(KEY_POSTPROC_ENABLED, value) }
 
+    // AI 后处理：将当前输入框光标前后文本作为参考上下文，默认关闭
+    var postprocInputContextEnabled: Boolean
+        get() = sp.getBoolean(KEY_POSTPROC_INPUT_CONTEXT_ENABLED, false)
+        set(value) = sp.edit { putBoolean(KEY_POSTPROC_INPUT_CONTEXT_ENABLED, value) }
+
     // AI 后处理：后处理结果打字机效果（仅影响流式预览展示），默认开启
     var postprocTypewriterEnabled: Boolean
         get() = sp.getBoolean(KEY_POSTPROC_TYPEWRITER_ENABLED, true)
@@ -1093,6 +1098,18 @@ class Prefs(context: Context) {
     }
 
     /**
+     * 获取当前选中的完整 prompt 预设对象。
+     * 回退顺序：选中的预设 -> 第一个预设
+     */
+    val activePromptPreset: PromptPreset?
+        get() {
+            val presets = getPromptPresets()
+            val id = activePromptId
+            return presets.firstOrNull { it.id == id }
+                ?: presets.firstOrNull()
+        }
+
+    /**
      * 获取当前选中预设的 prompt 内容。
      * 回退顺序：选中的预设 -> 第一个预设（保证始终有值）
      */
@@ -1118,6 +1135,74 @@ class Prefs(context: Context) {
                 ?: presets.firstOrNull()?.title
                 ?: ""
         }
+
+    // ========== 应用专属 Prompt 配置 ==========
+
+    /** 应用专属 Prompt 功能开关 */
+    var appPromptSwitchEnabled: Boolean
+        get() = sp.getBoolean(KEY_APP_PROMPT_SWITCH_ENABLED, false)
+        set(value) = sp.edit { putBoolean(KEY_APP_PROMPT_SWITCH_ENABLED, value) }
+
+    /** 应用 Prompt 映射列表 JSON */
+    var appPromptMappingsJson: String
+        get() = sp.getString(KEY_APP_PROMPT_MAPPINGS, "") ?: ""
+        set(value) = sp.edit { putString(KEY_APP_PROMPT_MAPPINGS, value) }
+
+    /** 获取应用 Prompt 映射列表 */
+    fun getAppPromptMappings(): List<AppPromptMapping> {
+        if (appPromptMappingsJson.isBlank()) return emptyList()
+        return try {
+            json.decodeFromString<List<AppPromptMapping>>(appPromptMappingsJson)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse AppPromptMappings JSON", e)
+            emptyList()
+        }
+    }
+
+    /** 设置应用 Prompt 映射列表 */
+    fun setAppPromptMappings(list: List<AppPromptMapping>) {
+        try {
+            appPromptMappingsJson = json.encodeToString(list)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to serialize AppPromptMappings", e)
+        }
+    }
+
+    /**
+     * 根据包名获取映射的 Prompt ID。
+     * @return 对应的 promptId，若未配置则返回 null
+     */
+    fun getPromptIdForPackage(packageName: String): String? = getAppPromptMappings().firstOrNull { it.packageName == packageName }?.promptId
+
+    /**
+     * 根据包名获取映射的 Prompt 内容。
+     * @return 对应的 prompt 内容，若未配置或 promptId 无效则返回 null
+     */
+    fun getPromptContentForPackage(packageName: String): String? {
+        val promptId = getPromptIdForPackage(packageName) ?: return null
+        return getPromptPresets().firstOrNull { it.id == promptId }?.content
+    }
+
+    /**
+     * 根据应用包名或显示名称解析映射的 Prompt ID。
+     * 优先使用包名（忽略大小写）匹配；未命中时再用应用名匹配 appLabel 或 packageName（忽略大小写）。
+     */
+    fun getPromptIdForApp(appId: String?, appName: String? = null): String? {
+        val normalizedId = appId?.trim().orEmpty()
+        val mappings = getAppPromptMappings()
+        if (normalizedId.isNotEmpty()) {
+            mappings.firstOrNull { it.packageName.equals(normalizedId, ignoreCase = true) }
+                ?.let { return it.promptId }
+        }
+        val normalizedName = appName?.trim().orEmpty()
+        if (normalizedName.isNotEmpty()) {
+            mappings.firstOrNull {
+                it.appLabel.equals(normalizedName, ignoreCase = true) ||
+                    it.packageName.equals(normalizedName, ignoreCase = true)
+            }?.let { return it.promptId }
+        }
+        return null
+    }
 
     // ========== 自动选择提示词（润色模式） ==========
 

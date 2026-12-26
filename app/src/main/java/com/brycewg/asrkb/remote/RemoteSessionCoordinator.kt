@@ -11,6 +11,7 @@ import android.util.Log
 import com.brycewg.asrkb.api.ExternalSpeechCallbacks
 import com.brycewg.asrkb.api.ExternalSpeechSession
 import com.brycewg.asrkb.api.ExternalSpeechSessionState
+import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
 import java.util.concurrent.atomic.AtomicBoolean
@@ -123,6 +124,18 @@ internal class RemoteSessionCoordinator(private val context: Context, private va
             RemoteAsrServerRuntime.setActiveProtocol(protocol)
             withContext(Dispatchers.Main) { created.start() }
             request.context?.let { contextInput ->
+                contextInput.text?.let { text ->
+                    created.setPostprocessInputContext(
+                        LlmPostProcessor.InputFieldContext(
+                            beforeCursor = text.before.orEmpty(),
+                            afterCursor = text.after.orEmpty(),
+                            selectedText = text.selected.orEmpty()
+                        )
+                    )
+                }
+                contextInput.app?.let { app ->
+                    created.setRemoteAppContext(app.id, app.name)
+                }
                 RemoteProtocolSeams.dispatchContext(lifecycle.publicSessionId, contextInput)
             }
 

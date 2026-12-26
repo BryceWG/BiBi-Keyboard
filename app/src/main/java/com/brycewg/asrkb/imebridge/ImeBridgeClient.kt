@@ -35,6 +35,7 @@ data class ImeBridgeResult(
     val supportsComposingPreview: Boolean = false,
     val supportsFinishComposingText: Boolean = false,
     val supportsSessions: Boolean = false,
+    val supportsInputContext: Boolean = false,
     val supportsPcmRecording: Boolean = false,
     val supportsClipboard: Boolean = false,
     val clipboardText: String? = null,
@@ -42,7 +43,9 @@ data class ImeBridgeResult(
     val activeSessionId: String? = null,
     val lastOperation: String? = null,
     val lastResultCode: Int = 0,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val inputContextBeforeCursor: String? = null,
+    val inputContextAfterCursor: String? = null
 ) {
     val isSuccess: Boolean get() = code == ImeBridgeContract.RESULT_OK
     val isBridgePresent: Boolean
@@ -50,6 +53,46 @@ data class ImeBridgeResult(
             code != ImeBridgeContract.RESULT_NO_CURRENT_IME &&
             code != ImeBridgeContract.RESULT_TIMEOUT &&
             code != ImeBridgeContract.RESULT_SEND_FAILED
+}
+
+data class ImeBridgeInputContext(
+    val result: ImeBridgeResult,
+    val beforeCursor: String = "",
+    val afterCursor: String = ""
+) {
+    val isSuccess: Boolean get() = result.isSuccess
+    fun hasText(): Boolean = beforeCursor.isNotBlank() || afterCursor.isNotBlank()
+
+    companion object {
+        fun fromResult(result: ImeBridgeResult, maxChars: Int): ImeBridgeInputContext {
+            val boundedMaxChars = maxChars.coerceIn(0, MAX_INPUT_CONTEXT_CHARS)
+            return ImeBridgeInputContext(
+                result = result,
+                beforeCursor = result.inputContextBeforeCursor.orEmpty().takeLast(boundedMaxChars),
+                afterCursor = result.inputContextAfterCursor.orEmpty().take(boundedMaxChars)
+            )
+        }
+
+        private const val MAX_INPUT_CONTEXT_CHARS = 10000
+    }
+}
+
+internal fun imeBridgeResponseSummary(action: String, result: ImeBridgeResult): String = buildString {
+    append("code=").append(result.code)
+    append("; message=").append(result.message)
+    append("; hasInputConnection=").append(result.hasInputConnection)
+    append("; imeWindowVisible=").append(result.isImeWindowVisible)
+    append("; sensitive=").append(result.isSensitiveField)
+    append("; supportsInsert=").append(result.supportsInsertText)
+    append("; supportsPreview=").append(result.supportsComposingPreview)
+    append("; supportsSessions=").append(result.supportsSessions)
+    append("; supportsInputContext=").append(result.supportsInputContext)
+    append("; supportsPcmRecording=").append(result.supportsPcmRecording)
+    if (action == ImeBridgeContract.ACTION_QUERY_INPUT_CONTEXT) {
+        append("; beforeChars=").append(result.inputContextBeforeCursor?.length ?: 0)
+        append("; afterChars=").append(result.inputContextAfterCursor?.length ?: 0)
+    }
+    append("; supportsClipboard=").append(result.supportsClipboard)
 }
 
 class ImeBridgeClient(private val context: Context) {
@@ -133,6 +176,21 @@ class ImeBridgeClient(private val context: Context) {
         warnOnFailure = false
     )
 
+    fun queryInputContext(
+        maxChars: Int = DEFAULT_INPUT_CONTEXT_CHARS,
+        timeoutMs: Long = DEFAULT_SESSION_TIMEOUT_MS
+    ): ImeBridgeInputContext {
+        val boundedMaxChars = maxChars.coerceIn(0, MAX_INPUT_CONTEXT_CHARS)
+        val result = sendBridgeRequest(
+            ImeBridgeContract.ACTION_QUERY_INPUT_CONTEXT,
+            null,
+            timeoutMs,
+            maxContextChars = boundedMaxChars,
+            warnOnFailure = false
+        )
+        return ImeBridgeInputContext.fromResult(result, boundedMaxChars)
+    }
+
     fun setClipboardText(
         text: String,
         timeoutMs: Long = DEFAULT_CLIPBOARD_TIMEOUT_MS
@@ -192,6 +250,7 @@ class ImeBridgeClient(private val context: Context) {
         timeoutMs: Long,
         cursorPosition: Int = 1,
         sessionId: String? = null,
+        maxContextChars: Int? = null,
         clipboardSubscriptionToken: String? = null,
         warnOnFailure: Boolean
     ): ImeBridgeResult {
@@ -207,7 +266,17 @@ class ImeBridgeClient(private val context: Context) {
                 isSensitiveField = false,
                 isImeWindowVisible = false
             )
-            recordBridgeApiLog(action, requestId, null, text, cursorPosition, sessionId, started, noImeResult)
+            recordBridgeApiLog(
+                action,
+                requestId,
+                null,
+                text,
+                cursorPosition,
+                sessionId,
+                maxContextChars,
+                started,
+                noImeResult
+            )
             return noImeResult
         }
 
@@ -251,6 +320,10 @@ class ImeBridgeClient(private val context: Context) {
                         ImeBridgeContract.EXTRA_SUPPORTS_SESSIONS,
                         false
                     ) == true,
+                    supportsInputContext = extras?.getBoolean(
+                        ImeBridgeContract.EXTRA_SUPPORTS_INPUT_CONTEXT,
+                        false
+                    ) == true,
                     supportsPcmRecording = extras?.getBoolean(
                         ImeBridgeContract.EXTRA_SUPPORTS_PCM_RECORDING,
                         false
@@ -267,7 +340,9 @@ class ImeBridgeClient(private val context: Context) {
                     activeSessionId = extras?.getString(ImeBridgeContract.EXTRA_ACTIVE_SESSION_ID),
                     lastOperation = extras?.getString(ImeBridgeContract.EXTRA_LAST_OPERATION),
                     lastResultCode = extras?.getInt(ImeBridgeContract.EXTRA_LAST_RESULT_CODE, 0) ?: 0,
-                    lastError = extras?.getString(ImeBridgeContract.EXTRA_LAST_ERROR)
+                    lastError = extras?.getString(ImeBridgeContract.EXTRA_LAST_ERROR),
+                    inputContextBeforeCursor = extras?.getString(ImeBridgeContract.EXTRA_BEFORE_CURSOR),
+                    inputContextAfterCursor = extras?.getString(ImeBridgeContract.EXTRA_AFTER_CURSOR)
                 )
                 latch.countDown()
             }
@@ -286,6 +361,9 @@ class ImeBridgeClient(private val context: Context) {
                 )
             }
             if (text != null) putExtra(ImeBridgeContract.EXTRA_TEXT, text)
+            if (maxContextChars != null) {
+                putExtra(ImeBridgeContract.EXTRA_MAX_CONTEXT_CHARS, maxContextChars)
+            }
         }
 
         try {
@@ -308,7 +386,17 @@ class ImeBridgeClient(private val context: Context) {
                 isSensitiveField = false,
                 isImeWindowVisible = false
             )
-            recordBridgeApiLog(action, requestId, targetPackage, text, cursorPosition, sessionId, started, failedResult)
+            recordBridgeApiLog(
+                action,
+                requestId,
+                targetPackage,
+                text,
+                cursorPosition,
+                sessionId,
+                maxContextChars,
+                started,
+                failedResult
+            )
             ImeBridgeWarningToast.show(context, failedResult.code, warnOnFailure)
             return failedResult
         }
@@ -339,7 +427,17 @@ class ImeBridgeClient(private val context: Context) {
                 isImeWindowVisible = false
             )
         }
-        recordBridgeApiLog(action, requestId, targetPackage, text, cursorPosition, sessionId, started, finalResult)
+        recordBridgeApiLog(
+            action,
+            requestId,
+            targetPackage,
+            text,
+            cursorPosition,
+            sessionId,
+            maxContextChars,
+            started,
+            finalResult
+        )
         ImeBridgeWarningToast.show(context, finalResult.code, warnOnFailure)
         return finalResult
     }
@@ -351,6 +449,7 @@ class ImeBridgeClient(private val context: Context) {
         text: String?,
         cursorPosition: Int,
         sessionId: String?,
+        maxContextChars: Int?,
         startedElapsedMs: Long,
         result: ImeBridgeResult
     ) {
@@ -372,20 +471,10 @@ class ImeBridgeClient(private val context: Context) {
                     append("; textChars=").append(text?.length ?: 0)
                     append("; cursorPosition=").append(cursorPosition)
                     if (!sessionId.isNullOrEmpty()) append("; session=").append(sessionId.take(8))
+                    if (maxContextChars != null) append("; maxContextChars=").append(maxContextChars)
                 },
                 requestStructure = "action=$action",
-                responseSummary = buildString {
-                    append("code=").append(result.code)
-                    append("; message=").append(result.message)
-                    append("; hasInputConnection=").append(result.hasInputConnection)
-                    append("; imeWindowVisible=").append(result.isImeWindowVisible)
-                    append("; sensitive=").append(result.isSensitiveField)
-                    append("; supportsInsert=").append(result.supportsInsertText)
-                    append("; supportsPreview=").append(result.supportsComposingPreview)
-                    append("; supportsSessions=").append(result.supportsSessions)
-                    append("; supportsPcmRecording=").append(result.supportsPcmRecording)
-                    append("; supportsClipboard=").append(result.supportsClipboard)
-                },
+                responseSummary = imeBridgeResponseSummary(action, result),
                 success = result.isSuccess,
                 durationMs = durationMs,
                 errorSummary = if (result.isSuccess) "" else result.message.take(240)
@@ -408,6 +497,8 @@ class ImeBridgeClient(private val context: Context) {
         private const val DEFAULT_INSERT_TIMEOUT_MS = 700L
         private const val DEFAULT_COMPOSING_TIMEOUT_MS = 120L
         private const val DEFAULT_SESSION_TIMEOUT_MS = 180L
+        private const val DEFAULT_INPUT_CONTEXT_CHARS = 1500
+        private const val MAX_INPUT_CONTEXT_CHARS = 10000
         private const val DEFAULT_CLIPBOARD_TIMEOUT_MS = 500L
 
         fun resolveCurrentImePackage(context: Context): String? {

@@ -63,6 +63,11 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.settings.ai.AppPromptSwitchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 默认 alias 保留旧组件名以兼容图标包；设置宿主始终启用。见 AppIconStyle / AppIconColor。 -->
         <activity-alias
             android:name=".ui.SettingsActivity"

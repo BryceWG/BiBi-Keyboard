@@ -507,7 +507,7 @@
   <string name="pro_paywall_feature_layout">التخطيطات والإعدادات المسبقة والنسخ الاحتياطي</string>
   <string name="pro_paywall_feature_continuous">وضع الكلام المستمر</string>
   <string name="pro_paywall_feature_hotwords">الكلمات المفتاحية وتعزيز النطق والتعلم</string>
-  <string name="pro_paywall_feature_context">سياق الحقل ومساعد AI و Prompts للتطبيقات</string>
+  <string name="pro_paywall_feature_context">مساعد الذكاء الاصطناعي</string>
   <string name="pro_paywall_feature_text">التحويل إلى الصينية التقليدية ومعالجة Regex</string>
   <string name="pro_paywall_feature_theme">تحريك المؤشر بكل الاتجاهات والسمات المتقدمة</string>
   <string name="pro_paywall_feature_webdav">نسخ WebDAV الاحتياطي التلقائي</string>
