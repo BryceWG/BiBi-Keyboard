@@ -346,6 +346,7 @@
     <string name="label_llm_prompt_skill">Skill 描述（适用场景）</string>
     <string name="helper_llm_prompt_skill">描述这条提示词适用的场景以及期望的输出形式。仅用于自动选择提示词分类，不会作为提示词内容本身发送。</string>
     <string name="history_prompt_selection_auto">自动选择·%1$s</string>
+    <string name="history_prompt_selection_app">应用匹配·%1$s</string>
     <string name="history_prompt_selection_failed">选择失败 · 使用当前预设</string>
     <string name="history_prompt_selection_none">未使用自动选择</string>
     <string name="history_prompt_selection_section_title">提示词选择</string>

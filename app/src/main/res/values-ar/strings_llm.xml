@@ -342,6 +342,7 @@ grape
     <string name="label_llm_prompt_skill">وصف Skill (السيناريوهات المناسبة)</string>
     <string name="helper_llm_prompt_skill">يصف متى ينطبق هذا الموجّه وما الذي يجب أن يُخرجه. يُستخدم في تصنيف الاختيار التلقائي فقط ولا يُرسَل كنص الموجّه نفسه.</string>
     <string name="history_prompt_selection_auto">اختيار تلقائي·%1$s</string>
+    <string name="history_prompt_selection_app">توجيه التطبيق · %1$s</string>
     <string name="history_prompt_selection_failed">فشل الاختيار · تم استخدام الموجّه المفعّل</string>
     <string name="history_prompt_selection_none">لم يُستخدم الاختيار التلقائي</string>
     <string name="history_prompt_selection_section_title">اختيار الموجّه</string>

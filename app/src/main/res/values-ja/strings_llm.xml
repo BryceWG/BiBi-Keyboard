@@ -342,6 +342,7 @@ ASR由来の生テキストを校正・整文してください。
     <string name="label_llm_prompt_skill">Skill の説明（適用場面）</string>
     <string name="helper_llm_prompt_skill">このプロンプトが適する状況と期待する出力形式を記述します。プロンプト自動選択の分類にのみ使われ、プロンプト本文として送信されることはありません。</string>
     <string name="history_prompt_selection_auto">自動選択·%1$s</string>
+    <string name="history_prompt_selection_app">アプリ別 · %1$s</string>
     <string name="history_prompt_selection_failed">選択失敗 · 有効なプリセットを使用</string>
     <string name="history_prompt_selection_none">自動選択は未使用</string>
     <string name="history_prompt_selection_section_title">プロンプト選択</string>

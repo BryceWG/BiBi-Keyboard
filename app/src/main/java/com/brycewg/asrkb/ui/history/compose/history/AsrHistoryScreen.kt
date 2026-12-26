@@ -947,6 +947,11 @@ private fun HistoryDetailsSections(
 private fun promptSelectionPart(record: AsrHistoryStore.AsrHistoryRecord): String {
     val selection = record.promptSelection ?: return ""
     return when {
+        selection.isAppMatched -> stringResource(
+            R.string.history_prompt_selection_app,
+            selection.usedPresetTitle.orEmpty()
+        )
+
         selection.skippedPolish -> stringResource(
             R.string.history_prompt_selection_skipped
         )

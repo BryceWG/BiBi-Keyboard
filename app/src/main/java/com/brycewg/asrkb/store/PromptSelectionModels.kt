@@ -184,12 +184,26 @@ data class PromptSelectionStatus(
     @SerialName("vendorId") val vendorId: String? = null,
     @SerialName("customProviderId") val customProviderId: String? = null,
     @SerialName("model") val model: String? = null,
-    @SerialName("elapsedMs") val elapsedMs: Long = 0
+    @SerialName("elapsedMs") val elapsedMs: Long = 0,
+    @SerialName("source") val source: String? = null
 ) {
     val failReasonEnum: PromptSelectionFailReason?
         get() = PromptSelectionFailReason.fromCode(failReason)
 
+    val isAppMatched: Boolean
+        get() = source == SOURCE_APP
+
     companion object {
+        const val SOURCE_APP = "app"
+
+        fun appMatched(presetId: String, presetTitle: String) = PromptSelectionStatus(
+            ok = true,
+            requestSent = false,
+            usedPresetId = presetId,
+            usedPresetTitle = presetTitle,
+            source = SOURCE_APP
+        )
+
         fun success(
             presetId: String,
             presetTitle: String,

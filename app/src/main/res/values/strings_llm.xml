@@ -342,6 +342,7 @@ grape
     <string name="label_llm_prompt_skill">Skill description (applicable scenarios)</string>
     <string name="helper_llm_prompt_skill">Describes when this prompt applies and what it should output. Used by automatic prompt selection; it is not sent as the prompt itself.</string>
     <string name="history_prompt_selection_auto">Auto-selected·%1$s</string>
+    <string name="history_prompt_selection_app">App prompt · %1$s</string>
     <string name="history_prompt_selection_failed">Selection failed · used the active prompt</string>
     <string name="history_prompt_selection_none">Automatic selection not used</string>
     <string name="history_prompt_selection_section_title">Prompt selection</string>

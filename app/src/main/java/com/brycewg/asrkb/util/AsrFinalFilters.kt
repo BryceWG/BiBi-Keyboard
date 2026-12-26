@@ -210,6 +210,10 @@ object AsrFinalFilters {
                     // 应用专属 Prompt 优先于自动选择，命中时跳过分类请求。
                     effectivePromptOverride = null
                     preferAppPrompt = true
+                    selectionStatus = PromptSelectionStatus.appMatched(
+                        appPromptPreset.id,
+                        appPromptPreset.title
+                    )
                     if (onPolishPrompt != null) {
                         polishTitle = appPromptPreset.title.takeIf { it.isNotBlank() }
                             ?: resolvePromptTitle(prefs, promptOverride = null)
@@ -245,6 +249,10 @@ object AsrFinalFilters {
             } else if (promptOverride == null && appPromptPreset != null) {
                 effectivePromptOverride = null
                 preferAppPrompt = true
+                selectionStatus = PromptSelectionStatus.appMatched(
+                    appPromptPreset.id,
+                    appPromptPreset.title
+                )
                 if (onPolishPrompt != null) {
                     polishTitle = appPromptPreset.title.takeIf { it.isNotBlank() }
                         ?: resolvePromptTitle(prefs, promptOverride = null)
