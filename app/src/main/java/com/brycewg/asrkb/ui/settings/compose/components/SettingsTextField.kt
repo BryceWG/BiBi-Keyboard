@@ -7,17 +7,25 @@
 
 package com.brycewg.asrkb.ui.settings.compose.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -35,17 +43,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,7 +76,11 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.basic.TextFieldColors
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -223,7 +245,7 @@ internal fun SettingsTextField(
         BibiUiMode.Miuix -> Column(
             modifier = fieldModifier
         ) {
-            MiuixTextField(
+            SingleLineLabelMiuixTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
@@ -262,6 +284,148 @@ internal fun SettingsTextField(
             }
         }
     }
+}
+
+private enum class MiuixLabelAnimState { Hidden, Placeholder, Normal, Floating }
+
+/**
+ * 复刻 Miuix TextField 的原生外观与浮标动画，仅将框内浮标限制为单行省略显示。
+ */
+@Composable
+private fun SingleLineLabelMiuixTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    insideMargin: DpSize = DpSize(16.dp, 16.dp),
+    colors: TextFieldColors = TextFieldDefaults.textFieldColors(),
+    cornerRadius: Dp = TextFieldDefaults.CornerRadius,
+    label: String = "",
+    useLabelAsPlaceholder: Boolean = false,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: TextStyle = MiuixTheme.textStyles.main,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    singleLine: Boolean = false,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+    visualTransformation: VisualTransformation = VisualTransformation.None
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val labelState = remember(value, label, useLabelAsPlaceholder) {
+        when {
+            label.isEmpty() -> MiuixLabelAnimState.Hidden
+            useLabelAsPlaceholder && value.isNotEmpty() -> MiuixLabelAnimState.Placeholder
+            value.isNotEmpty() -> MiuixLabelAnimState.Floating
+            else -> MiuixLabelAnimState.Normal
+        }
+    }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val contentColor = LocalContentColor.current
+    val resolvedTextStyle = remember(textStyle, contentColor) {
+        val textColor = textStyle.color.takeOrElse { contentColor }
+        textStyle.copy(textColor)
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = currentOnValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        textStyle = resolvedTextStyle,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
+        visualTransformation = visualTransformation,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(colors.borderColor),
+        decorationBox = @Composable { innerTextField ->
+            val borderWidth by animateDpAsState(if (isFocused) 2.dp else 0.dp)
+            val borderColor by animateColorAsState(
+                if (isFocused) colors.borderColor else colors.backgroundColor
+            )
+            val labelAnim by animateDpAsState(
+                when (labelState) {
+                    MiuixLabelAnimState.Floating -> -insideMargin.height / 2
+                    else -> 0.dp
+                }
+            )
+            val labelFontSize by animateDpAsState(
+                if (labelState == MiuixLabelAnimState.Floating) 10.dp else 17.dp
+            )
+            val hasLeadingIcon = leadingIcon != null
+            val hasTrailingIcon = trailingIcon != null
+            val paddingModifier = remember(hasLeadingIcon, hasTrailingIcon, insideMargin) {
+                when {
+                    !hasLeadingIcon && !hasTrailingIcon ->
+                        Modifier.padding(insideMargin.width, vertical = insideMargin.height)
+                    !hasLeadingIcon ->
+                        Modifier
+                            .padding(start = insideMargin.width)
+                            .padding(vertical = insideMargin.height)
+                    !hasTrailingIcon ->
+                        Modifier
+                            .padding(end = insideMargin.width)
+                            .padding(vertical = insideMargin.height)
+                    else -> Modifier.padding(vertical = insideMargin.height)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .squircleBackground(color = colors.backgroundColor, cornerRadius = cornerRadius)
+                    .squircleBorder(
+                        width = borderWidth,
+                        color = borderColor,
+                        cornerRadius = cornerRadius
+                    ),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    leadingIcon?.invoke()
+                    Box(
+                        modifier = Modifier.weight(1f).then(paddingModifier),
+                        contentAlignment = Alignment.TopStart
+                    ) {
+                        if (labelState != MiuixLabelAnimState.Hidden &&
+                            labelState != MiuixLabelAnimState.Placeholder
+                        ) {
+                            MiuixText(
+                                text = label,
+                                fontSize = labelFontSize.value.sp,
+                                color = colors.labelColor,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.offset { IntOffset(0, labelAnim.roundToPx()) },
+                                textAlign = TextAlign.Start,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.offset(
+                                y = if (labelState == MiuixLabelAnimState.Floating) {
+                                    insideMargin.height / 2
+                                } else {
+                                    0.dp
+                                }
+                            ),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            innerTextField()
+                        }
+                    }
+                    trailingIcon?.invoke()
+                }
+            }
+        }
+    )
 }
 
 /**
