@@ -145,6 +145,8 @@
     <string name="notif_channel_floating_recording_desc">Shows recording status while the floating ball uses the microphone.</string>
     <string name="notif_floating_recording_title">%1$s is recording</string>
     <string name="notif_floating_recording_desc">Floating voice recognition is listening.</string>
+    <string name="notif_floating_continuous_capture_title">%1$s continuous recording standby</string>
+    <string name="notif_floating_continuous_capture_desc">“Continuous recording while visible” is on. It stops automatically when the floating ball is hidden.</string>
 
     <!-- ============================================== -->
     <!-- Floating Settings - Feature Explanations -->

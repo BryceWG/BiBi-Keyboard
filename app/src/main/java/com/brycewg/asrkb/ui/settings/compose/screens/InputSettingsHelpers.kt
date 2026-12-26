@@ -109,6 +109,20 @@ internal fun Context.sendImeRefreshBroadcast() {
     )
 }
 
+internal fun refreshFloatingServiceUi(context: Context, prefs: Prefs) {
+    if (!prefs.floatingAsrEnabled) return
+    val appContext = context.applicationContext
+    try {
+        appContext.startService(
+            Intent(appContext, FloatingAsrService::class.java).apply {
+                action = FloatingAsrService.ACTION_REFRESH_UI
+            }
+        )
+    } catch (t: Throwable) {
+        Log.w("InputSettings", "Failed to refresh floating service UI", t)
+    }
+}
+
 internal fun refreshFloatingNotificationLanguages(context: Context, prefs: Prefs) {
     if (prefs.floatingKeepAliveEnabled) {
         try {

@@ -51,7 +51,7 @@ class RemoteAsrServerService : Service() {
     companion object {
         private const val TAG = "RemoteAsrServerSvc"
         private const val CHANNEL_ID = "remote_asr_server"
-        private const val NOTIFICATION_ID = 4102
+        private const val NOTIFICATION_ID = 4103
         private const val REQUEST_CODE_STOP = 4102
         private const val DIAG_CATEGORY = "remote"
 

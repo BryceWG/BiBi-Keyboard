@@ -244,7 +244,10 @@ internal fun InputSettingsRouteContent(
                             "continuous_capture_explained",
                             null,
                             null
-                        ) { prefs.continuousCaptureEnabled = it }
+                        ) {
+                            prefs.continuousCaptureEnabled = it
+                            refreshFloatingServiceUi(context, prefs)
+                        }
                     },
                     index = 3 + behaviorTrimThresholdOffset,
                     count = behaviorItemCount

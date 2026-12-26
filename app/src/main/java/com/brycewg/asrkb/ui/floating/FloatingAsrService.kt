@@ -1,5 +1,6 @@
 package com.brycewg.asrkb.ui.floating
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
@@ -92,6 +94,7 @@ class FloatingAsrService : Service() {
     private var bridgeImeVisible: Boolean? = null
     private var localPreloadTriggered: Boolean = false
     private var recordingForegroundActive: Boolean = false
+    private var dictationForegroundActive: Boolean = false
     private var continuousCaptureForegroundActive: Boolean = false
     private var displayListener: DisplayManager.DisplayListener? = null
     private var pendingDisplayRemapReason: String = "display_changed"
@@ -143,6 +146,11 @@ class FloatingAsrService : Service() {
         notifier = UserNotifier(this, handler, TAG)
         overlayPermissionGate = OverlayPermissionGate(this, notifier, TAG)
         ensureRecordingChannel()
+        try {
+            notificationManager.cancel(RECORDING_NOTIFICATION_ID)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to clear stale recording notification", e)
+        }
 
         viewManager = FloatingBallViewManager(overlayWindowContext, prefs, windowManager)
 
@@ -260,6 +268,7 @@ class FloatingAsrService : Service() {
                 viewManager.applyBallAlpha()
                 viewManager.updateStateVisual(stateMachine.state, force = true)
                 refreshBridgeImeVisibility("refresh_ui")
+                syncContinuousCaptureForVisibleBall()
             }
             ACTION_VOLUME_KEY_START -> interactionController.onVolumeKeyStart()
             ACTION_VOLUME_KEY_STOP -> interactionController.onVolumeKeyStop()
@@ -358,22 +367,20 @@ class FloatingAsrService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startRecordingForeground(): Boolean {
-        if (recordingForegroundActive) return true
-        val notification = buildRecordingNotification()
+        if (recordingForegroundActive) {
+            dictationForegroundActive = true
+            refreshRecordingNotification()
+            return true
+        }
+        val notification = buildRecordingNotification(continuousStandby = false)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                startForeground(
-                    RECORDING_NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                )
-            } else {
-                startForeground(RECORDING_NOTIFICATION_ID, notification)
-            }
+            startMicrophoneForeground(notification)
             recordingForegroundActive = true
+            dictationForegroundActive = true
             return true
         } catch (t: RuntimeException) {
             Log.w(TAG, "Failed to enter microphone foreground state", t)
+            dictationForegroundActive = false
             try {
                 notificationManager.cancel(RECORDING_NOTIFICATION_ID)
             } catch (cancelError: Throwable) {
@@ -383,19 +390,40 @@ class FloatingAsrService : Service() {
         }
     }
 
-    private fun stopRecordingForeground(force: Boolean = false) {
-        if (!force && continuousCaptureForegroundActive) return
-        if (!recordingForegroundActive) return
-        recordingForegroundActive = false
-        try {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } catch (e: Throwable) {
-            Log.w(TAG, "Failed to stop recording foreground state", e)
+    private fun startMicrophoneForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startForeground(
+                RECORDING_NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            )
+        } else {
+            startForeground(RECORDING_NOTIFICATION_ID, notification)
         }
-        try {
-            notificationManager.cancel(RECORDING_NOTIFICATION_ID)
-        } catch (e: Throwable) {
-            Log.w(TAG, "Failed to cancel recording notification", e)
+    }
+
+    private fun stopRecordingForeground(force: Boolean = false) {
+        if (!force && continuousCaptureForegroundActive) {
+            dictationForegroundActive = false
+            refreshRecordingNotification()
+            return
+        }
+        val wasRecordingForegroundActive = recordingForegroundActive
+        recordingForegroundActive = false
+        dictationForegroundActive = false
+        if (wasRecordingForegroundActive) {
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to stop recording foreground state", e)
+            }
+        }
+        if (wasRecordingForegroundActive || force) {
+            try {
+                notificationManager.cancel(RECORDING_NOTIFICATION_ID)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Failed to cancel recording notification", e)
+            }
         }
     }
 
@@ -404,13 +432,17 @@ class FloatingAsrService : Service() {
     private fun refreshRecordingNotification() {
         if (!recordingForegroundActive || !::notificationManager.isInitialized) return
         try {
-            notificationManager.notify(RECORDING_NOTIFICATION_ID, buildRecordingNotification())
+            val continuousStandby = continuousCaptureForegroundActive && !dictationForegroundActive
+            notificationManager.notify(
+                RECORDING_NOTIFICATION_ID,
+                buildRecordingNotification(continuousStandby = continuousStandby)
+            )
         } catch (e: Throwable) {
-            Log.w(TAG, "Failed to refresh recording notification language", e)
+            Log.w(TAG, "Failed to refresh recording notification", e)
         }
     }
 
-    private fun buildRecordingNotification(): Notification {
+    private fun buildRecordingNotification(continuousStandby: Boolean = false): Notification {
         val localized = localizedContext()
         ensureRecordingChannel(localized)
         val openIntent = KeepAliveNotificationClick.openSettingsIntent(this)
@@ -421,11 +453,21 @@ class FloatingAsrService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val text = localized.getString(R.string.notif_floating_recording_desc)
+        val titleRes = if (continuousStandby) {
+            R.string.notif_floating_continuous_capture_title
+        } else {
+            R.string.notif_floating_recording_title
+        }
+        val textRes = if (continuousStandby) {
+            R.string.notif_floating_continuous_capture_desc
+        } else {
+            R.string.notif_floating_recording_desc
+        }
+        val text = localized.getString(textRes)
         return NotificationCompat.Builder(localized, RECORDING_CHANNEL_ID)
             .setContentTitle(
                 localized.getString(
-                    R.string.notif_floating_recording_title,
+                    titleRes,
                     localized.getString(R.string.app_name)
                 )
             )
@@ -494,24 +536,83 @@ class FloatingAsrService : Service() {
         }
     }
 
+    private fun syncContinuousCaptureForVisibleBall() {
+        if (!::viewManager.isInitialized || viewManager.getBallView() == null) return
+        val enabled = try {
+            prefs.continuousCaptureEnabled
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to read continuous capture preference", e)
+            false
+        }
+        if (!enabled) {
+            if (continuousCaptureForegroundActive) {
+                stopContinuousCaptureForBall()
+            }
+            return
+        }
+        if (!continuousCaptureForegroundActive) {
+            startContinuousCaptureForBall()
+        }
+    }
+
+    private fun hasRecordAudioPermission(): Boolean = ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.RECORD_AUDIO
+    ) == PackageManager.PERMISSION_GRANTED
+
     private fun startContinuousCaptureForBall() {
-        if (!prefs.continuousCaptureEnabled) {
+        val enabled = try {
+            prefs.continuousCaptureEnabled
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to read continuous capture preference", e)
+            false
+        }
+        if (!enabled) {
             stopContinuousCaptureForBall()
             return
         }
-        if (!startRecordingForeground()) {
-            ContinuousCaptureCoordinator.release(ContinuousCaptureOwner.FloatingBall)
+        if (!hasRecordAudioPermission()) {
+            Log.w(TAG, "No record audio permission for continuous capture")
+            stopContinuousCaptureForBall()
             return
         }
-        continuousCaptureForegroundActive = true
-        ContinuousCaptureCoordinator.acquire(ContinuousCaptureOwner.FloatingBall, this)
+        if (recordingForegroundActive) {
+            val wasContinuousForegroundActive = continuousCaptureForegroundActive
+            continuousCaptureForegroundActive = true
+            ContinuousCaptureCoordinator.acquire(ContinuousCaptureOwner.FloatingBall, this)
+            if (!wasContinuousForegroundActive && !dictationForegroundActive) {
+                refreshRecordingNotification()
+            }
+            return
+        }
+        val notification = buildRecordingNotification(continuousStandby = true)
+        try {
+            startMicrophoneForeground(notification)
+            recordingForegroundActive = true
+            continuousCaptureForegroundActive = true
+            ContinuousCaptureCoordinator.acquire(ContinuousCaptureOwner.FloatingBall, this)
+        } catch (t: RuntimeException) {
+            Log.w(TAG, "Failed to enter continuous capture foreground state", t)
+            continuousCaptureForegroundActive = false
+            ContinuousCaptureCoordinator.release(ContinuousCaptureOwner.FloatingBall)
+            try {
+                notificationManager.cancel(RECORDING_NOTIFICATION_ID)
+            } catch (cancelError: Throwable) {
+                Log.w(
+                    TAG,
+                    "Failed to cancel continuous capture notification after start failure",
+                    cancelError
+                )
+            }
+        }
     }
 
     private fun stopContinuousCaptureForBall() {
-        ContinuousCaptureCoordinator.release(ContinuousCaptureOwner.FloatingBall)
-        if (!continuousCaptureForegroundActive) return
         continuousCaptureForegroundActive = false
-        stopRecordingForeground(force = true)
+        ContinuousCaptureCoordinator.release(ContinuousCaptureOwner.FloatingBall)
+        if (!dictationForegroundActive) {
+            stopRecordingForeground(force = true)
+        }
     }
 
     private fun handleResetBallPosition() {

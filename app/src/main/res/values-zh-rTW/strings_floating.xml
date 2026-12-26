@@ -145,6 +145,8 @@
     <string name="notif_channel_floating_recording_desc">懸浮球使用麥克風時顯示錄音狀態。</string>
     <string name="notif_floating_recording_title">%1$s正在錄音</string>
     <string name="notif_floating_recording_desc">懸浮球語音識別正在收聽。</string>
+    <string name="notif_floating_continuous_capture_title">%1$s持續錄音待命中</string>
+    <string name="notif_floating_continuous_capture_desc">已開啟「可見時持續錄音」，懸浮球隱藏後自動停止。</string>
 
     <!-- ============================================== -->
     <!-- 懸浮球設定 - 功能說明 -->

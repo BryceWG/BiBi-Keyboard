@@ -145,6 +145,8 @@
     <string name="notif_channel_floating_recording_desc">يعرض حالة التسجيل أثناء استخدام الكرة العائمة للميكروفون.</string>
     <string name="notif_floating_recording_title">%1$s يسجّل</string>
     <string name="notif_floating_recording_desc">التعرّف الصوتي العائم يستمع.</string>
+    <string name="notif_floating_continuous_capture_title">%1$s في وضع الاستعداد للتسجيل المستمر</string>
+    <string name="notif_floating_continuous_capture_desc">تم تفعيل «تسجيل مستمر أثناء الظهور». يتوقف تلقائياً عند إخفاء الكرة العائمة.</string>
 
     <!-- ============================================== -->
     <!-- Floating Settings - Feature Explanations -->

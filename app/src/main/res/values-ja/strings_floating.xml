@@ -146,6 +146,8 @@
     <string name="notif_channel_floating_recording_desc">フローティングボールがマイクを使用している間、録音状態を表示します。</string>
     <string name="notif_floating_recording_title">%1$s が録音中</string>
     <string name="notif_floating_recording_desc">フローティング音声認識が待機しています。</string>
+    <string name="notif_floating_continuous_capture_title">%1$s 継続録音待機中</string>
+    <string name="notif_floating_continuous_capture_desc">「表示中は継続録音」が有効です。フローティングボールを非表示にすると自動停止します。</string>
 
     <!-- ============================================== -->
     <!-- フローティング設定 - 機能説明 -->
