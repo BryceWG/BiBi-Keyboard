@@ -1,0 +1,68 @@
+<resources>
+    <!-- 远程 ASR 服务端通知相关文案 -->
+    <string name="notif_channel_remote_asr_server">Remote ASR server</string>
+    <string name="notif_channel_remote_asr_server_desc">Persistent notification for the remote ASR server</string>
+    <string name="notif_remote_asr_server_title">Remote ASR server</string>
+    <string name="notif_remote_asr_server_running">Running on %1$s:%2$d</string>
+    <string name="notif_remote_asr_server_starting">Starting server…</string>
+    <string name="notif_remote_asr_server_error">Server error: %1$s</string>
+    <string name="notif_remote_asr_server_stopped">Server stopped</string>
+    <string name="notif_remote_asr_server_stop">Stop service</string>
+
+    <!-- 远程语音服务设置页与入口文案 -->
+    <string name="remote_asr_title">Remote speech service</string>
+    <string name="remote_asr_entry_subtitle_off">Off</string>
+    <string name="remote_asr_entry_subtitle_running">Running · port %1$d</string>
+    <string name="remote_asr_entry_subtitle_starting">Starting…</string>
+    <string name="remote_asr_entry_subtitle_error">Start failed</string>
+
+    <string name="remote_asr_section_control">Service control</string>
+    <string name="remote_asr_enable_title">Enable remote speech service</string>
+    <string name="remote_asr_status_stopped">Not enabled</string>
+    <string name="remote_asr_status_starting">Starting</string>
+    <string name="remote_asr_status_running_idle">Running · port %1$d</string>
+    <string name="remote_asr_status_recognizing">Recognizing (%1$s)</string>
+    <string name="remote_asr_status_error">Failed to start</string>
+    <string name="remote_asr_status_error_detail">Failed to start: %1$s</string>
+    <string name="remote_asr_protocol_openai_http">OpenAI HTTP</string>
+    <string name="remote_asr_protocol_bibi_ws">BiBi WebSocket</string>
+    <string name="remote_asr_protocol_unknown">Unknown protocol</string>
+    <string name="remote_asr_notification_title">Show persistent notification</string>
+    <string name="remote_asr_notification_summary">Keeps the foreground service alive; when off, runs in the background only</string>
+    <string name="remote_asr_keep_alive_title">Background keep-alive</string>
+    <string name="remote_asr_keep_alive_summary">Configure keep-alive and battery optimization in Other settings</string>
+
+    <string name="remote_asr_section_connection">Connection info</string>
+    <string name="remote_asr_address_title">Service address</string>
+    <string name="remote_asr_address_empty">No available address · Tap to refresh</string>
+    <string name="remote_asr_address_not_found">No available address found</string>
+    <string name="remote_asr_address_tailscale">Tailscale</string>
+    <string name="remote_asr_address_vpn">VPN</string>
+    <string name="remote_asr_address_wifi">Wi-Fi</string>
+    <string name="remote_asr_address_hotspot">Hotspot</string>
+    <string name="remote_asr_address_usb">USB</string>
+    <string name="remote_asr_address_lan">LAN</string>
+    <string name="remote_asr_address_subtitle">%1$s · %2$s</string>
+    <string name="remote_asr_openai_url_title">OpenAI API URL</string>
+    <string name="remote_asr_bibi_ws_url_title">BiBi streaming URL</string>
+    <string name="remote_asr_url_unavailable">No address available</string>
+    <string name="remote_asr_token_title">Access token</string>
+    <string name="remote_asr_copy_token">Copy</string>
+    <string name="remote_asr_regenerate_token">Regenerate</string>
+    <string name="remote_asr_regenerate_confirm_title">Regenerate access token?</string>
+    <string name="remote_asr_regenerate_confirm_message">The old token will stop working immediately after generating a new one. Connected clients must be reconfigured with the new token.</string>
+    <string name="remote_asr_regenerate_confirm_action">Regenerate</string>
+    <string name="remote_asr_token_regenerated">Access token regenerated</string>
+
+    <string name="remote_asr_section_parameters">Service parameters</string>
+    <string name="remote_asr_port_title">Listening port</string>
+    <string name="remote_asr_port_range">Valid port range: %1$d–%2$d</string>
+    <string name="remote_asr_allow_no_auth_title">Allow unauthenticated access</string>
+    <string name="remote_asr_allow_no_auth_summary">Only recommended for debugging on a trusted LAN</string>
+    <string name="remote_asr_allow_no_auth_confirm_title">Allow unauthenticated access?</string>
+    <string name="remote_asr_allow_no_auth_confirm_message">Any device on the same network will be able to call speech recognition on this device without a token. Only recommended for debugging on a trusted LAN; never enable it on public or untrusted networks.</string>
+    <string name="remote_asr_allow_no_auth_confirm_action">Enable anyway</string>
+
+    <string name="source_remote">Remote</string>
+    <string name="source_remote_full">Remote call</string>
+</resources>

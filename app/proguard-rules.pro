@@ -83,6 +83,15 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 
+# Ktor CIO 服务端 / WebSockets
+-dontwarn io.ktor.**
+-dontwarn org.slf4j.**
+-keep class io.ktor.server.cio.CIOApplicationEngine { *; }
+-keep class io.ktor.server.cio.CIOApplicationEngine$* { *; }
+-keep class io.ktor.server.engine.ApplicationEngineFactory { *; }
+-keep class io.ktor.server.engine.EmbeddedServer { *; }
+-keep class io.ktor.server.websocket.WebSockets { *; }
+
 # Kotlin 协程/元数据
 -keepclassmembers class kotlinx.coroutines.** {
     volatile <fields>;

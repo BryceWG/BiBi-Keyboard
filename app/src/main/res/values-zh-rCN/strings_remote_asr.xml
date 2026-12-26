@@ -1,0 +1,68 @@
+<resources>
+    <!-- 远程 ASR 服务端通知相关文案 -->
+    <string name="notif_channel_remote_asr_server">远程 ASR 服务</string>
+    <string name="notif_channel_remote_asr_server_desc">远程 ASR 服务的常驻通知</string>
+    <string name="notif_remote_asr_server_title">远程 ASR 服务</string>
+    <string name="notif_remote_asr_server_running">正在运行：%1$s:%2$d</string>
+    <string name="notif_remote_asr_server_starting">正在启动服务…</string>
+    <string name="notif_remote_asr_server_error">服务出错：%1$s</string>
+    <string name="notif_remote_asr_server_stopped">服务已停止</string>
+    <string name="notif_remote_asr_server_stop">停止服务</string>
+
+    <!-- 远程语音服务设置页与入口文案 -->
+    <string name="remote_asr_title">远程语音服务</string>
+    <string name="remote_asr_entry_subtitle_off">已关闭</string>
+    <string name="remote_asr_entry_subtitle_running">运行中 · 端口 %1$d</string>
+    <string name="remote_asr_entry_subtitle_starting">正在启动…</string>
+    <string name="remote_asr_entry_subtitle_error">启动失败</string>
+
+    <string name="remote_asr_section_control">服务控制</string>
+    <string name="remote_asr_enable_title">开启远程语音服务</string>
+    <string name="remote_asr_status_stopped">未开启</string>
+    <string name="remote_asr_status_starting">正在启动</string>
+    <string name="remote_asr_status_running_idle">运行中 · 端口 %1$d</string>
+    <string name="remote_asr_status_recognizing">识别中（%1$s）</string>
+    <string name="remote_asr_status_error">启动失败</string>
+    <string name="remote_asr_status_error_detail">启动失败：%1$s</string>
+    <string name="remote_asr_protocol_openai_http">OpenAI HTTP</string>
+    <string name="remote_asr_protocol_bibi_ws">BiBi WebSocket</string>
+    <string name="remote_asr_protocol_unknown">未知协议</string>
+    <string name="remote_asr_notification_title">显示常驻通知</string>
+    <string name="remote_asr_notification_summary">前台保活防系统回收，关闭后仅后台运行</string>
+    <string name="remote_asr_keep_alive_title">后台保活设置</string>
+    <string name="remote_asr_keep_alive_summary">前往其他设置配置保活与忽略电池优化</string>
+
+    <string name="remote_asr_section_connection">连接信息</string>
+    <string name="remote_asr_address_title">服务地址</string>
+    <string name="remote_asr_address_empty">未检测到可用地址 · 点击刷新</string>
+    <string name="remote_asr_address_not_found">未检测到可用地址</string>
+    <string name="remote_asr_address_tailscale">Tailscale</string>
+    <string name="remote_asr_address_vpn">VPN</string>
+    <string name="remote_asr_address_wifi">Wi-Fi</string>
+    <string name="remote_asr_address_hotspot">热点</string>
+    <string name="remote_asr_address_usb">USB</string>
+    <string name="remote_asr_address_lan">局域网</string>
+    <string name="remote_asr_address_subtitle">%1$s · %2$s</string>
+    <string name="remote_asr_openai_url_title">OpenAI 接口地址</string>
+    <string name="remote_asr_bibi_ws_url_title">BiBi 流式地址</string>
+    <string name="remote_asr_url_unavailable">暂无可用地址</string>
+    <string name="remote_asr_token_title">访问令牌</string>
+    <string name="remote_asr_copy_token">复制</string>
+    <string name="remote_asr_regenerate_token">重新生成</string>
+    <string name="remote_asr_regenerate_confirm_title">重新生成访问令牌？</string>
+    <string name="remote_asr_regenerate_confirm_message">生成新令牌后旧令牌将立即失效，已连接的客户端需要重新配置访问令牌。</string>
+    <string name="remote_asr_regenerate_confirm_action">重新生成</string>
+    <string name="remote_asr_token_regenerated">访问令牌已重新生成</string>
+
+    <string name="remote_asr_section_parameters">服务参数</string>
+    <string name="remote_asr_port_title">监听端口</string>
+    <string name="remote_asr_port_range">有效端口范围：%1$d–%2$d</string>
+    <string name="remote_asr_allow_no_auth_title">允许无鉴权访问</string>
+    <string name="remote_asr_allow_no_auth_summary">仅建议在可信内网调试时开启</string>
+    <string name="remote_asr_allow_no_auth_confirm_title">允许无鉴权访问？</string>
+    <string name="remote_asr_allow_no_auth_confirm_message">开启后，同一网络中的任何设备都无需令牌即可调用本机语音识别服务。仅建议在可信内网调试时使用，请勿在公共或不可信网络开启。</string>
+    <string name="remote_asr_allow_no_auth_confirm_action">仍要开启</string>
+
+    <string name="source_remote">远程</string>
+    <string name="source_remote_full">远程调用</string>
+</resources>

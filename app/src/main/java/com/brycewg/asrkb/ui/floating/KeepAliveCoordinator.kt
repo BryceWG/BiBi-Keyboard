@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import com.brycewg.asrkb.aidl.IKeepAliveWatchdog
+import com.brycewg.asrkb.remote.RemoteAsrServerService
 import com.brycewg.asrkb.store.KEY_FLOATING_ASR_ENABLED
 import com.brycewg.asrkb.store.KEY_FLOATING_IME_BRIDGE_ENABLED
 import com.brycewg.asrkb.store.KEY_FLOATING_KEEP_ALIVE_PRIVILEGED_ENABLED
@@ -136,6 +137,9 @@ internal object KeepAliveCoordinator {
             // 普通前台保活不依赖特权授权；特权恢复由守护就绪和周期检查单独触发。
             val result = startForegroundNormally(context)
             logDiag(context, "start_result", mapOf("source" to source, "method" to result.method.name, "ok" to result.ok))
+        }
+        if (prefs.remoteAsrEnabled) {
+            RemoteAsrServerService.startIfEnabled(context)
         }
     }
 

@@ -292,6 +292,7 @@ private fun historyMetadata(timestamp: Long, vendorId: String, source: String): 
     val sourceLabel = when (source) {
         "floating" -> stringResource(R.string.source_floating_full)
         "external" -> stringResource(R.string.source_external_full)
+        "remote" -> stringResource(R.string.source_remote_full)
         "ime" -> stringResource(R.string.source_ime_full)
         else -> source
     }

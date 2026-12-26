@@ -162,6 +162,11 @@ internal object PrefsBackup {
         o.put(KEY_IME_BRIDGE_PCM_RECORDING_ENABLED, imeBridgePcmRecordingEnabled)
         // 允许外部输入法联动（AIDL）
         o.put(KEY_EXTERNAL_AIDL_ENABLED, externalAidlEnabled)
+        // 远程 ASR 服务端：端口与开关可备份；Token 属于本机凭据，不写入明文导出
+        o.put(KEY_REMOTE_ASR_ENABLED, remoteAsrEnabled)
+        o.put(KEY_REMOTE_ASR_NOTIFICATION_ENABLED, remoteAsrNotificationEnabled)
+        o.put(KEY_REMOTE_ASR_PORT, remoteAsrPort)
+        o.put(KEY_REMOTE_ASR_ALLOW_NO_AUTH, remoteAsrAllowNoAuth)
         // 隐私开关
         try {
             o.put(KEY_DISABLE_ASR_HISTORY, disableAsrHistory)
@@ -528,6 +533,11 @@ internal object PrefsBackup {
         optString(KEY_SF_OMNI_PROMPT)?.let { sfOmniPrompt = it }
         // 外部输入法联动（AIDL）
         optBool(KEY_EXTERNAL_AIDL_ENABLED)?.let { externalAidlEnabled = it }
+        // 远程 ASR 服务端：Token 不参与导入，保留本机已生成凭据
+        optBool(KEY_REMOTE_ASR_ENABLED)?.let { remoteAsrEnabled = it }
+        optBool(KEY_REMOTE_ASR_NOTIFICATION_ENABLED)?.let { remoteAsrNotificationEnabled = it }
+        optInt(KEY_REMOTE_ASR_PORT)?.let { remoteAsrPort = it }
+        optBool(KEY_REMOTE_ASR_ALLOW_NO_AUTH)?.let { remoteAsrAllowNoAuth = it }
         optBool(KEY_FLOATING_SWITCHER_ENABLED)?.let { floatingSwitcherEnabled = it }
         optFloat(KEY_FLOATING_SWITCHER_ALPHA)?.let {
             floatingSwitcherAlpha =

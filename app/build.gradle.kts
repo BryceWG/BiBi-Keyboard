@@ -133,6 +133,7 @@ android {
         resources {
             excludes += listOf(
                 "META-INF/services/lombok.*",
+                "META-INF/INDEX.LIST",
                 "README.md",
                 "META-INF/README.md"
             )
@@ -205,6 +206,11 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc06")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
     implementation("io.github.dokar3:quickjs-kt-android:1.1.4")
+
+    // 远程 ASR 服务端（Ktor CIO + WebSocket）
+    implementation("io.ktor:ktor-server-core:3.6.3")
+    implementation("io.ktor:ktor-server-cio:3.6.3")
+    implementation("io.ktor:ktor-server-websockets:3.6.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

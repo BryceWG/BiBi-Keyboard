@@ -26,6 +26,7 @@ import com.brycewg.asrkb.asr.provider.ProviderConfigStore
 import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.clipboard.ClipboardSyncReceiveMode
 import com.brycewg.asrkb.imebridge.ImeBridgeRuntimeShutdown
+import java.security.SecureRandom
 import kotlin.reflect.KProperty
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -404,6 +405,67 @@ class Prefs(context: Context) {
     var externalAidlEnabled: Boolean
         get() = sp.getBoolean(KEY_EXTERNAL_AIDL_ENABLED, false)
         set(value) = sp.edit { putBoolean(KEY_EXTERNAL_AIDL_ENABLED, value) }
+
+    // 远程 ASR 服务端：默认关闭
+    var remoteAsrEnabled: Boolean
+        get() = sp.getBoolean(KEY_REMOTE_ASR_ENABLED, false)
+        set(value) = sp.edit { putBoolean(KEY_REMOTE_ASR_ENABLED, value) }
+
+    // 远程 ASR 服务端常驻通知开关：默认开启
+    var remoteAsrNotificationEnabled: Boolean
+        get() = sp.getBoolean(KEY_REMOTE_ASR_NOTIFICATION_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_REMOTE_ASR_NOTIFICATION_ENABLED, value) }
+
+    // 远程 ASR 服务端监听端口（1024..65535）
+    var remoteAsrPort: Int
+        get() = sp.getInt(KEY_REMOTE_ASR_PORT, DEFAULT_REMOTE_ASR_PORT).coerceIn(
+            REMOTE_ASR_PORT_MIN,
+            REMOTE_ASR_PORT_MAX
+        )
+        set(value) = sp.edit {
+            putInt(
+                KEY_REMOTE_ASR_PORT,
+                value.coerceIn(REMOTE_ASR_PORT_MIN, REMOTE_ASR_PORT_MAX)
+            )
+        }
+
+    // 远程 ASR 服务端访问 Token：首次读取为空时自动生成 32 位随机 hex 并持久化
+    var remoteAsrToken: String
+        get() = ensureRemoteAsrToken()
+        set(value) = sp.edit { putString(KEY_REMOTE_ASR_TOKEN, value.trim()) }
+
+    // 允许未携带 Token 的局域网/本机请求，默认关闭
+    var remoteAsrAllowNoAuth: Boolean
+        get() = sp.getBoolean(KEY_REMOTE_ASR_ALLOW_NO_AUTH, false)
+        set(value) = sp.edit { putBoolean(KEY_REMOTE_ASR_ALLOW_NO_AUTH, value) }
+
+    @Synchronized
+    private fun ensureRemoteAsrToken(): String {
+        val existing = sp.getString(KEY_REMOTE_ASR_TOKEN, null)
+        if (!existing.isNullOrBlank()) return existing
+        val generated = generateRemoteAsrToken()
+        sp.edit { putString(KEY_REMOTE_ASR_TOKEN, generated) }
+        return generated
+    }
+
+    @Synchronized
+    fun regenerateRemoteAsrToken(): String {
+        val generated = generateRemoteAsrToken()
+        sp.edit { putString(KEY_REMOTE_ASR_TOKEN, generated) }
+        return generated
+    }
+
+    private fun generateRemoteAsrToken(): String {
+        val bytes = ByteArray(16)
+        SecureRandom().nextBytes(bytes)
+        return buildString(bytes.size * 2) {
+            for (b in bytes) {
+                val v = b.toInt() and 0xFF
+                append("0123456789abcdef"[v ushr 4])
+                append("0123456789abcdef"[v and 0x0F])
+            }
+        }
+    }
 
     var recordingAutoStopMode: RecordingAutoStopMode
         get() = resolveRecordingAutoStopMode(
@@ -2096,6 +2158,9 @@ class Prefs(context: Context) {
         const val SETTINGS_PAGE_SCALE_MAX = 1.2f
         const val DEFAULT_SETTINGS_PAGE_SCALE = 1.0f
         const val DEFAULT_KEEP_ALIVE_NOTIFICATION_CLICK_ROUTE = "history"
+        const val DEFAULT_REMOTE_ASR_PORT = 16482
+        const val REMOTE_ASR_PORT_MIN = 1024
+        const val REMOTE_ASR_PORT_MAX = 65535
 
         // 输入/点击触觉反馈等级（兼容旧开关）
         const val HAPTIC_FEEDBACK_LEVEL_OFF = 0

@@ -70,6 +70,7 @@ internal fun SettingsTextField(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
     password: Boolean = false,
     placeholder: String? = null,
     helper: String? = null,
@@ -174,6 +175,7 @@ internal fun SettingsTextField(
                         .fillMaxWidth()
                         .padding(effectiveContentPadding),
                     enabled = enabled,
+                    readOnly = readOnly,
                     label = { Text(label) },
                     placeholder = placeholder?.let { { Text(it) } },
                     supportingText = helper?.let { { Text(it) } },
@@ -226,6 +228,7 @@ internal fun SettingsTextField(
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = enabled,
+                readOnly = readOnly,
                 label = label,
                 singleLine = singleLine,
                 minLines = minLines,

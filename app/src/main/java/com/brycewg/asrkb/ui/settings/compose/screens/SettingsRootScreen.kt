@@ -149,7 +149,14 @@ private fun SettingsRouteContent(
         BibiSettingsRoute.Input -> InputSettingsScreen(
             uiMode = uiState.uiMode,
             onBack = { onPopRoute() },
+            onOpenRemoteAsr = { onPushRoute(BibiSettingsRoute.RemoteAsr) },
             actions = actions
+        )
+
+        BibiSettingsRoute.RemoteAsr -> RemoteAsrSettingsScreen(
+            uiMode = uiState.uiMode,
+            onBack = { onPopRoute() },
+            onOpenKeepAliveSettings = { onPushRoute(BibiSettingsRoute.Other) }
         )
 
         BibiSettingsRoute.UiSettings -> UiSettingsScreen(

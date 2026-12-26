@@ -1,0 +1,68 @@
+<resources>
+    <!-- 遠端 ASR 服務通知相關文案 -->
+    <string name="notif_channel_remote_asr_server">遠端 ASR 服務</string>
+    <string name="notif_channel_remote_asr_server_desc">遠端 ASR 服務的常駐通知</string>
+    <string name="notif_remote_asr_server_title">遠端 ASR 服務</string>
+    <string name="notif_remote_asr_server_running">正在執行：%1$s:%2$d</string>
+    <string name="notif_remote_asr_server_starting">正在啟動服務…</string>
+    <string name="notif_remote_asr_server_error">服務錯誤：%1$s</string>
+    <string name="notif_remote_asr_server_stopped">服務已停止</string>
+    <string name="notif_remote_asr_server_stop">停止服務</string>
+
+    <!-- 遠端語音服務設定頁與入口文案 -->
+    <string name="remote_asr_title">遠端語音服務</string>
+    <string name="remote_asr_entry_subtitle_off">已關閉</string>
+    <string name="remote_asr_entry_subtitle_running">執行中 · 連接埠 %1$d</string>
+    <string name="remote_asr_entry_subtitle_starting">正在啟動…</string>
+    <string name="remote_asr_entry_subtitle_error">啟動失敗</string>
+
+    <string name="remote_asr_section_control">服務控制</string>
+    <string name="remote_asr_enable_title">開啟遠端語音服務</string>
+    <string name="remote_asr_status_stopped">未開啟</string>
+    <string name="remote_asr_status_starting">正在啟動</string>
+    <string name="remote_asr_status_running_idle">執行中 · 連接埠 %1$d</string>
+    <string name="remote_asr_status_recognizing">辨識中（%1$s）</string>
+    <string name="remote_asr_status_error">啟動失敗</string>
+    <string name="remote_asr_status_error_detail">啟動失敗：%1$s</string>
+    <string name="remote_asr_protocol_openai_http">OpenAI HTTP</string>
+    <string name="remote_asr_protocol_bibi_ws">BiBi WebSocket</string>
+    <string name="remote_asr_protocol_unknown">未知協定</string>
+    <string name="remote_asr_notification_title">顯示常駐通知</string>
+    <string name="remote_asr_notification_summary">前景保活防系統回收，關閉後僅背景執行</string>
+    <string name="remote_asr_keep_alive_title">背景保活設定</string>
+    <string name="remote_asr_keep_alive_summary">前往其他設定設定保活與忽略電池最佳化</string>
+
+    <string name="remote_asr_section_connection">連線資訊</string>
+    <string name="remote_asr_address_title">服務位址</string>
+    <string name="remote_asr_address_empty">未偵測到可用位址 · 點擊重新整理</string>
+    <string name="remote_asr_address_not_found">未偵測到可用位址</string>
+    <string name="remote_asr_address_tailscale">Tailscale</string>
+    <string name="remote_asr_address_vpn">VPN</string>
+    <string name="remote_asr_address_wifi">Wi-Fi</string>
+    <string name="remote_asr_address_hotspot">熱點</string>
+    <string name="remote_asr_address_usb">USB</string>
+    <string name="remote_asr_address_lan">區域網路</string>
+    <string name="remote_asr_address_subtitle">%1$s · %2$s</string>
+    <string name="remote_asr_openai_url_title">OpenAI 介面位址</string>
+    <string name="remote_asr_bibi_ws_url_title">BiBi 串流位址</string>
+    <string name="remote_asr_url_unavailable">暫無可用位址</string>
+    <string name="remote_asr_token_title">存取權杖</string>
+    <string name="remote_asr_copy_token">複製</string>
+    <string name="remote_asr_regenerate_token">重新產生</string>
+    <string name="remote_asr_regenerate_confirm_title">重新產生存取權杖？</string>
+    <string name="remote_asr_regenerate_confirm_message">產生新權杖後舊權杖將立即失效，已連線的用戶端需要重新設定存取權杖。</string>
+    <string name="remote_asr_regenerate_confirm_action">重新產生</string>
+    <string name="remote_asr_token_regenerated">存取權杖已重新產生</string>
+
+    <string name="remote_asr_section_parameters">服務參數</string>
+    <string name="remote_asr_port_title">監聽連接埠</string>
+    <string name="remote_asr_port_range">有效連接埠範圍：%1$d–%2$d</string>
+    <string name="remote_asr_allow_no_auth_title">允許無驗證存取</string>
+    <string name="remote_asr_allow_no_auth_summary">僅建議在可信內網偵錯時開啟</string>
+    <string name="remote_asr_allow_no_auth_confirm_title">允許無驗證存取？</string>
+    <string name="remote_asr_allow_no_auth_confirm_message">開啟後，同一網路中的任何裝置都無需權杖即可呼叫本機語音辨識服務。僅建議在可信內網偵錯時使用，請勿在公共或不可信網路開啟。</string>
+    <string name="remote_asr_allow_no_auth_confirm_action">仍要開啟</string>
+
+    <string name="source_remote">遠端</string>
+    <string name="source_remote_full">遠端呼叫</string>
+</resources>

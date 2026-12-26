@@ -112,6 +112,7 @@ object SettingsSearchIndex {
             add(DeclarativeEntry(vendor.titleRes, R.string.title_translation_settings, BibiSettingsRoute.Translation, keywords = listOf("translation", "翻译")))
         }
         addInputEntries()
+        addRemoteAsrEntries()
         addFloatingEntries()
         addAsrEntries()
         addAiEntries()
@@ -154,6 +155,78 @@ object SettingsSearchIndex {
         item(R.string.label_upload_audio_compression, R.string.section_audio_and_link)
         item(R.string.label_headset_mic_priority, R.string.section_audio_and_link)
         item(R.string.label_external_ime_link_aidl, R.string.section_audio_and_link, "aidl")
+    }
+
+    private fun MutableList<DeclarativeEntry>.addRemoteAsrEntries() {
+        val route = BibiSettingsRoute.RemoteAsr
+        val screen = R.string.remote_asr_title
+        fun item(@StringRes title: Int, vararg keywords: String) {
+            add(DeclarativeEntry(title, screen, route, keywords = keywords.toList()))
+        }
+        item(
+            R.string.remote_asr_title,
+            "remote",
+            "asr",
+            "server",
+            "http",
+            "websocket",
+            "远程",
+            "语音服务",
+            "服务端",
+            "遠端",
+            "リモート",
+            "خادم"
+        )
+        item(
+            R.string.remote_asr_port_title,
+            "port",
+            "listen",
+            "端口",
+            "监听",
+            "監聽",
+            "ポート",
+            "منفذ"
+        )
+        item(
+            R.string.remote_asr_token_title,
+            "token",
+            "auth",
+            "bearer",
+            "令牌",
+            "访问令牌",
+            "金鑰",
+            "トークン",
+            "رمز"
+        )
+        item(
+            R.string.remote_asr_allow_no_auth_title,
+            "no auth",
+            "noauth",
+            "without token",
+            "unauthenticated",
+            "无鉴权",
+            "免鉴权",
+            "認証なし",
+            "بدون مصادقة"
+        )
+        item(
+            R.string.remote_asr_notification_title,
+            "notification",
+            "notifications",
+            "foreground",
+            "persistent",
+            "keep alive",
+            "常驻通知",
+            "通知",
+            "前台保活",
+            "通知栏",
+            "常駐通知",
+            "通知欄",
+            "通知バー",
+            "バックグラウンド",
+            "إشعار",
+            "دائم"
+        )
     }
 
     private fun MutableList<DeclarativeEntry>.addUiSettingsEntries() {

@@ -85,6 +85,31 @@ fun calculateNormalizedAmplitude(audioChunk: ByteArray): Float {
     return normalized
 }
 
+internal fun mixPcm16ToMono(pcm: ByteArray, channels: Int): ByteArray {
+    if (channels <= 1) return pcm
+    val frameSize = channels * 2
+    val frames = pcm.size / frameSize
+    if (frames <= 0) return ByteArray(0)
+    val out = ByteArray(frames * 2)
+    var frame = 0
+    while (frame < frames) {
+        var sum = 0L
+        val base = frame * channels
+        var ch = 0
+        while (ch < channels) {
+            sum += readPcm16LE(pcm, base + ch)
+            ch++
+        }
+        val mixed = (sum / channels).coerceIn(
+            Short.MIN_VALUE.toLong(),
+            Short.MAX_VALUE.toLong()
+        )
+        writePcm16LE(out, frame, mixed.toShort())
+        frame++
+    }
+    return out
+}
+
 internal fun resamplePcm16Mono(pcm: ByteArray, fromRate: Int, toRate: Int): ByteArray {
     if (fromRate <= 0 || toRate <= 0 || pcm.isEmpty()) return pcm
     if (fromRate == toRate) return pcm

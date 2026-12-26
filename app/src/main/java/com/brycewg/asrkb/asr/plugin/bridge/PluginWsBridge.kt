@@ -728,7 +728,12 @@ internal class PluginWsConnection(
         synchronized(lock) {
             if (terminated.get() || cancelRequested) return
             if (open && audioReady) {
-                sendAudioFrameLocked(pcm)
+                if (!sendAudioFrameLocked(pcm)) {
+                    Log.w(
+                        TAG,
+                        "sendAudioFrameLocked failed for connId=$connectionId bytes=${pcm.size}"
+                    )
+                }
             } else {
                 prebuffer.appendPcmWindow(
                     pcm.copyOf(),

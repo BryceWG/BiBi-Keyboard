@@ -33,6 +33,7 @@ import com.brycewg.asrkb.ui.settings.compose.core.SettingsActionController
 fun InputSettingsScreen(
     uiMode: BibiUiMode,
     onBack: () -> Unit,
+    onOpenRemoteAsr: () -> Unit,
     actions: SettingsActionController
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -171,6 +172,7 @@ fun InputSettingsScreen(
             },
             onRefreshState = ::refreshState,
             onShowExternalAidlGuideDialog = ::showExternalAidlGuideDialog,
+            onOpenRemoteAsr = onOpenRemoteAsr,
             onApplyExplainedSwitch = { current, target, titleRes, offDescRes, onDescRes, preferenceKey, preCheck, onChanged, write ->
                 applyExplainedSwitch(
                     current = current,

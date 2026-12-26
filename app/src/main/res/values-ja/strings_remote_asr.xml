@@ -1,0 +1,68 @@
+<resources>
+    <!-- リモート ASR サーバー通知関連の文言 -->
+    <string name="notif_channel_remote_asr_server">リモート ASR サーバー</string>
+    <string name="notif_channel_remote_asr_server_desc">リモート ASR サーバーの常駐通知</string>
+    <string name="notif_remote_asr_server_title">リモート ASR サーバー</string>
+    <string name="notif_remote_asr_server_running">%1$s:%2$d で実行中</string>
+    <string name="notif_remote_asr_server_starting">サーバーを起動中…</string>
+    <string name="notif_remote_asr_server_error">サーバーエラー：%1$s</string>
+    <string name="notif_remote_asr_server_stopped">サーバー停止済み</string>
+    <string name="notif_remote_asr_server_stop">サービスを停止</string>
+
+    <!-- リモート音声サービス設定ページと入口の文言 -->
+    <string name="remote_asr_title">リモート音声サービス</string>
+    <string name="remote_asr_entry_subtitle_off">オフ</string>
+    <string name="remote_asr_entry_subtitle_running">実行中 · ポート %1$d</string>
+    <string name="remote_asr_entry_subtitle_starting">起動中…</string>
+    <string name="remote_asr_entry_subtitle_error">起動に失敗しました</string>
+
+    <string name="remote_asr_section_control">サービス制御</string>
+    <string name="remote_asr_enable_title">リモート音声サービスを有効にする</string>
+    <string name="remote_asr_status_stopped">無効</string>
+    <string name="remote_asr_status_starting">起動中</string>
+    <string name="remote_asr_status_running_idle">実行中 · ポート %1$d</string>
+    <string name="remote_asr_status_recognizing">認識中（%1$s）</string>
+    <string name="remote_asr_status_error">起動に失敗しました</string>
+    <string name="remote_asr_status_error_detail">起動に失敗しました：%1$s</string>
+    <string name="remote_asr_protocol_openai_http">OpenAI HTTP</string>
+    <string name="remote_asr_protocol_bibi_ws">BiBi WebSocket</string>
+    <string name="remote_asr_protocol_unknown">不明なプロトコル</string>
+    <string name="remote_asr_notification_title">常駐通知を表示</string>
+    <string name="remote_asr_notification_summary">フォアグラウンドで維持してシステムによる回収を防ぎます。オフではバックグラウンドのみで実行します</string>
+    <string name="remote_asr_keep_alive_title">バックグラウンド維持設定</string>
+    <string name="remote_asr_keep_alive_summary">その他の設定で維持とバッテリー最適化を設定</string>
+
+    <string name="remote_asr_section_connection">接続情報</string>
+    <string name="remote_asr_address_title">サービスアドレス</string>
+    <string name="remote_asr_address_empty">利用可能なアドレスがありません · タップして更新</string>
+    <string name="remote_asr_address_not_found">利用可能なアドレスが見つかりません</string>
+    <string name="remote_asr_address_tailscale">Tailscale</string>
+    <string name="remote_asr_address_vpn">VPN</string>
+    <string name="remote_asr_address_wifi">Wi-Fi</string>
+    <string name="remote_asr_address_hotspot">ホットスポット</string>
+    <string name="remote_asr_address_usb">USB</string>
+    <string name="remote_asr_address_lan">LAN</string>
+    <string name="remote_asr_address_subtitle">%1$s · %2$s</string>
+    <string name="remote_asr_openai_url_title">OpenAI API URL</string>
+    <string name="remote_asr_bibi_ws_url_title">BiBi ストリーミング URL</string>
+    <string name="remote_asr_url_unavailable">利用可能なアドレスがありません</string>
+    <string name="remote_asr_token_title">アクセストークン</string>
+    <string name="remote_asr_copy_token">コピー</string>
+    <string name="remote_asr_regenerate_token">再生成</string>
+    <string name="remote_asr_regenerate_confirm_title">アクセストークンを再生成しますか？</string>
+    <string name="remote_asr_regenerate_confirm_message">新しいトークンを生成すると、古いトークンは即座に無効になります。接続済みのクライアントは新しいトークンで再設定してください。</string>
+    <string name="remote_asr_regenerate_confirm_action">再生成</string>
+    <string name="remote_asr_token_regenerated">アクセストークンを再生成しました</string>
+
+    <string name="remote_asr_section_parameters">サービスパラメータ</string>
+    <string name="remote_asr_port_title">待ち受けポート</string>
+    <string name="remote_asr_port_range">有効なポート範囲：%1$d～%2$d</string>
+    <string name="remote_asr_allow_no_auth_title">認証なしのアクセスを許可</string>
+    <string name="remote_asr_allow_no_auth_summary">信頼できる LAN でのデバッグ時のみ推奨します</string>
+    <string name="remote_asr_allow_no_auth_confirm_title">認証なしのアクセスを許可しますか？</string>
+    <string name="remote_asr_allow_no_auth_confirm_message">有効にすると、同じネットワーク内のどの端末もトークンなしでこの端末の音声認識サービスを呼び出せます。信頼できる LAN でのデバッグ時のみ推奨します。公共または信頼できないネットワークでは有効にしないでください。</string>
+    <string name="remote_asr_allow_no_auth_confirm_action">有効にする</string>
+
+    <string name="source_remote">リモート</string>
+    <string name="source_remote_full">リモート呼び出し</string>
+</resources>

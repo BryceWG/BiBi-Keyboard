@@ -688,6 +688,7 @@ private fun buildMeta(
     val source = when (record.source) {
         "floating" -> stringResource(R.string.source_floating_full)
         "external" -> stringResource(R.string.source_external_full)
+        "remote" -> stringResource(R.string.source_remote_full)
         "ime" -> stringResource(R.string.source_ime_full)
         else -> record.source
     }
@@ -1094,7 +1095,7 @@ private fun historyTimingStageStyles(source: String): List<HistoryTimingStageSty
     HistoryTimingStageStyle(
         stage = AsrHistoryTimingStage.TEXT_DELIVERY,
         label = stringResource(
-            if (source == "external") {
+            if (source == "external" || source == "remote") {
                 R.string.history_timing_result_delivery
             } else {
                 R.string.history_timing_text_delivery
@@ -1456,7 +1457,8 @@ private fun FilterDialogContent(
     val sourceOptions = listOf(
         "ime" to stringResource(R.string.source_ime),
         "floating" to stringResource(R.string.source_floating),
-        "external" to stringResource(R.string.source_external)
+        "external" to stringResource(R.string.source_external),
+        "remote" to stringResource(R.string.source_remote)
     )
     val timeOptions = listOf(
         TimeFilter.ALL to stringResource(R.string.filter_all),

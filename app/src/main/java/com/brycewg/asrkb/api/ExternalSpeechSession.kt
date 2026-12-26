@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -60,6 +61,16 @@ internal interface ExternalSpeechCallbacks {
     fun onError(sessionId: Int, code: Int, message: String)
     fun onAmplitude(sessionId: Int, amplitude: Float)
     fun onSessionDone(sessionId: Int)
+
+    fun onPartialWithStage(sessionId: Int, text: String, stage: String) = onPartial(sessionId, text)
+
+    fun onFinalWithMetadata(
+        sessionId: Int,
+        text: String,
+        rawText: String,
+        polished: Boolean,
+        durationMs: Long
+    ) = onFinal(sessionId, text)
 }
 
 internal object ExternalSpeechSessionState {
@@ -90,7 +101,9 @@ internal class ExternalSpeechSession(
     private val context: Context,
     private val prefs: Prefs,
     private val callbacks: ExternalSpeechCallbacks,
-    private val callerControlsStop: Boolean = true
+    private val callerControlsStop: Boolean = true,
+    private val sourceTag: String = "external",
+    private val skipAiPostProcess: Boolean = false
 ) : StreamingAsrEngine.Listener,
     BackupAsrStatusListener {
     var engine: StreamingAsrEngine? = null
@@ -709,10 +722,12 @@ internal class ExternalSpeechSession(
         }
     }
 
-    fun onPcmFrame(pcm: ByteArray, sampleRate: Int, channels: Int) {
-        val e = engine
-        if (e !is com.brycewg.asrkb.asr.ExternalPcmConsumer) return
+    suspend fun awaitReady(timeoutMs: Long = LOCAL_MODEL_READY_WAIT_MAX_MS): Boolean {
+        if (canceled || terminalGate.isFinished) return false
+        return (engine as? ExternalPcmConsumer)?.awaitReady(timeoutMs) ?: true
+    }
 
+    private fun recordPcmFrameStats(pcm: ByteArray, sampleRate: Int, channels: Int) {
         if (sampleRate > 0 && channels > 0 && pcm.isNotEmpty()) {
             historyAudioCapture?.onAudioFrame(pcm, sampleRate, channels)
             pcmBytesForStats += pcm.size.toLong()
@@ -721,6 +736,13 @@ internal class ExternalSpeechSession(
                 lastAudioMsForStats = (pcmBytesForStats * 1000L / denom).coerceAtLeast(0L)
             }
         }
+    }
+
+    fun onPcmFrame(pcm: ByteArray, sampleRate: Int, channels: Int) {
+        val e = engine
+        if (e !is ExternalPcmConsumer) return
+
+        recordPcmFrameStats(pcm, sampleRate, channels)
         val input = voxLockInput
         if (input != null) {
             if (sampleRate > 0 && channels == 1 && pcm.isNotEmpty()) {
@@ -728,6 +750,29 @@ internal class ExternalSpeechSession(
                 if (sent.isFailure && !sent.isClosed) {
                     voxLockJob?.cancel()
                     reportVoxLockInputError(context.getString(R.string.voxlock_input_overload))
+                }
+            }
+            return
+        }
+        try {
+            e.appendPcm(pcm, sampleRate, channels)
+        } catch (t: Throwable) {
+            Log.w(TAG, "appendPcm failed for sid=$id", t)
+        }
+    }
+
+    suspend fun sendPcmFrame(pcm: ByteArray, sampleRate: Int, channels: Int) {
+        val e = engine
+        if (e !is ExternalPcmConsumer) return
+
+        recordPcmFrameStats(pcm, sampleRate, channels)
+        val input = voxLockInput
+        if (input != null) {
+            if (sampleRate > 0 && channels == 1 && pcm.isNotEmpty()) {
+                try {
+                    input.send(PcmFrame(pcm, sampleRate))
+                } catch (_: ClosedSendChannelException) {
+                    return
                 }
             }
             return
@@ -770,7 +815,7 @@ internal class ExternalSpeechSession(
             requestMs = lastRequestDurationMs
         )
         val doAi = try {
-            prefs.postProcessEnabled && prefs.hasLlmKeys()
+            !skipAiPostProcess && prefs.postProcessEnabled && prefs.hasLlmKeys()
         } catch (
             _: Throwable
         ) {
@@ -779,7 +824,7 @@ internal class ExternalSpeechSession(
         if (doAi || prefs.translationEnabled) {
             if (!hasAsrPartial && text.isNotEmpty()) {
                 hasAsrPartial = true
-                safe { callbacks.onPartial(id, text) }
+                safe { callbacks.onPartialWithStage(id, text, "asr") }
             }
             // 执行带 AI 的完整后处理链（IO 在线程内切换）
             sessionScope.launch(Dispatchers.Main) {
@@ -800,7 +845,7 @@ internal class ExternalSpeechSession(
                             if (canceled || postprocCommitted) return@emit
                             if (typed.isEmpty() || typed == lastPostprocPreview) return@emit
                             lastPostprocPreview = typed
-                            safe { callbacks.onPartial(id, typed) }
+                            safe { callbacks.onPartialWithStage(id, typed, "post_process") }
                         },
                         frameDelayMs = 35L,
                         idleStopDelayMs = 1200L,
@@ -827,7 +872,7 @@ internal class ExternalSpeechSession(
                             event = "ai_stream",
                             prev = prevStream,
                             next = streamed,
-                            extra = mapOf("src" to "external", "id" to id, "tw" to true)
+                            extra = mapOf("src" to sourceTag, "id" to id, "tw" to true)
                         )
                         val current = animator.currentText()
                         StreamingPreviewDiag.logVerbose(
@@ -835,7 +880,7 @@ internal class ExternalSpeechSession(
                             event = "typewriter_submit",
                             prev = current,
                             next = streamed,
-                            extra = mapOf("src" to "external", "rush" to false)
+                            extra = mapOf("src" to sourceTag, "rush" to false)
                         )
                         animator.submit(streamed)
                     }
@@ -907,7 +952,7 @@ internal class ExternalSpeechSession(
                             event = "typewriter_submit",
                             prev = current,
                             next = finalOut,
-                            extra = mapOf("src" to "external", "rush" to true)
+                            extra = mapOf("src" to sourceTag, "rush" to true)
                         )
                         typewriter.submit(finalOut, rush = true)
                         val finalLen = finalOut.length
@@ -925,7 +970,7 @@ internal class ExternalSpeechSession(
                             category = "asr",
                             event = "ai_commit",
                             data = StreamingPreviewDiag.shape(lastAsrPartial, finalOut) + mapOf(
-                                "src" to "external",
+                                "src" to sourceTag,
                                 "id" to id,
                                 "aiUsed" to aiUsed,
                                 "twLen" to twLen,
@@ -987,13 +1032,13 @@ internal class ExternalSpeechSession(
                             vendorId = vendorIdForRecord,
                             audioMs = audioMs,
                             procMs = procMs,
-                            source = "external",
+                            source = sourceTag,
                             aiProcessed = aiUsed,
                             charCount = chars
                         )
                         if (!prefs.disableUsageStats) {
                             prefs.recordUsageCommit(
-                                "external",
+                                sourceTag,
                                 vendorIdForRecord,
                                 audioMs,
                                 chars,
@@ -1029,10 +1074,18 @@ internal class ExternalSpeechSession(
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to add ASR history (external, ai)", e)
+                    Log.e(TAG, "Failed to add ASR history ($sourceTag, ai)", e)
                 }
                 if (canceled) return@launch
-                safe { callbacks.onFinal(id, out) }
+                safe {
+                    callbacks.onFinalWithMetadata(
+                        id,
+                        out,
+                        rawText = text,
+                        polished = aiUsed,
+                        durationMs = lastAudioMsForStats
+                    )
+                }
                 safe { callbacks.onState(id, STATE_IDLE, "final") }
                 try {
                     callbacks.onSessionDone(id)
@@ -1056,7 +1109,7 @@ internal class ExternalSpeechSession(
                     category = "asr",
                     event = "ai_commit",
                     data = StreamingPreviewDiag.shape(lastAsrPartial, out) + mapOf(
-                        "src" to "external",
+                        "src" to sourceTag,
                         "id" to id,
                         "aiUsed" to false
                     )
@@ -1082,12 +1135,12 @@ internal class ExternalSpeechSession(
                         vendorId = vendorIdForRecord,
                         audioMs = audioMs,
                         procMs = procMs,
-                        source = "external",
+                        source = sourceTag,
                         aiProcessed = false,
                         charCount = chars
                     )
                     if (!prefs.disableUsageStats) {
-                        prefs.recordUsageCommit("external", vendorIdForRecord, audioMs, chars, procMs)
+                        prefs.recordUsageCommit(sourceTag, vendorIdForRecord, audioMs, chars, procMs)
                     }
                 }
                 if (!prefs.disableAsrHistory) {
@@ -1113,9 +1166,17 @@ internal class ExternalSpeechSession(
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to add ASR history (external, simple)", e)
+                Log.e(TAG, "Failed to add ASR history ($sourceTag, simple)", e)
             }
-            safe { callbacks.onFinal(id, out) }
+            safe {
+                callbacks.onFinalWithMetadata(
+                    id,
+                    out,
+                    rawText = text,
+                    polished = false,
+                    durationMs = lastAudioMsForStats
+                )
+            }
             safe { callbacks.onState(id, STATE_IDLE, "final") }
             try {
                 callbacks.onSessionDone(id)
@@ -1164,13 +1225,13 @@ internal class ExternalSpeechSession(
                     event = "partial",
                     prev = lastAsrPartial,
                     next = text,
-                    extra = mapOf("src" to "external", "id" to id)
+                    extra = mapOf("src" to sourceTag, "id" to id)
                 )
                 lastAsrPartial = text
             }
             hasAsrPartial = true
             lastPartialText = text
-            safe { callbacks.onPartial(id, text) }
+            safe { callbacks.onPartialWithStage(id, text, "asr") }
         }
     }
 
@@ -1232,7 +1293,7 @@ internal class ExternalSpeechSession(
             prefs = prefs,
             capture = historyAudioCapture,
             recordId = historyRecordId,
-            source = "external",
+            source = sourceTag,
             vendorId = resolveFinalVendorIdForRecord(),
             audioMs = lastAudioMsForStats,
             totalElapsedMs = timingTrace?.totalElapsedMs ?: peekTotalElapsedMsForStats(),
@@ -1289,7 +1350,7 @@ internal class ExternalSpeechSession(
             audioMs = audioMs,
             totalElapsedMs = timingTrace?.totalElapsedMs ?: totalElapsedMs,
             procMs = procMs,
-            source = "external",
+            source = sourceTag,
             aiProcessed = aiProcessed,
             aiPostMs = aiPostMs,
             aiPostStatus = aiPostStatus,
@@ -1309,10 +1370,10 @@ internal class ExternalSpeechSession(
                     retention
                 )
                 timingTrace?.let { trace ->
-                    com.brycewg.asrkb.store.AsrHistoryTimingDiagnostics.logSaved("external", trace)
+                    com.brycewg.asrkb.store.AsrHistoryTimingDiagnostics.logSaved(sourceTag, trace)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to add ASR history (external)", e)
+                Log.e(TAG, "Failed to add ASR history ($sourceTag)", e)
             }
         }
     }

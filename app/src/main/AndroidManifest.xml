@@ -1996,6 +1996,20 @@
         </service>
 
         <service
+            android:name=".remote.RemoteAsrTileService"
+            android:exported="true"
+            android:icon="@drawable/microphone"
+            android:label="@string/remote_asr_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
             android:name=".ime.AsrKeyboardService"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_INPUT_METHOD"
@@ -2053,6 +2067,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="user_enabled_floating_keyboard_keep_alive" />
+        </service>
+
+        <!-- 远程 ASR 服务端前台服务 -->
+        <service
+            android:name=".remote.RemoteAsrServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="user_enabled_remote_asr_server" />
         </service>
 
         <!-- 增强保活：周期性检查独立守护，并按前台服务开关补充恢复 -->

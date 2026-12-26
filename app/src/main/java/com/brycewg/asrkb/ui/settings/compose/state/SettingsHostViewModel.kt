@@ -144,6 +144,11 @@ class SettingsHostViewModel(
             backStack = when (route) {
                 BibiSettingsRoute.FloatingWriteCompatibility,
                 BibiSettingsRoute.FloatingMenuEditor -> listOf(BibiSettingsRoute.Home, BibiSettingsRoute.Floating, route)
+                BibiSettingsRoute.RemoteAsr -> listOf(
+                    BibiSettingsRoute.Home,
+                    BibiSettingsRoute.Input,
+                    route
+                )
                 BibiSettingsRoute.AsrProviderManager -> listOf(
                     BibiSettingsRoute.Home,
                     BibiSettingsRoute.Asr,
@@ -180,6 +185,7 @@ class SettingsHostViewModel(
         BibiSettingsRoute.UiSettings,
         BibiSettingsRoute.KeyboardLayout,
         BibiSettingsRoute.RecordingTest,
+        BibiSettingsRoute.RemoteAsr,
         BibiSettingsRoute.Floating,
         BibiSettingsRoute.FloatingMenuEditor,
         BibiSettingsRoute.FloatingWriteCompatibility -> 0

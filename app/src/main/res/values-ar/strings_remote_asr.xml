@@ -1,0 +1,68 @@
+<resources>
+    <!-- نصوص إشعار خادم ASR البعيد -->
+    <string name="notif_channel_remote_asr_server">خادم ASR البعيد</string>
+    <string name="notif_channel_remote_asr_server_desc">إشعار دائم لخادم ASR البعيد</string>
+    <string name="notif_remote_asr_server_title">خادم ASR البعيد</string>
+    <string name="notif_remote_asr_server_running">قيد التشغيل على %1$s:%2$d</string>
+    <string name="notif_remote_asr_server_starting">جارٍ بدء الخادم…</string>
+    <string name="notif_remote_asr_server_error">خطأ في الخادم: %1$s</string>
+    <string name="notif_remote_asr_server_stopped">تم إيقاف الخادم</string>
+    <string name="notif_remote_asr_server_stop">إيقاف الخدمة</string>
+
+    <!-- نصوص صفحة خدمة ASR البعيدة ومدخلها -->
+    <string name="remote_asr_title">خدمة ASR البعيدة</string>
+    <string name="remote_asr_entry_subtitle_off">متوقفة</string>
+    <string name="remote_asr_entry_subtitle_running">قيد التشغيل · المنفذ %1$d</string>
+    <string name="remote_asr_entry_subtitle_starting">جارٍ البدء…</string>
+    <string name="remote_asr_entry_subtitle_error">فشل البدء</string>
+
+    <string name="remote_asr_section_control">التحكم في الخدمة</string>
+    <string name="remote_asr_enable_title">تفعيل خدمة ASR البعيدة</string>
+    <string name="remote_asr_status_stopped">غير مفعّلة</string>
+    <string name="remote_asr_status_starting">جارٍ البدء</string>
+    <string name="remote_asr_status_running_idle">قيد التشغيل · المنفذ %1$d</string>
+    <string name="remote_asr_status_recognizing">جارٍ التعرّف (%1$s)</string>
+    <string name="remote_asr_status_error">فشل البدء</string>
+    <string name="remote_asr_status_error_detail">فشل البدء: %1$s</string>
+    <string name="remote_asr_protocol_openai_http">OpenAI HTTP</string>
+    <string name="remote_asr_protocol_bibi_ws">BiBi WebSocket</string>
+    <string name="remote_asr_protocol_unknown">بروتوكول غير معروف</string>
+    <string name="remote_asr_notification_title">إظهار الإشعار الدائم</string>
+    <string name="remote_asr_notification_summary">يبقي الخدمة في المقدمة لمنع إيقافها من النظام، وعند الإيقاف تعمل في الخلفية فقط</string>
+    <string name="remote_asr_keep_alive_title">إعدادات البقاء في الخلفية</string>
+    <string name="remote_asr_keep_alive_summary">الانتقال إلى الإعدادات الأخرى لتكوين البقاء وتجاهل تحسين البطارية</string>
+
+    <string name="remote_asr_section_connection">معلومات الاتصال</string>
+    <string name="remote_asr_address_title">عنوان الخدمة</string>
+    <string name="remote_asr_address_empty">لا يوجد عنوان متاح · انقر للتحديث</string>
+    <string name="remote_asr_address_not_found">لم يتم العثور على عنوان متاح</string>
+    <string name="remote_asr_address_tailscale">Tailscale</string>
+    <string name="remote_asr_address_vpn">VPN</string>
+    <string name="remote_asr_address_wifi">Wi-Fi</string>
+    <string name="remote_asr_address_hotspot">نقطة اتصال</string>
+    <string name="remote_asr_address_usb">USB</string>
+    <string name="remote_asr_address_lan">الشبكة المحلية</string>
+    <string name="remote_asr_address_subtitle">%1$s · %2$s</string>
+    <string name="remote_asr_openai_url_title">عنوان OpenAI API</string>
+    <string name="remote_asr_bibi_ws_url_title">عنوان بث BiBi</string>
+    <string name="remote_asr_url_unavailable">لا يوجد عنوان متاح</string>
+    <string name="remote_asr_token_title">رمز الوصول</string>
+    <string name="remote_asr_copy_token">نسخ</string>
+    <string name="remote_asr_regenerate_token">إعادة توليد</string>
+    <string name="remote_asr_regenerate_confirm_title">إعادة إنشاء رمز الوصول؟</string>
+    <string name="remote_asr_regenerate_confirm_message">سيتوقف الرمز القديم عن العمل فورًا بعد إنشاء رمز جديد. يجب إعادة تكوين العملاء المتصلين بالرمز الجديد.</string>
+    <string name="remote_asr_regenerate_confirm_action">إعادة الإنشاء</string>
+    <string name="remote_asr_token_regenerated">تمت إعادة إنشاء رمز الوصول</string>
+
+    <string name="remote_asr_section_parameters">معلمات الخدمة</string>
+    <string name="remote_asr_port_title">منفذ الاستماع</string>
+    <string name="remote_asr_port_range">نطاق المنفذ الصالح: %1$d–%2$d</string>
+    <string name="remote_asr_allow_no_auth_title">السماح بالوصول دون مصادقة</string>
+    <string name="remote_asr_allow_no_auth_summary">يُنصح به فقط لتصحيح الأخطاء على شبكة محلية موثوقة</string>
+    <string name="remote_asr_allow_no_auth_confirm_title">السماح بالوصول دون مصادقة؟</string>
+    <string name="remote_asr_allow_no_auth_confirm_message">عند التفعيل، سيتمكن أي جهاز على الشبكة نفسها من استدعاء خدمة التعرّف على الكلام دون رمز. يُنصح به فقط لتصحيح الأخطاء على شبكة محلية موثوقة، ولا تفعّله على الشبكات العامة أو غير الموثوقة.</string>
+    <string name="remote_asr_allow_no_auth_confirm_action">تفعيل على أي حال</string>
+
+    <string name="source_remote">بعيد</string>
+    <string name="source_remote_full">استدعاء عن بُعد</string>
+</resources>
