@@ -14,6 +14,10 @@ on:
         description: "Build and publish even if versionCode did not change"
         type: boolean
         default: false
+      prerelease:
+        description: "作为 Pre-release 发布，并跳过更新 version.json（若 versionCode 未变化，请同时勾选 force_release）"
+        type: boolean
+        default: false
 
 concurrency:
   group: release-on-version-bump
@@ -47,10 +51,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Detect version change
-        id: version
+        id: detect
         env:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
           FORCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force_release || 'false' }}
+          INPUT_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.prerelease || 'false' }}
         run: |
           python3 - <<'PY'
           import os, re, subprocess
@@ -67,7 +72,7 @@ jobs:
                   return None, None
               vn = None
               vc = None
-              m = re.search(r'versionName\s*[= ]\s*"?([0-9A-Za-z\.-_\+]+)"?', text)
+              m = re.search(r'versionName\s*[= ]\s*"?([0-9A-Za-z._+-]+)"?', text)
               if m:
                   vn = m.group(1)
               m = re.search(r'versionCode\s*[= ]\s*"?([0-9]+)"?', text)
@@ -126,39 +131,58 @@ jobs:
           if os.environ.get('FORCE_RELEASE', '').lower() == 'true':
               changed = True
 
+          # 自动识别 versionName 中的常见预发布后缀（-alpha/-beta/-rc/-pre 等，不区分大小写）
+          def is_prerelease_version(version_name):
+              if not version_name:
+                  return False
+              token = r'(?:alpha|beta|rc|pre|preview|dev|nightly|snapshot|canary)'
+              pattern = rf'(?i)(?:^|[-._]){token}(?=$|[-._+0-9])'
+              return re.search(pattern, version_name) is not None
+
+          is_prerelease = (
+              is_prerelease_version(vn_head)
+              or os.environ.get('INPUT_PRERELEASE', '').lower() == 'true'
+          )
+
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f'version_name={vn_head or ""}\n')
               f.write(f'version_code={vc_head or ""}\n')
               f.write(f'prev_version_name={vn_prev or ""}\n')
               f.write(f'prev_version_code={vc_prev or ""}\n')
               f.write(f'changed={"true" if changed else "false"}\n')
+              f.write(f'is_prerelease={"true" if is_prerelease else "false"}\n')
+
+          print(
+              f"versionName={vn_head or ''} versionCode={vc_head or ''} "
+              f"changed={changed} is_prerelease={is_prerelease}"
+          )
           PY
 
       - name: Check if version changed
-        if: steps.version.outputs.changed != 'true'
+        if: steps.detect.outputs.changed != 'true'
         run: |
-          echo "::notice::versionCode 未变化 (当前: ${{ steps.version.outputs.version_code }}),跳过构建和发布流程"
+          echo "::notice::versionCode 未变化 (当前: ${{ steps.detect.outputs.version_code }}),跳过构建和发布流程"
           echo "ℹ️ versionCode 未变化,跳过 release"
-          echo "📌 当前版本: ${{ steps.version.outputs.version_name }} (versionCode: ${{ steps.version.outputs.version_code }})"
-          echo "📌 上一版本: ${{ steps.version.outputs.prev_version_name }} (versionCode: ${{ steps.version.outputs.prev_version_code }})"
+          echo "📌 当前版本: ${{ steps.detect.outputs.version_name }} (versionCode: ${{ steps.detect.outputs.version_code }})"
+          echo "📌 上一版本: ${{ steps.detect.outputs.prev_version_name }} (versionCode: ${{ steps.detect.outputs.prev_version_code }})"
           echo "💡 提示: 只有当 versionCode 发生变化时才会触发构建和发布"
 
       - name: Compose current tag
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         id: tag
         run: |
-          V="${{ steps.version.outputs.version_name }}"
-          if [ -z "$V" ]; then V="${{ steps.version.outputs.version_code }}"; fi
+          V="${{ steps.detect.outputs.version_name }}"
+          if [ -z "$V" ]; then V="${{ steps.detect.outputs.version_code }}"; fi
           if [ -z "$V" ]; then V="$(date +%Y%m%d)-${{ github.sha }}"; fi
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
           echo "version_display=$V" >> "$GITHUB_OUTPUT"
           echo "当前 tag: v$V"
 
       - name: Extract changelog from CHANGELOG.md
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         id: changelog
         run: |
-          VERSION="${{ steps.version.outputs.version_name }}"
+          VERSION="${{ steps.detect.outputs.version_name }}"
           CURRENT_TAG="${{ steps.tag.outputs.tag }}"
 
           echo "📖 从 CHANGELOG.md 提取版本 $VERSION 的更新内容..."
@@ -183,9 +207,10 @@ jobs:
               if not content or not version:
                   return ""
 
-              # 匹配版本标题: ## vX.X.X (YYYY-MM-DD) 或 ## vX.X.X
-              # 提取从当前版本标题到下一个 --- 或下一个版本标题之间的内容
-              pattern = rf'(## v?{re.escape(version)}[^\n]*\n)(.*?)(?=\n---|\n## v|\Z)'
+              # 匹配版本标题: ## vX.X.X (YYYY-MM-DD) 或 ## X.X.X-beta.1；版本号按字面量转义，
+              # 且要求版本号后是空白或行尾，避免 4.8.0-beta.1 误匹配 4.8.0-beta.10。
+              # 提取从当前版本标题到下一个 --- 或下一个版本标题之间的内容。
+              pattern = rf'(## v?{re.escape(version)}(?=\s|$)[^\n]*\n)(.*?)(?=\n---|\n## |\Z)'
               match = re.search(pattern, content, re.DOTALL)
 
               if match:
@@ -229,18 +254,18 @@ jobs:
           print(f"✅ changelog.md、release_notes_short.txt、release_notes_en_short.txt 已生成")
           PY
         env:
-          VERSION: ${{ steps.version.outputs.version_name }}
+          VERSION: ${{ steps.detect.outputs.version_name }}
           CURRENT_TAG: ${{ steps.tag.outputs.tag }}
 
       - name: Set up Android SDK
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         uses: android-actions/setup-android@v4
         with:
           # Google 已下架旧的 `tools` 包，不能再用 action 默认值 `tools platform-tools`
           packages: platform-tools
 
       - name: Check if keystore is configured
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         id: check_keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -254,7 +279,7 @@ jobs:
           fi
 
       - name: Decode and setup keystore
-        if: steps.version.outputs.changed == 'true' && steps.check_keystore.outputs.has_keystore == 'true'
+        if: steps.detect.outputs.changed == 'true' && steps.check_keystore.outputs.has_keystore == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -264,13 +289,13 @@ jobs:
           ls -lh release.keystore
 
       - name: Make Gradle wrapper executable
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         run: |
           chmod +x ./gradlew || true
           sed -i -e 's/\r$//' ./gradlew || true
 
       - name: Build Release APK with signing
-        if: steps.version.outputs.changed == 'true' && steps.check_keystore.outputs.has_keystore == 'true'
+        if: steps.detect.outputs.changed == 'true' && steps.check_keystore.outputs.has_keystore == 'true'
         env:
           KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -278,7 +303,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           SF_FREE_API_KEY: ${{ secrets.SF_FREE_API_KEY }}
           POCKETBASE_BASE_URL: ${{ secrets.POCKETBASE_BASE_URL || vars.POCKETBASE_BASE_URL }}
-          VERSION: ${{ steps.version.outputs.version_name }}
+          VERSION: ${{ steps.detect.outputs.version_name }}
         run: |
           # APK 资产命名须与 app/.../ui/update/UpdateApkNaming.kt 首选项一致
           echo "使用签名密钥分 ABI 构建 Release APK..."
@@ -297,11 +322,11 @@ jobs:
           done
 
       - name: Build Debug APK (fallback)
-        if: steps.version.outputs.changed == 'true' && steps.check_keystore.outputs.has_keystore != 'true'
+        if: steps.detect.outputs.changed == 'true' && steps.check_keystore.outputs.has_keystore != 'true'
         env:
           SF_FREE_API_KEY: ${{ secrets.SF_FREE_API_KEY }}
           POCKETBASE_BASE_URL: ${{ secrets.POCKETBASE_BASE_URL || vars.POCKETBASE_BASE_URL }}
-          VERSION: ${{ steps.version.outputs.version_name }}
+          VERSION: ${{ steps.detect.outputs.version_name }}
         run: |
           # APK 资产命名须与 app/.../ui/update/UpdateApkNaming.kt 当前前缀一致（debug 变体）
           echo "未配置签名密钥,分 ABI 构建 Debug APK..."
@@ -320,7 +345,7 @@ jobs:
           done
 
       - name: Locate built APKs
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         id: locate_apks
         run: |
           APK_FILES=$(find release-artifacts -maxdepth 1 -type f -name "*.apk" | sort || true)
@@ -337,7 +362,7 @@ jobs:
           ls -lh release-artifacts/*.apk
 
       - name: Update version.json
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true' && steps.detect.outputs.is_prerelease != 'true'
         id: update_version_json
         run: |
           echo "📝 更新 version.json 文件..."
@@ -405,12 +430,12 @@ jobs:
             echo "✅ version.json 已更新"
           fi
         env:
-          VERSION: ${{ steps.version.outputs.version_name }}
-          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION: ${{ steps.detect.outputs.version_name }}
+          VERSION_CODE: ${{ steps.detect.outputs.version_code }}
           TAG: ${{ steps.tag.outputs.tag }}
 
       - name: Commit and push version.json
-        if: steps.version.outputs.changed == 'true' && steps.update_version_json.outputs.version_changed == 'true'
+        if: steps.detect.outputs.changed == 'true' && steps.detect.outputs.is_prerelease != 'true' && steps.update_version_json.outputs.version_changed == 'true'
         run: |
           echo "📤 提交 version.json 更新..."
 
@@ -480,7 +505,7 @@ jobs:
 
             # 提交更改
             git add version.json
-            git commit -m "chore: auto-update version.json to ${{ steps.version.outputs.version_name }} [skip ci]"
+            git commit -m "chore: auto-update version.json to ${{ steps.detect.outputs.version_name }} [skip ci]"
 
             # 尝试推送
             if git push origin HEAD:${{ github.ref_name }}; then
@@ -499,19 +524,19 @@ jobs:
             fi
           done
         env:
-          VERSION: ${{ steps.version.outputs.version_name }}
-          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION: ${{ steps.detect.outputs.version_name }}
+          VERSION_CODE: ${{ steps.detect.outputs.version_code }}
           TAG: ${{ steps.tag.outputs.tag }}
 
       - name: Create GitHub Release
-        if: steps.version.outputs.changed == 'true'
+        if: steps.detect.outputs.changed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: "Release ${{ steps.tag.outputs.version_display }}"
+          name: "${{ steps.detect.outputs.is_prerelease == 'true' && 'Pre-release' || 'Release' }} ${{ steps.tag.outputs.tag }}"
           body_path: changelog.md
           files: ${{ steps.locate_apks.outputs.apk_paths }}
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.detect.outputs.is_prerelease == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
