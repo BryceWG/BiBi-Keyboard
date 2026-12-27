@@ -6,7 +6,6 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -29,7 +28,7 @@ internal class ClipboardPanelController(
     private val themeStyler: ImeThemeStyler,
     private val performKeyHaptic: (View?) -> Unit,
     private val inputConnectionProvider: () -> android.view.inputmethod.InputConnection?,
-    private val showPopupMenuKeepingIme: (PopupMenu) -> Unit,
+    private val showImePopupMenu: (View, List<ImePopupMenuItem>) -> Unit,
     private val onOpenFile: (filePath: String) -> Unit,
     private val onDownloadFile: (entry: ClipboardHistoryStore.Entry) -> Unit
 ) {
@@ -217,35 +216,46 @@ internal class ClipboardPanelController(
 
     private fun showDeleteMenu() {
         val anchor = views.clipBtnDelete ?: return
-        val popup = PopupMenu(anchor.context, anchor)
-        popup.menu.add(0, 0, 0, context.getString(R.string.clip_delete_before_1h))
-        popup.menu.add(0, 1, 1, context.getString(R.string.clip_delete_before_24h))
-        popup.menu.add(0, 2, 2, context.getString(R.string.clip_delete_before_7d))
-        popup.menu.add(0, 3, 3, context.getString(R.string.clip_delete_all_non_pinned))
-        popup.setOnMenuItemClickListener { mi ->
-            val now = System.currentTimeMillis()
-            val oneHour = 60 * 60 * 1000L
-            val day = 24 * oneHour
-            val week = 7 * day
-            serviceScope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        when (mi.itemId) {
-                            0 -> store.deleteHistoryBefore(now - oneHour)
-                            1 -> store.deleteHistoryBefore(now - day)
-                            2 -> store.deleteHistoryBefore(now - week)
-                            3 -> store.clearAllNonPinned()
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Clipboard bulk delete failed", e)
-                } finally {
-                    refreshList()
+        showImePopupMenu(
+            anchor,
+            listOf(
+                ImePopupMenuItem(context.getString(R.string.clip_delete_before_1h)) {
+                    deleteHistoryByMenuId(0)
+                },
+                ImePopupMenuItem(context.getString(R.string.clip_delete_before_24h)) {
+                    deleteHistoryByMenuId(1)
+                },
+                ImePopupMenuItem(context.getString(R.string.clip_delete_before_7d)) {
+                    deleteHistoryByMenuId(2)
+                },
+                ImePopupMenuItem(context.getString(R.string.clip_delete_all_non_pinned)) {
+                    deleteHistoryByMenuId(3)
                 }
+            )
+        )
+    }
+
+    private fun deleteHistoryByMenuId(menuId: Int) {
+        val now = System.currentTimeMillis()
+        val oneHour = 60 * 60 * 1000L
+        val day = 24 * oneHour
+        val week = 7 * day
+        serviceScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    when (menuId) {
+                        0 -> store.deleteHistoryBefore(now - oneHour)
+                        1 -> store.deleteHistoryBefore(now - day)
+                        2 -> store.deleteHistoryBefore(now - week)
+                        3 -> store.clearAllNonPinned()
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Clipboard bulk delete failed", e)
+            } finally {
+                refreshList()
             }
-            true
         }
-        showPopupMenuKeepingIme(popup)
     }
 }
 

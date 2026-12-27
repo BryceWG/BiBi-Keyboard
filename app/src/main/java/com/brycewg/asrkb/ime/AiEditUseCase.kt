@@ -2,6 +2,7 @@ package com.brycewg.asrkb.ime
 
 import android.content.Context
 import android.util.Log
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.LlmPostProcessor
@@ -10,6 +11,7 @@ import com.brycewg.asrkb.asr.resolveNativeVoiceEditSpec
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.util.AsrFinalFilters
 import com.brycewg.asrkb.util.TextSanitizer
+import kotlinx.coroutines.CancellationException
 
 internal class AiEditUseCase(
     private val context: Context,
@@ -20,6 +22,7 @@ internal class AiEditUseCase(
     private val uiListenerProvider: () -> KeyboardActionHandler.UiListener?,
     private val currentStateProvider: () -> KeyboardState,
     private val getCurrentInputConnection: () -> InputConnection?,
+    private val getCurrentEditorInfo: () -> EditorInfo?,
     private val isCancelled: (seq: Long) -> Boolean,
     private val getLastAsrCommitText: () -> String?,
     private val updateSessionContext: ((KeyboardSessionContext) -> KeyboardSessionContext) -> Unit,
@@ -96,9 +99,8 @@ internal class AiEditUseCase(
     }
 
     suspend fun handleFinal(text: String, state: KeyboardState.AiEditListening, seq: Long) {
-        val ic = getCurrentInputConnection() ?: run {
-            transitionToIdleWithTiming(false)
-            return
+        val fieldSnapshot = getCurrentEditorInfo()?.let { info ->
+            FieldSnapshot(info.packageName, info.fieldId, info.inputType)
         }
 
         uiListenerProvider()?.onStatusMessage(context.getString(R.string.status_ai_editing))
@@ -123,6 +125,8 @@ internal class AiEditUseCase(
             try {
                 val res = llmPostProcessor.editTextWithStatus(original, instruction, prefs)
                 res.ok to res.text
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "AI edit failed", e)
                 false to ""
@@ -153,7 +157,9 @@ internal class AiEditUseCase(
             edited
         } else {
             try {
-                com.brycewg.asrkb.util.AsrFinalFilters.applySimple(context, prefs, edited)
+                AsrFinalFilters.applySimple(context, prefs, edited)
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 Log.w(TAG, "applySimple on AI-edited text failed", t)
                 edited
@@ -162,27 +168,48 @@ internal class AiEditUseCase(
 
         if (isCancelled(seq)) return
 
+        val freshIc = getCurrentInputConnection()
+        val fieldChanged = fieldSnapshot != null &&
+            !fieldSnapshot.matches(getCurrentEditorInfo())
+        if (freshIc == null || fieldChanged || !isConnectionReadable(freshIc)) {
+            transitionToIdleWithTiming(false)
+            offerCopyResult(editedFinal)
+            return
+        }
+
         if (state.targetIsSelection) {
-            inputHelper.commitText(ic, editedFinal)
-        } else {
-            if (inputHelper.replaceText(ic, original, editedFinal)) {
-                updateSessionContext { prev ->
-                    prev.copy(lastAsrCommitText = editedFinal)
-                }
-            } else {
-                uiListenerProvider()?.onStatusMessage(
-                    context.getString(R.string.status_last_asr_not_found)
-                )
-                uiListenerProvider()?.onVibrate()
+            val selectedNow = try {
+                inputHelper.getSelectedText(freshIc, 0)?.toString()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+            val writeOk = when {
+                selectedNow == original -> inputHelper.commitText(freshIc, editedFinal)
+                selectedNow.isNullOrEmpty() -> inputHelper.replaceText(freshIc, original, editedFinal)
+                else -> false
+            }
+            if (!writeOk) {
                 transitionToIdleWithTiming(false)
+                offerCopyResult(editedFinal)
                 return
+            }
+        } else {
+            if (!inputHelper.replaceText(freshIc, original, editedFinal)) {
+                transitionToIdleWithTiming(false)
+                offerCopyResult(editedFinal)
+                return
+            }
+            updateSessionContext { prev ->
+                prev.copy(lastAsrCommitText = editedFinal)
             }
         }
 
         uiListenerProvider()?.onVibrate()
 
         updateSessionContext { prev ->
-            prev.copy(lastPostprocCommit = null)
+            prev.copy(lastPostprocCommit = null, pendingCopyResult = null)
         }
 
         if (asrManager.isRunning()) {
@@ -190,6 +217,36 @@ internal class AiEditUseCase(
         } else {
             transitionToIdleWithTiming(false)
         }
+    }
+
+    private fun offerCopyResult(text: String) {
+        if (text.isEmpty()) return
+        updateSessionContext { prev -> prev.copy(pendingCopyResult = text) }
+        uiListenerProvider()?.onShowCopyResultChip(text)
+    }
+
+    private fun isConnectionReadable(ic: InputConnection?): Boolean {
+        if (ic == null) return false
+        return try {
+            ic.getTextBeforeCursor(1, 0) != null ||
+                ic.getTextAfterCursor(1, 0) != null ||
+                ic.getSelectedText(0) != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private data class FieldSnapshot(
+        val packageName: String?,
+        val fieldId: Int,
+        val inputType: Int
+    ) {
+        fun matches(info: EditorInfo?): Boolean = info != null &&
+            info.packageName == packageName &&
+            info.fieldId == fieldId &&
+            info.inputType == inputType
     }
 
     companion object {

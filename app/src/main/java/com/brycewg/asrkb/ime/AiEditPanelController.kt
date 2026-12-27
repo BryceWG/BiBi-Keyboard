@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.annotation.StringRes
-import androidx.appcompat.widget.PopupMenu
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
 
@@ -21,7 +20,7 @@ internal class AiEditPanelController(
     private val backspaceGestureHandler: BackspaceGestureHandler,
     private val performKeyHaptic: (View?) -> Unit,
     private val showAiEditHint: (String) -> Unit,
-    private val showPopupMenuKeepingIme: (PopupMenu) -> Unit,
+    private val showImePopupMenu: (View, List<ImePopupMenuItem>) -> Unit,
     private val inputConnectionProvider: () -> android.view.inputmethod.InputConnection?,
     private val onRequestShowNumpad: (returnToAiPanel: Boolean) -> Unit
 ) {
@@ -267,21 +266,18 @@ internal class AiEditPanelController(
     fun showPromptPickerForApply(anchor: View) {
         val presets = prefs.getPromptPresets()
         if (presets.isEmpty()) return
-        val popup = PopupMenu(anchor.context, anchor)
-        presets.forEachIndexed { idx, p ->
-            popup.menu.add(0, idx, idx, p.title)
-        }
-        popup.setOnMenuItemClickListener { mi ->
-            val position = mi.itemId
-            val preset = presets.getOrNull(position) ?: return@setOnMenuItemClickListener false
-            actionHandler.applyPromptToSelectionOrAll(
-                inputConnectionProvider(),
-                promptContent = preset.content,
-                promptTitle = preset.title
-            )
-            true
-        }
-        showPopupMenuKeepingIme(popup)
+        showImePopupMenu(
+            anchor,
+            presets.map { preset ->
+                ImePopupMenuItem(title = preset.title) {
+                    actionHandler.applyPromptToSelectionOrAll(
+                        inputConnectionProvider(),
+                        promptContent = preset.content,
+                        promptTitle = preset.title
+                    )
+                }
+            }
+        )
     }
 
     private fun setupCursorRepeatHandlers() {

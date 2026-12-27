@@ -172,6 +172,7 @@ class KeyboardActionHandler(
         uiListenerProvider = { uiListener },
         currentStateProvider = { currentState },
         getCurrentInputConnection = { getCurrentInputConnection() },
+        getCurrentEditorInfo = { getCurrentEditorInfo() },
         isCancelled = { seq -> seq != opSeq },
         getLastAsrCommitText = { sessionContext.lastAsrCommitText },
         updateSessionContext = { transform -> sessionContext = transform(sessionContext) },
@@ -192,6 +193,8 @@ class KeyboardActionHandler(
         saveUndoSnapshot = { ic -> saveUndoSnapshot(ic) },
         getLastAsrCommitText = { sessionContext.lastAsrCommitText },
         updateSessionContext = { transform -> sessionContext = transform(sessionContext) },
+        getCurrentInputConnection = { getCurrentInputConnection() },
+        getCurrentEditorInfo = { getCurrentEditorInfo() },
         logTag = TAG
     )
 
