@@ -255,6 +255,11 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
 
         private fun elapsedRealtimeMs(): Long = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 
+        internal fun formatInputContextLog(inputContext: InputFieldContext?): String {
+            val context = inputContext?.takeIf { it.hasText() } ?: return "inputContext=none"
+            return "inputContext(before=${context.beforeCursor.length},after=${context.afterCursor.length},selected=${context.selectedText.length})"
+        }
+
         /** 连接超时（秒） */
         private const val CONNECT_TIMEOUT_SECONDS = 30L
 
@@ -636,7 +641,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
     private fun buildRequest(
         config: LlmRequestConfig,
         messages: JSONArray,
-        streaming: Boolean = true
+        streaming: Boolean = true,
+        inputContextLog: String? = null
     ): Request {
         val url = resolveUrl(config.endpoint)
 
@@ -656,6 +662,16 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         }.toString()
 
         val body = reqJson.toRequestBody(jsonMedia)
+        val baseRequestStructure = if (supportsTemperature) {
+            "json object keys=model, temperature, messages, stream"
+        } else {
+            "json object keys=model, messages, stream"
+        }
+        val requestStructure = if (inputContextLog != null) {
+            "$baseRequestStructure; $inputContextLog"
+        } else {
+            baseRequestStructure
+        }
         val builder = Request.Builder()
             .url(url)
             .tag(
@@ -664,11 +680,7 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                     category = "LLM",
                     vendor = logVendorId(config),
                     model = config.model,
-                    requestStructure = if (supportsTemperature) {
-                        "json object keys=model, temperature, messages, stream"
-                    } else {
-                        "json object keys=model, messages, stream"
-                    }
+                    requestStructure = requestStructure
                 )
             )
             .addHeader("Content-Type", "application/json")
@@ -1075,7 +1087,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         requestMode: Prefs.LlmRequestMode,
         onStreamingUpdate: ((String) -> Unit)? = null,
         timeoutBudget: LlmPostprocessTimeouts.Budget? = null,
-        persistRequestMode: Boolean = true
+        persistRequestMode: Boolean = true,
+        inputContextLog: String? = null
     ): RawCallResult {
         val logicalStartedAt = elapsedRealtimeMs()
         if (requestMode == Prefs.LlmRequestMode.NON_STREAMING) {
@@ -1083,7 +1096,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                 config,
                 messages,
                 streaming = false,
-                timeoutBudget = timeoutBudget
+                timeoutBudget = timeoutBudget,
+                inputContextLog = inputContextLog
             ).copy(totalMs = (elapsedRealtimeMs() - logicalStartedAt).coerceAtLeast(0L))
         }
 
@@ -1092,7 +1106,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
             messages,
             streaming = true,
             onStreamingUpdate = onStreamingUpdate,
-            timeoutBudget = timeoutBudget
+            timeoutBudget = timeoutBudget,
+            inputContextLog = inputContextLog
         )
         if (streamingResult.ok) {
             if (streamingResult.responseMode == LlmResponseMode.NON_SSE) {
@@ -1131,7 +1146,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
             config,
             messages,
             streaming = false,
-            timeoutBudget = timeoutBudget
+            timeoutBudget = timeoutBudget,
+            inputContextLog = inputContextLog
         )
         val logicalTotalMs =
             (elapsedRealtimeMs() - logicalStartedAt).coerceAtLeast(0L)
@@ -1298,13 +1314,19 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         messages: JSONArray,
         streaming: Boolean,
         onStreamingUpdate: ((String) -> Unit)? = null,
-        timeoutBudget: LlmPostprocessTimeouts.Budget? = null
+        timeoutBudget: LlmPostprocessTimeouts.Budget? = null,
+        inputContextLog: String? = null
     ): RawCallResult {
         if (cancelRequested) {
             return RawCallResult(false, error = "Request canceled")
         }
         val req = try {
-            buildRequest(config, messages, streaming = streaming)
+            buildRequest(
+                config,
+                messages,
+                streaming = streaming,
+                inputContextLog = inputContextLog
+            )
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to build request", t)
             return RawCallResult(false, error = "Build request failed: ${t.message}")
@@ -1515,7 +1537,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         maxRetry: Int = 1,
         onStreamingUpdate: ((String) -> Unit)? = null,
         timeoutBudget: LlmPostprocessTimeouts.Budget? = null,
-        persistRequestMode: Boolean = true
+        persistRequestMode: Boolean = true,
+        inputContextLog: String? = null
     ): RawCallResult {
         val probe = ensureRequestMode(prefs, config, timeoutBudget, persistRequestMode)
         if (probe.mode == null) {
@@ -1539,7 +1562,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                 requestMode = requestMode,
                 onStreamingUpdate = onStreamingUpdate,
                 timeoutBudget = timeoutBudget,
-                persistRequestMode = persistRequestMode
+                persistRequestMode = persistRequestMode,
+                inputContextLog = inputContextLog
             )
             if (last.ok) return last
             if (cancelRequested) return last.copy(error = last.error ?: "Request canceled")
@@ -1613,7 +1637,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         systemPrompt: String,
         userContent: String,
         totalTimeoutMs: Long? = null,
-        persistRequestMode: Boolean = true
+        persistRequestMode: Boolean = true,
+        inputContext: InputFieldContext? = null
     ): LlmProcessResult = withContext(Dispatchers.IO) {
         cancelRequested = false
         val config = toRequestConfig(prefs, resolved, userContent)
@@ -1651,7 +1676,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
             messages,
             onStreamingUpdate = null,
             timeoutBudget = budget,
-            persistRequestMode = persistRequestMode
+            persistRequestMode = persistRequestMode,
+            inputContextLog = formatInputContextLog(inputContext)
         )
         val dt = TimeUnit.NANOSECONDS
             .toMillis((System.nanoTime() - t0).coerceAtLeast(0L))
@@ -1948,7 +1974,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
             config,
             messages,
             onStreamingUpdate = onStreamingUpdate,
-            timeoutBudget = timeoutBudget
+            timeoutBudget = timeoutBudget,
+            inputContextLog = formatInputContextLog(contextForPrompt)
         )
         val dt = TimeUnit.NANOSECONDS
             .toMillis((System.nanoTime() - t0).coerceAtLeast(0L))

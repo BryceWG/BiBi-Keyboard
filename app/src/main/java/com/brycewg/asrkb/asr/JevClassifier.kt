@@ -235,7 +235,13 @@ internal class JevClassifier(
                     category = "LLM",
                     vendor = logVendor,
                     model = model,
-                    requestStructure = "$requestStructure; channel=${provider.id}",
+                    requestStructure = buildString {
+                        append(requestStructure)
+                        append("; channel=")
+                        append(provider.id)
+                        append("; ")
+                        append(LlmPostProcessor.formatInputContextLog(inputContext))
+                    },
                     redactErrorBody = provider == JevClassifierProvider.GEMINI ||
                         provider == JevClassifierProvider.LIQUID ||
                         provider == JevClassifierProvider.BASETEN

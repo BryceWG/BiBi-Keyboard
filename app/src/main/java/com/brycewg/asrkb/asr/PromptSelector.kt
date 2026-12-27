@@ -280,7 +280,8 @@ internal object PromptSelector {
                         systemPrompt = systemPrompt,
                         userContent = userContent,
                         totalTimeoutMs = TOTAL_TIMEOUT_MS,
-                        persistRequestMode = persistRequestMode
+                        persistRequestMode = persistRequestMode,
+                        inputContext = inputContext
                     )
                 }
             } finally {

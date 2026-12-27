@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.aidl.SpeechConfig
 import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.debug.DebugLogManager
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -271,6 +272,18 @@ class ExternalSpeechService : Service() {
                     if (result.shouldClearSessionContext) {
                         sessions[sid]?.setPostprocessInputContext(null)
                     }
+                    DebugLogManager.logBase(
+                        context = this@ExternalSpeechService,
+                        category = "aidl",
+                        event = "set_input_context",
+                        data = mapOf(
+                            "accepted" to result.accepted,
+                            "cleared" to result.shouldClearSessionContext,
+                            "beforeChars" to beforeCursor.length,
+                            "afterChars" to afterCursor.length,
+                            "aiEnabled" to aiContextEnabled
+                        )
+                    )
                     reply?.apply {
                         writeNoException()
                         writeInt(if (result.accepted) 1 else 0)
