@@ -3554,9 +3554,9 @@
     },
     {
       "id": "openrouter",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "script": "scripts/openrouter.bibi-asr.js",
-      "sha256": "b6263096ef8b40ee12fc688417671aaa8b550d881f42b72f6fe4b236c175d44e",
+      "sha256": "4135922526d8d33a210810d6406c2e29e03a54b86becced89237172c63124f96",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -3565,23 +3565,10 @@
         "batchAudioFormat": "wav_16k_mono",
         "capabilities": [
           "batch",
+          "streaming",
           "backup_candidate"
         ],
         "configSchema": [
-          {
-            "defaultValue": "https://openrouter.ai/api/v1/audio/transcriptions",
-            "key": "endpoint",
-            "label": {
-              "ar": "نقطة نهاية ASR (../transcriptions)",
-              "default": "ASR Endpoint(../transcriptions)",
-              "ja": "ASR Endpoint(../transcriptions)",
-              "zh-CN": "ASR Endpoint(../transcriptions)",
-              "zh-TW": "ASR Endpoint(../transcriptions)"
-            },
-            "required": true,
-            "role": "endpoint",
-            "type": "text"
-          },
           {
             "key": "apiKey",
             "label": {
@@ -3594,6 +3581,101 @@
             "required": true,
             "role": "credential",
             "type": "secret"
+          },
+          {
+            "defaultValue": false,
+            "explainer": {
+              "offDesc": {
+                "ar": "عند الإيقاف يُستخدم نسخ الملفات عبر HTTP بعد انتهاء التسجيل.",
+                "default": "Use HTTP file transcription (/api/v1/audio/transcriptions) after recording finishes.",
+                "ja": "オフ時は HTTP ファイル文字起こし（/api/v1/audio/transcriptions）を使用します。",
+                "zh-CN": "关闭时使用 HTTP 文件转写接口（/api/v1/audio/transcriptions），停录后一次性上传识别。",
+                "zh-TW": "關閉時使用 HTTP 檔案轉寫介面（/api/v1/audio/transcriptions），停錄後一次上傳辨識。"
+              },
+              "onDesc": {
+                "ar": "عند التفعيل يتم بث الصوت فورياً عبر wss://openrouter.ai/api/alpha/realtime.",
+                "default": "Stream PCM audio in real time via wss://openrouter.ai/api/alpha/realtime using supported realtime STT models.",
+                "ja": "オン時は wss://openrouter.ai/api/alpha/realtime 経由でリアルタイム音声認識を行います。",
+                "zh-CN": "开启后通过 wss://openrouter.ai/api/alpha/realtime 实时推送音频流，支持 Inworld STT 1.5 等实时转写模型。",
+                "zh-TW": "開啟後透過 wss://openrouter.ai/api/alpha/realtime 即時推送音訊串流，支援 Inworld STT 1.5 等即時轉寫模型。"
+              },
+              "title": {
+                "ar": "واجهة OpenRouter Realtime (Alpha)",
+                "default": "OpenRouter Realtime API (Alpha)",
+                "ja": "OpenRouter Realtime API（Alpha）",
+                "zh-CN": "OpenRouter Realtime 实时流式（内测）",
+                "zh-TW": "OpenRouter Realtime 即時串流（內測）"
+              }
+            },
+            "key": "streamingEnabled",
+            "label": {
+              "ar": "البث الفوري (Alpha)",
+              "default": "Realtime Streaming (Alpha)",
+              "ja": "リアルタイムストリーミング（Alpha）",
+              "zh-CN": "开启实时流式识别（Alpha）",
+              "zh-TW": "開啟即時串流辨識（Alpha）"
+            },
+            "role": "streaming_toggle",
+            "type": "switch"
+          },
+          {
+            "allowCustom": true,
+            "defaultValue": "inworld/inworld-stt-1.5-realtime",
+            "key": "realtimeModel",
+            "label": {
+              "ar": "نموذج البث الفوري",
+              "default": "Realtime Model",
+              "ja": "リアルタイムモデル",
+              "zh-CN": "实时流式模型",
+              "zh-TW": "即時串流模型"
+            },
+            "options": [
+              {
+                "label": "inworld/inworld-stt-1.5-realtime",
+                "value": "inworld/inworld-stt-1.5-realtime"
+              },
+              {
+                "label": "inworld/inworld-stt-1.5-realtime:free",
+                "value": "inworld/inworld-stt-1.5-realtime:free"
+              },
+              {
+                "label": "elevenlabs/scribe-v2-realtime",
+                "value": "elevenlabs/scribe-v2-realtime"
+              },
+              {
+                "label": "openai/gpt-4o-transcribe",
+                "value": "openai/gpt-4o-transcribe"
+              },
+              {
+                "label": "openai/gpt-4o-mini-transcribe",
+                "value": "openai/gpt-4o-mini-transcribe"
+              }
+            ],
+            "required": true,
+            "role": "model",
+            "type": "select",
+            "visibleWhen": {
+              "equals": true,
+              "field": "streamingEnabled"
+            }
+          },
+          {
+            "defaultValue": "https://openrouter.ai/api/v1/audio/transcriptions",
+            "key": "endpoint",
+            "label": {
+              "ar": "نقطة نهاية ASR (../transcriptions)",
+              "default": "ASR Endpoint(../transcriptions)",
+              "ja": "ASR Endpoint(../transcriptions)",
+              "zh-CN": "ASR Endpoint(../transcriptions)",
+              "zh-TW": "ASR Endpoint(../transcriptions)"
+            },
+            "required": true,
+            "role": "endpoint",
+            "type": "text",
+            "visibleWhen": {
+              "field": "streamingEnabled",
+              "notEquals": true
+            }
           },
           {
             "allowCustom": true,
@@ -3614,7 +3696,11 @@
             ],
             "required": true,
             "role": "model",
-            "type": "select"
+            "type": "select",
+            "visibleWhen": {
+              "field": "streamingEnabled",
+              "notEquals": true
+            }
           },
           {
             "key": "openrouter_get_key_guide",
@@ -3635,17 +3721,18 @@
           }
         ],
         "description": {
-          "ar": "التعرّف على الكلام عبر OpenRouter.",
-          "default": "OpenRouter speech recognition.",
-          "ja": "OpenRouter 音声認識。",
-          "zh-CN": "OpenRouter 语音识别。",
-          "zh-TW": "OpenRouter 語音辨識。"
+          "ar": "التعرّف على الكلام عبر OpenRouter (نسخ HTTP والبث الفوري عبر Alpha Realtime WebSocket).",
+          "default": "OpenRouter speech recognition (HTTP transcription and Alpha Realtime WebSocket streaming).",
+          "ja": "OpenRouter 音声認識（HTTP ファイル文字起こしと Alpha Realtime WebSocket ストリーミング対応）。",
+          "zh-CN": "OpenRouter 语音识别（支持 HTTP 文件转写与 Alpha Realtime WebSocket 实时流式）。",
+          "zh-TW": "OpenRouter 語音辨識（支援 HTTP 檔案轉寫與 Alpha Realtime WebSocket 即時串流）。"
         },
         "id": "openrouter",
         "legacyIds": [
           "open_router"
         ],
         "logRedaction": {
+          "redactErrorBody": true,
           "sensitiveHeaders": [
             "authorization"
           ]
@@ -3658,12 +3745,35 @@
           "zh-CN": "OpenRouter",
           "zh-TW": "OpenRouter"
         },
+        "recordedAudioReplay": {
+          "defaultMode": "direct_file",
+          "rules": [
+            {
+              "mode": "replay_stream",
+              "when": {
+                "equals": true,
+                "field": "streamingEnabled"
+              }
+            }
+          ]
+        },
+        "releaseNotes": {
+          "ar": "إضافة التعرّف الفوري عبر OpenRouter Alpha Realtime (بما في ذلك inworld/inworld-stt-1.5-realtime افتراضياً وطرازات فورية أخرى).",
+          "default": "Added OpenRouter Alpha Realtime streaming speech recognition (including inworld/inworld-stt-1.5-realtime).",
+          "ja": "OpenRouter Alpha Realtime によるリアルタイムストリーミング認識（デフォルトは inworld/inworld-stt-1.5-realtime など）を追加しました。",
+          "zh-CN": "新增 OpenRouter Alpha Realtime 实时流式识别支持（默认 inworld/inworld-stt-1.5-realtime 等实时模型）。",
+          "zh-TW": "新增 OpenRouter Alpha Realtime 即時串流辨識支援（預設 inworld/inworld-stt-1.5-realtime 等即時模型）。"
+        },
+        "streamFrameMs": 200,
+        "streamSampleRate": 24000,
         "tags": [
           "online",
+          "streaming",
           "non_streaming",
           "custom"
         ],
-        "version": "1.0.0"
+        "updateUrl": "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/openrouter.bibi-asr.js",
+        "version": "1.1.0"
       },
       "bundledIcon": {
         "light": "icons/openrouter.webp"
@@ -4005,9 +4115,9 @@
     },
     {
       "id": "qwen3_asr",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "script": "scripts/qwen3_asr.bibi-asr.js",
-      "sha256": "aecc909739b1638b003edf3bab97bc39ce2dd1c01ff293604c3abb300644997a",
+      "sha256": "09b2855c51faed211bea4329b83f278e5a68b488483cadad086216b750cca87f",
       "manifest": {
         "allowedDomains": [],
         "author": "BiBi-Keyboard",
@@ -4127,11 +4237,11 @@
           }
         ],
         "description": {
-          "ar": "تعرّف على الكلام دون اتصال عبر Qwen3-ASR 0.6B / 1.7B مع ITN قائم على القواعد.",
-          "default": "Offline Qwen3-ASR 0.6B / 1.7B speech recognition with rule-based ITN.",
-          "ja": "Qwen3-ASR 0.6B / 1.7B によるオフライン音声認識（ルールベース ITN 対応）。",
-          "zh-CN": "基于 Qwen3-ASR 0.6B / 1.7B 的离线语音识别，支持规则 ITN。",
-          "zh-TW": "基於 Qwen3-ASR 0.6B / 1.7B 的離線語音辨識，支援規則 ITN。"
+          "ar": "تعرّف على الكلام دون اتصال عبر Qwen3-ASR 0.6B / 1.7B ونسخة Rumble 2 Flash المضبوطة مع ITN قائم على القواعد.",
+          "default": "Offline Qwen3-ASR 0.6B / 1.7B and fine-tuned Rumble 2 Flash speech recognition with rule-based ITN.",
+          "ja": "Qwen3-ASR 0.6B / 1.7B およびファインチューン版 Rumble 2 Flash によるオフライン音声認識（ルールベース ITN 対応）。",
+          "zh-CN": "基于 Qwen3-ASR 0.6B / 1.7B 及 Rumble 2 Flash 微调版的离线语音识别，支持规则 ITN。",
+          "zh-TW": "基於 Qwen3-ASR 0.6B / 1.7B 及 Rumble 2 Flash 微調版的離線語音辨識，支援規則 ITN。"
         },
         "id": "qwen3_asr",
         "localSherpa": {
@@ -4374,6 +4484,108 @@
                 "zh-TW": "Qwen3-ASR 1.7B（INT8，約 2.2 GB）"
               },
               "subDir": "qwen3-1.7b-int8"
+            },
+            {
+              "downloadUrl": "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-rumble-2-flash-2026-12-04.zip",
+              "estimatedSizeMb": 2341,
+              "files": [
+                {
+                  "fileName": "conv_frontend.onnx",
+                  "sha256": "4d705c520fc7cd77faed8443ca62adb342378b64582d342a89d60a8b9567b0cd",
+                  "sizeBytes": 44147300,
+                  "slot": "convFrontend"
+                },
+                {
+                  "fileName": "encoder.onnx",
+                  "sha256": "2b13f9deda3c3b2198003b994f02575a704b2eb58e90f51eda651388d2322f10",
+                  "sizeBytes": 701623669,
+                  "slot": "encoder"
+                },
+                {
+                  "fileName": "decoder.onnx",
+                  "sha256": "894acbaabdb686a4908a0ac6210146ea8ee358946085ea42ffccc6d195925185",
+                  "sizeBytes": 1697484895,
+                  "slot": "decoder"
+                },
+                {
+                  "fileName": "merges.txt",
+                  "sha256": "ca57770275b525f8766ed68bf4b2d1d66b85adc41b06d8b5686cc3ca2b808aa9",
+                  "sizeBytes": 1075910,
+                  "slot": "merges"
+                },
+                {
+                  "fileName": "tokenizer_config.json",
+                  "sha256": "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb",
+                  "sizeBytes": 13640,
+                  "slot": "tokenizerConfig"
+                },
+                {
+                  "fileName": "vocab.json",
+                  "sha256": "c5e356c0638515539c196bca5da724fcf35a91fceaf1a2204c2a7193adc21059",
+                  "sizeBytes": 1961918,
+                  "slot": "vocab"
+                }
+              ],
+              "id": "rumble-2-flash",
+              "label": {
+                "ar": "Qwen3-ASR Rumble 2 Flash (نسخة مضبوطة، FP32، حوالي 2.3 GB)",
+                "default": "Qwen3-ASR Rumble 2 Flash (FP32) · ~2.3 GB",
+                "ja": "Qwen3-ASR Rumble 2 Flash ファインチューン版（FP32・約 2.3 GB）",
+                "zh-CN": "Qwen3-ASR Rumble 2 Flash 微调版（FP32，约 2.3 GB）",
+                "zh-TW": "Qwen3-ASR Rumble 2 Flash 微調版（FP32，約 2.3 GB）"
+              },
+              "subDir": "rumble-2-flash"
+            },
+            {
+              "downloadUrl": "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-rumble-2-flash-int8-2026-12-04.zip",
+              "estimatedSizeMb": 628,
+              "files": [
+                {
+                  "fileName": "conv_frontend.onnx",
+                  "sha256": "4d705c520fc7cd77faed8443ca62adb342378b64582d342a89d60a8b9567b0cd",
+                  "sizeBytes": 44147300,
+                  "slot": "convFrontend"
+                },
+                {
+                  "fileName": "encoder.int8.onnx",
+                  "sha256": "929b6873de1261ef9fa50a8c875fd0af44bb095d042ecb67c7d1db93c3254cae",
+                  "sizeBytes": 177181270,
+                  "slot": "encoder"
+                },
+                {
+                  "fileName": "decoder.int8.onnx",
+                  "sha256": "cce835bdd140e68fb1e7fdae13b54f39137c835545176418e9798cc60d7d1caa",
+                  "sizeBytes": 426401381,
+                  "slot": "decoder"
+                },
+                {
+                  "fileName": "merges.txt",
+                  "sha256": "ca57770275b525f8766ed68bf4b2d1d66b85adc41b06d8b5686cc3ca2b808aa9",
+                  "sizeBytes": 1075910,
+                  "slot": "merges"
+                },
+                {
+                  "fileName": "tokenizer_config.json",
+                  "sha256": "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb",
+                  "sizeBytes": 13640,
+                  "slot": "tokenizerConfig"
+                },
+                {
+                  "fileName": "vocab.json",
+                  "sha256": "c5e356c0638515539c196bca5da724fcf35a91fceaf1a2204c2a7193adc21059",
+                  "sizeBytes": 1961918,
+                  "slot": "vocab"
+                }
+              ],
+              "id": "rumble-2-flash-int8",
+              "label": {
+                "ar": "Qwen3-ASR Rumble 2 Flash (نسخة مضبوطة، INT8، حوالي 628 MB)",
+                "default": "Qwen3-ASR Rumble 2 Flash (INT8) · ~628 MB",
+                "ja": "Qwen3-ASR Rumble 2 Flash ファインチューン版（INT8・約 628 MB）",
+                "zh-CN": "Qwen3-ASR Rumble 2 Flash 微调版（INT8，约 628 MB）",
+                "zh-TW": "Qwen3-ASR Rumble 2 Flash 微調版（INT8，約 628 MB）"
+              },
+              "subDir": "rumble-2-flash-int8"
             }
           ]
         },
@@ -4385,11 +4597,19 @@
           "zh-CN": "Qwen3-ASR",
           "zh-TW": "Qwen3-ASR"
         },
+        "releaseNotes": {
+          "ar": "إضافة نموذج Rumble 2 Flash المضبوط ونسخته الكمّية INT8 (حوالي 2.3 GB / 628 MB).",
+          "default": "Added the Rumble 2 Flash fine-tuned model and its INT8 quantized variant (~2.3 GB / 628 MB).",
+          "ja": "Rumble 2 Flash ファインチューンモデルと INT8 量子化版（約 2.3 GB / 628 MB）を追加しました。",
+          "zh-CN": "新增 Rumble 2 Flash 微调模型及 INT8 量化版本（约 2.3 GB / 628 MB）。",
+          "zh-TW": "新增 Rumble 2 Flash 微調模型及 INT8 量化版本（約 2.3 GB / 628 MB）。"
+        },
         "runtime": "local_sherpa",
         "tags": [
           "local"
         ],
-        "version": "1.0.0"
+        "updateUrl": "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/qwen3_asr.bibi-asr.js",
+        "version": "1.1.0"
       },
       "bundledIcon": {
         "light": "icons/qwen.webp"
@@ -6775,9 +6995,9 @@
     },
     {
       "id": "x_asr",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "script": "scripts/x_asr.bibi-asr.js",
-      "sha256": "11b8456ced436b45629696ec49e3fa44a8d3765d0d76fdec238ce824fd32b352",
+      "sha256": "6e57ba0ab76e8bcdd8912f539db9cb0d7e07fe79691d482bf687b79f566dee85",
       "manifest": {
         "allowedDomains": [],
         "author": "BiBi-Keyboard",
@@ -6968,6 +7188,45 @@
                 "."
               ],
               "subDir": "x-asr-480ms"
+            },
+            {
+              "downloadUrl": "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.zip",
+              "estimatedSizeMb": 162,
+              "files": [
+                {
+                  "fileName": "tokens.txt",
+                  "sha256": "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c",
+                  "sizeBytes": 58806,
+                  "slot": "tokens"
+                },
+                {
+                  "fileName": "encoder.int8.onnx",
+                  "sha256": "908596dcc137a73b95be908ca55e88caa1b3dbbe8027c171615f4b0609c5eb1e",
+                  "sizeBytes": 155278641,
+                  "slot": "encoder"
+                },
+                {
+                  "fileName": "decoder.onnx",
+                  "sha256": "a1cbc9eac2d5e3fb6617a218c67ad6daaa7f4e0fd225f08b2c22ab0413c8c257",
+                  "sizeBytes": 11309084,
+                  "slot": "decoder"
+                },
+                {
+                  "fileName": "joiner.int8.onnx",
+                  "sha256": "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3",
+                  "sizeBytes": 2581422,
+                  "slot": "joiner"
+                }
+              ],
+              "id": "x-asr-480ms-int8",
+              "label": {
+                "ar": "صيني+إنجليزي INT8 (480 مللي ثانية) · حوالي 162MB · يُنصح بذاكرة RAM بسعة 4GB أو أكثر",
+                "default": "Zh+En INT8 (480 ms) · Approx. 162MB · Recommended: 4GB+ RAM",
+                "ja": "中英 INT8（480 ms）· 約 162MB · メモリ4GB以上を推奨",
+                "zh-CN": "中英 INT8（480 ms）· 约 162MB · 建议 4GB+ 内存设备",
+                "zh-TW": "中英 INT8（480 ms）· 約 162MB · 建議 4GB+ 記憶體裝置"
+              },
+              "subDir": "x-asr-480ms-int8"
             }
           ]
         },
@@ -6982,6 +7241,13 @@
         "recordedAudioReplay": {
           "defaultMode": "replay_stream"
         },
+        "releaseNotes": {
+          "ar": "إضافة نسخة X-ASR INT8 الكمّية الأخف وزناً (حوالي 162 MB) لتقليل مساحة التخزين بشكل ملحوظ.",
+          "default": "Added a lighter X-ASR INT8 quantized model (~162 MB) with significantly lower storage usage.",
+          "ja": "より軽量な X-ASR INT8 量子化モデル（約 162 MB）を追加し、ストレージ使用量を大幅に削減しました。",
+          "zh-CN": "新增 X-ASR INT8 量化模型版本（约 162 MB），大幅减少存储占用。",
+          "zh-TW": "新增 X-ASR INT8 量化模型版本（約 162 MB），大幅減少儲存空間佔用。"
+        },
         "runtime": "local_sherpa",
         "tags": [
           "local",
@@ -6989,7 +7255,8 @@
           "streaming",
           "accurate"
         ],
-        "version": "1.0.0"
+        "updateUrl": "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/x_asr.bibi-asr.js",
+        "version": "1.1.0"
       }
     },
     {

@@ -48,14 +48,22 @@ var plugin = {
       "Qwen3-ASR"
     ),
     description: l(
-      "Offline Qwen3-ASR 0.6B / 1.7B speech recognition with rule-based ITN.",
-      "基于 Qwen3-ASR 0.6B / 1.7B 的离线语音识别，支持规则 ITN。",
-      "基於 Qwen3-ASR 0.6B / 1.7B 的離線語音辨識，支援規則 ITN。",
-      "Qwen3-ASR 0.6B / 1.7B によるオフライン音声認識（ルールベース ITN 対応）。",
-      "تعرّف على الكلام دون اتصال عبر Qwen3-ASR 0.6B / 1.7B مع ITN قائم على القواعد."
+      "Offline Qwen3-ASR 0.6B / 1.7B and fine-tuned Rumble 2 Flash speech recognition with rule-based ITN.",
+      "基于 Qwen3-ASR 0.6B / 1.7B 及 Rumble 2 Flash 微调版的离线语音识别，支持规则 ITN。",
+      "基於 Qwen3-ASR 0.6B / 1.7B 及 Rumble 2 Flash 微調版的離線語音辨識，支援規則 ITN。",
+      "Qwen3-ASR 0.6B / 1.7B およびファインチューン版 Rumble 2 Flash によるオフライン音声認識（ルールベース ITN 対応）。",
+      "تعرّف على الكلام دون اتصال عبر Qwen3-ASR 0.6B / 1.7B ونسخة Rumble 2 Flash المضبوطة مع ITN قائم على القواعد."
+    ),
+    releaseNotes: l(
+      "Added the Rumble 2 Flash fine-tuned model and its INT8 quantized variant (~2.3 GB / 628 MB).",
+      "新增 Rumble 2 Flash 微调模型及 INT8 量化版本（约 2.3 GB / 628 MB）。",
+      "新增 Rumble 2 Flash 微調模型及 INT8 量化版本（約 2.3 GB / 628 MB）。",
+      "Rumble 2 Flash ファインチューンモデルと INT8 量子化版（約 2.3 GB / 628 MB）を追加しました。",
+      "إضافة نموذج Rumble 2 Flash المضبوط ونسخته الكمّية INT8 (حوالي 2.3 GB / 628 MB)."
     ),
     author: "BiBi-Keyboard",
-    version: "1.0.0",
+    updateUrl: "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/qwen3_asr.bibi-asr.js",
+    version: "1.1.0",
     minApiVersion: 1,
     tags: ["local"],
     capabilities: ["batch", "local", "backup_candidate", "hotwords"],
@@ -238,6 +246,108 @@ var plugin = {
               fileName: "vocab.json",
               sizeBytes: 2776833,
               sha256: "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+            }
+          ]
+        },
+        {
+          id: "rumble-2-flash",
+          label: l(
+            "Qwen3-ASR Rumble 2 Flash (FP32) · ~2.3 GB",
+            "Qwen3-ASR Rumble 2 Flash 微调版（FP32，约 2.3 GB）",
+            "Qwen3-ASR Rumble 2 Flash 微調版（FP32，約 2.3 GB）",
+            "Qwen3-ASR Rumble 2 Flash ファインチューン版（FP32・約 2.3 GB）",
+            "Qwen3-ASR Rumble 2 Flash (نسخة مضبوطة، FP32، حوالي 2.3 GB)"
+          ),
+          subDir: "rumble-2-flash",
+          downloadUrl: "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-rumble-2-flash-2026-12-04.zip",
+          estimatedSizeMb: 2341,
+          files: [
+            {
+              slot: "convFrontend",
+              fileName: "conv_frontend.onnx",
+              sizeBytes: 44147300,
+              sha256: "4d705c520fc7cd77faed8443ca62adb342378b64582d342a89d60a8b9567b0cd"
+            },
+            {
+              slot: "encoder",
+              fileName: "encoder.onnx",
+              sizeBytes: 701623669,
+              sha256: "2b13f9deda3c3b2198003b994f02575a704b2eb58e90f51eda651388d2322f10"
+            },
+            {
+              slot: "decoder",
+              fileName: "decoder.onnx",
+              sizeBytes: 1697484895,
+              sha256: "894acbaabdb686a4908a0ac6210146ea8ee358946085ea42ffccc6d195925185"
+            },
+            {
+              slot: "merges",
+              fileName: "merges.txt",
+              sizeBytes: 1075910,
+              sha256: "ca57770275b525f8766ed68bf4b2d1d66b85adc41b06d8b5686cc3ca2b808aa9"
+            },
+            {
+              slot: "tokenizerConfig",
+              fileName: "tokenizer_config.json",
+              sizeBytes: 13640,
+              sha256: "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb"
+            },
+            {
+              slot: "vocab",
+              fileName: "vocab.json",
+              sizeBytes: 1961918,
+              sha256: "c5e356c0638515539c196bca5da724fcf35a91fceaf1a2204c2a7193adc21059"
+            }
+          ]
+        },
+        {
+          id: "rumble-2-flash-int8",
+          label: l(
+            "Qwen3-ASR Rumble 2 Flash (INT8) · ~628 MB",
+            "Qwen3-ASR Rumble 2 Flash 微调版（INT8，约 628 MB）",
+            "Qwen3-ASR Rumble 2 Flash 微調版（INT8，約 628 MB）",
+            "Qwen3-ASR Rumble 2 Flash ファインチューン版（INT8・約 628 MB）",
+            "Qwen3-ASR Rumble 2 Flash (نسخة مضبوطة، INT8، حوالي 628 MB)"
+          ),
+          subDir: "rumble-2-flash-int8",
+          downloadUrl: "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-rumble-2-flash-int8-2026-12-04.zip",
+          estimatedSizeMb: 628,
+          files: [
+            {
+              slot: "convFrontend",
+              fileName: "conv_frontend.onnx",
+              sizeBytes: 44147300,
+              sha256: "4d705c520fc7cd77faed8443ca62adb342378b64582d342a89d60a8b9567b0cd"
+            },
+            {
+              slot: "encoder",
+              fileName: "encoder.int8.onnx",
+              sizeBytes: 177181270,
+              sha256: "929b6873de1261ef9fa50a8c875fd0af44bb095d042ecb67c7d1db93c3254cae"
+            },
+            {
+              slot: "decoder",
+              fileName: "decoder.int8.onnx",
+              sizeBytes: 426401381,
+              sha256: "cce835bdd140e68fb1e7fdae13b54f39137c835545176418e9798cc60d7d1caa"
+            },
+            {
+              slot: "merges",
+              fileName: "merges.txt",
+              sizeBytes: 1075910,
+              sha256: "ca57770275b525f8766ed68bf4b2d1d66b85adc41b06d8b5686cc3ca2b808aa9"
+            },
+            {
+              slot: "tokenizerConfig",
+              fileName: "tokenizer_config.json",
+              sizeBytes: 13640,
+              sha256: "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb"
+            },
+            {
+              slot: "vocab",
+              fileName: "vocab.json",
+              sizeBytes: 1961918,
+              sha256: "c5e356c0638515539c196bca5da724fcf35a91fceaf1a2204c2a7193adc21059"
             }
           ]
         }

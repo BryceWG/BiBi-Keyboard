@@ -55,8 +55,16 @@ var plugin = {
       "X-ASR による中国語・英語オフラインストリーミング音声認識（リアルタイムプレビュー対応）。",
       "تعرّف على الكلام الصيني / الإنجليزي دون اتصال عبر X-ASR مع معاينة فورية."
     ),
+    releaseNotes: l(
+      "Added a lighter X-ASR INT8 quantized model (~162 MB) with significantly lower storage usage.",
+      "新增 X-ASR INT8 量化模型版本（约 162 MB），大幅减少存储占用。",
+      "新增 X-ASR INT8 量化模型版本（約 162 MB），大幅減少儲存空間佔用。",
+      "より軽量な X-ASR INT8 量子化モデル（約 162 MB）を追加し、ストレージ使用量を大幅に削減しました。",
+      "إضافة نسخة X-ASR INT8 الكمّية الأخف وزناً (حوالي 162 MB) لتقليل مساحة التخزين بشكل ملحوظ."
+    ),
     author: "BiBi-Keyboard",
-    version: "1.0.0",
+    updateUrl: "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/x_asr.bibi-asr.js",
+    version: "1.1.0",
     minApiVersion: 1,
     tags: ["local", "recommended", "streaming", "accurate"],
     capabilities: ["streaming", "local", "backup_candidate"],
@@ -111,6 +119,45 @@ var plugin = {
               fileName: "joiner-480ms.onnx",
               sizeBytes: 10260467,
               sha256: "03781c98165a2385024c9cecdd2b6b13310d81db23a62c7da420782c2915cf81"
+            }
+          ]
+        },
+        {
+          id: "x-asr-480ms-int8",
+          label: l(
+            "Zh+En INT8 (480 ms) · Approx. 162MB · Recommended: 4GB+ RAM",
+            "中英 INT8（480 ms）· 约 162MB · 建议 4GB+ 内存设备",
+            "中英 INT8（480 ms）· 約 162MB · 建議 4GB+ 記憶體裝置",
+            "中英 INT8（480 ms）· 約 162MB · メモリ4GB以上を推奨",
+            "صيني+إنجليزي INT8 (480 مللي ثانية) · حوالي 162MB · يُنصح بذاكرة RAM بسعة 4GB أو أكثر"
+          ),
+          subDir: "x-asr-480ms-int8",
+          downloadUrl: "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.zip",
+          estimatedSizeMb: 162,
+          files: [
+            {
+              slot: "tokens",
+              fileName: "tokens.txt",
+              sizeBytes: 58806,
+              sha256: "b818a60878b9aae978cbb8ad594acbd403d76d1af2e31ef4197c84e2dbdba27c"
+            },
+            {
+              slot: "encoder",
+              fileName: "encoder.int8.onnx",
+              sizeBytes: 155278641,
+              sha256: "908596dcc137a73b95be908ca55e88caa1b3dbbe8027c171615f4b0609c5eb1e"
+            },
+            {
+              slot: "decoder",
+              fileName: "decoder.onnx",
+              sizeBytes: 11309084,
+              sha256: "a1cbc9eac2d5e3fb6617a218c67ad6daaa7f4e0fd225f08b2c22ab0413c8c257"
+            },
+            {
+              slot: "joiner",
+              fileName: "joiner.int8.onnx",
+              sizeBytes: 2581422,
+              sha256: "aedb7fa697b2ab43f20499826fff7c997eea7d67db77be97769aeeeb726e63b3"
             }
           ]
         }
