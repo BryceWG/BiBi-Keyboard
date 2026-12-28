@@ -1,6 +1,6 @@
 <resources>
-    <!-- GigaAM 本機俄語 ASR -->
+    <!-- GigaAM 本機 ASR -->
     <string name="vendor_giga_am">GigaAM</string>
-    <string name="error_giga_am_model_missing">缺少 GigaAM v3 俄語模型檔案，請在 ASR 設定中下載或匯入。</string>
+    <string name="error_giga_am_model_missing">缺少 GigaAM 模型檔案，請在 ASR 設定中下載或匯入。</string>
     <string name="asr_vendor_tag_russian">俄語</string>
 </resources>

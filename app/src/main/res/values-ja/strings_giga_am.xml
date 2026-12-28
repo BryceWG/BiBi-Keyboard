@@ -1,6 +1,6 @@
 <resources>
-    <!-- GigaAM local Russian ASR -->
+    <!-- GigaAM local ASR -->
     <string name="vendor_giga_am">GigaAM</string>
-    <string name="error_giga_am_model_missing">GigaAM v3 ロシア語モデルがありません。ASR設定からダウンロードまたはインポートしてください。</string>
+    <string name="error_giga_am_model_missing">GigaAM モデルファイルがありません。ASR設定からダウンロードまたはインポートしてください。</string>
     <string name="asr_vendor_tag_russian">ロシア語</string>
 </resources>

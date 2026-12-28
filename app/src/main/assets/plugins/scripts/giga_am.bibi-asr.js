@@ -48,14 +48,21 @@ var plugin = {
       "GigaAM"
     ),
     description: l(
-      "Offline Russian GigaAM v3 speech recognition with punctuation.",
-      "基于 GigaAM v3 的离线俄语语音识别（含标点）。",
-      "基於 GigaAM v3 的離線俄語語音辨識（含標點）。",
-      "GigaAM v3 によるオフライン ロシア語音声認識（句読点付き）。",
-      "تعرّف على الكلام الروسي دون اتصال عبر GigaAM v3 مع الترقيم."
+      "Offline GigaAM speech recognition with punctuation: v3 Russian, and v4 Russian & English with capitalization.",
+      "基于 GigaAM 的离线语音识别（含标点）：v3 俄语，以及 v4 俄语与英语（含大小写）。",
+      "基於 GigaAM 的離線語音辨識（含標點）：v3 俄語，以及 v4 俄語與英語（含大小寫）。",
+      "GigaAM によるオフライン音声認識（句読点付き）：v3 ロシア語、および v4 ロシア語・英語（大文字対応）。",
+      "تعرّف على الكلام دون اتصال عبر GigaAM مع الترقيم: v3 للروسية، وv4 للروسية والإنجليزية مع الكتابة بالأحرف الكبيرة."
+    ),
+    releaseNotes: l(
+      "Added the GigaAM v4 Russian & English model (~236 MB) with punctuation and capitalization support.",
+      "新增 GigaAM v4 俄语与英语模型（约 236 MB），支持标点与大小写。",
+      "新增 GigaAM v4 俄語與英語模型（約 236 MB），支援標點與大小寫。",
+      "GigaAM v4 ロシア語・英語モデル（約 236 MB、句読点と大文字対応）を追加しました。",
+      "إضافة نموذج GigaAM v4 للروسية والإنجليزية (حوالي 236 MB) مع دعم الترقيم والكتابة بالأحرف الكبيرة."
     ),
     author: "BiBi-Keyboard",
-    version: "1.0.0",
+    version: "1.1.0",
     minApiVersion: 1,
     tags: ["local", "russian"],
     capabilities: ["batch", "local", "backup_candidate"],
@@ -156,14 +163,53 @@ var plugin = {
               sha256: "602ff7017a93311aad34df1437c8d7f49911353c13d6eae7a6ee7b041339465c"
             }
           ]
+        },
+        {
+          id: "giga-v4-ru-en",
+          label: l(
+            "GigaAM v4 Russian & English (punctuation) · ~236 MB",
+            "GigaAM v4 俄语与英语（含标点，约 236 MB）",
+            "GigaAM v4 俄語與英語（含標點，約 236 MB）",
+            "GigaAM v4 ロシア語・英語（句読点付き・約 236 MB）",
+            "GigaAM v4 للروسية والإنجليزية (مع الترقيم، حوالي 236 MB)"
+          ),
+          subDir: "giga-v4-ru-en",
+          downloadUrl: "https://github.com/BryceWG/BiBi-Keyboard/releases/download/models/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28.zip",
+          estimatedSizeMb: 236,
+          files: [
+            {
+              slot: "tokens",
+              fileName: "tokens.txt",
+              sizeBytes: 9982,
+              sha256: "4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923"
+            },
+            {
+              slot: "encoder",
+              fileName: "encoder.int8.onnx",
+              sizeBytes: 240077125,
+              sha256: "fb46dc31e87e4984dae9a2505dceb2cb9bf7b45dc12992dd09425dc0a773ce9d"
+            },
+            {
+              slot: "decoder",
+              fileName: "decoder.onnx",
+              sizeBytes: 4600143,
+              sha256: "af4b2b18119edd8886f7f1707e425fdf6d33b04fecee10694946c097b75073d2"
+            },
+            {
+              slot: "joiner",
+              fileName: "joiner.onnx",
+              sizeBytes: 2712927,
+              sha256: "5dd00da87105cefba92ee239a04d6e1fdb8b22c3e8240223aa435da732828aee"
+            }
+          ]
         }
       ],
       missingModelMessage: l(
-        "GigaAM v3 Russian model files are missing. Download or import them in settings.",
-        "缺少 GigaAM v3 俄语模型文件，请在设置中下载或导入。",
-        "缺少 GigaAM v3 俄語模型檔案，請在設定中下載或匯入。",
-        "GigaAM v3 ロシア語モデルファイルが見つかりません。設定でダウンロードまたはインポートしてください。",
-        "ملفات نموذج GigaAM v3 الروسي مفقودة. نزّلها أو استوردها من الإعدادات."
+        "GigaAM model files are missing. Download or import them in settings.",
+        "缺少 GigaAM 模型文件，请在设置中下载或导入。",
+        "缺少 GigaAM 模型檔案，請在設定中下載或匯入。",
+        "GigaAM モデルファイルが見つかりません。設定でダウンロードまたはインポートしてください。",
+        "ملفات نموذج GigaAM مفقودة. نزّلها أو استوردها من الإعدادات."
       )
     },
     configSchema: [
