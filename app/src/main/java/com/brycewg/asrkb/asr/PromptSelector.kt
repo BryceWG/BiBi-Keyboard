@@ -106,14 +106,17 @@ internal object PromptSelector {
                 inputContext?.takeIf { it.hasText() }?.let { context ->
                     put(
                         "inputContext",
-                        JSONObject()
-                            .put("beforeCursor", context.beforeCursor)
-                            .put("afterCursor", context.afterCursor)
-                            .apply {
-                                if (context.selectedText.isNotBlank()) {
-                                    put("selectedText", context.selectedText)
-                                }
+                        JSONObject().apply {
+                            if (context.beforeCursor.isNotBlank()) {
+                                put("beforeCursor", context.beforeCursor)
                             }
+                            if (context.afterCursor.isNotBlank()) {
+                                put("afterCursor", context.afterCursor)
+                            }
+                            if (context.selectedText.isNotBlank()) {
+                                put("selectedText", context.selectedText)
+                            }
+                        }
                     )
                 }
             }

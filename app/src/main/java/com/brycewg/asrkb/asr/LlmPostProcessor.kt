@@ -1924,16 +1924,31 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
         }
         val userInputPrefix = prefs.getLocalizedString(R.string.llm_prompt_user_input_prefix)
         val userContent = if (contextForPrompt != null) {
-            buildString {
-                append(
-                    prefs.getLocalizedString(
-                        R.string.llm_prompt_input_context_content,
-                        contextForPrompt.beforeCursor,
-                        contextForPrompt.afterCursor
+            val contextBlock = buildString {
+                append(prefs.getLocalizedString(R.string.llm_prompt_input_context_header))
+                var hasContextSection = false
+                if (contextForPrompt.beforeCursor.isNotBlank()) {
+                    append("\n")
+                    append(
+                        prefs.getLocalizedString(
+                            R.string.llm_prompt_input_context_before,
+                            contextForPrompt.beforeCursor
+                        )
                     )
-                )
+                    hasContextSection = true
+                }
+                if (contextForPrompt.afterCursor.isNotBlank()) {
+                    append(if (hasContextSection) "\n\n" else "\n")
+                    append(
+                        prefs.getLocalizedString(
+                            R.string.llm_prompt_input_context_after,
+                            contextForPrompt.afterCursor
+                        )
+                    )
+                    hasContextSection = true
+                }
                 if (contextForPrompt.selectedText.isNotBlank()) {
-                    append("\n\n")
+                    append(if (hasContextSection) "\n\n" else "\n")
                     append(
                         prefs.getLocalizedString(
                             R.string.llm_prompt_input_context_selected,
@@ -1941,10 +1956,8 @@ class LlmPostProcessor(private val client: OkHttpClient? = null) {
                         )
                     )
                 }
-                append("\n\n")
-                append(userInputPrefix)
-                append(input)
             }
+            "$contextBlock\n\n$userInputPrefix$input"
         } else {
             "$userInputPrefix$input"
         }
