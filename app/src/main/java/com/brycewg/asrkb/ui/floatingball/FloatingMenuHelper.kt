@@ -143,7 +143,7 @@ class FloatingMenuHelper(rawContext: Context, private val windowManager: WindowM
     )
 
     private fun performRadialAction(root: View, item: MenuItem, onComplete: () -> Unit) {
-        val runAction = {
+        val runAction: () -> Unit = {
             try {
                 item.onClick()
             } catch (e: Throwable) {

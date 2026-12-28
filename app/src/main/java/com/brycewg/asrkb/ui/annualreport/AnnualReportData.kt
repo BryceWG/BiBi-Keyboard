@@ -174,7 +174,7 @@ object AnnualReportDataBuilder {
         val isHistoryTruncated: Boolean
 
         if (useYearAggPrimary) {
-            val agg = yearAgg!!
+            val agg = yearAgg
             detailSessions = agg.sessions
             detailChars = agg.chars
             detailAudioMs = agg.audioMs
@@ -192,7 +192,7 @@ object AnnualReportDataBuilder {
         } else {
             val fallbackToAgg = yearAgg != null && samples.size.toLong() < yearAgg.sessions
             if (fallbackToAgg) {
-                val agg = yearAgg!!
+                val agg = yearAgg
                 detailSessions = agg.sessions
                 detailChars = agg.chars
                 detailAudioMs = agg.audioMs

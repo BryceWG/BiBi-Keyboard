@@ -618,7 +618,7 @@ internal class PluginWsConnection(
     val listener: WebSocketListener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             if (terminated.get()) {
-                runCatching { webSocket.cancel() }
+                runCatching { webSocket.cancel() }.let { }
                 return
             }
             val readyNow = synchronized(lock) {
@@ -695,7 +695,7 @@ internal class PluginWsConnection(
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            runCatching { webSocket.close(code, reason) }
+            runCatching { webSocket.close(code, reason) }.let { }
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -808,7 +808,7 @@ internal class PluginWsConnection(
         } ?: return
         val closed = runCatching { ws.close(resolvedCode, safeReason) }.getOrDefault(false)
         if (!closed) {
-            runCatching { ws.cancel() }
+            runCatching { ws.cancel() }.let { }
         }
     }
 
@@ -867,7 +867,7 @@ internal class PluginWsConnection(
         val logReason = snapshot.logReason
         if (ws != null) {
             connectionTracker.untrack(ws)
-            runCatching { ws.cancel() }
+            runCatching { ws.cancel() }.let { }
         }
         onTerminated(this)
         if (wasRemoteTerminated) {

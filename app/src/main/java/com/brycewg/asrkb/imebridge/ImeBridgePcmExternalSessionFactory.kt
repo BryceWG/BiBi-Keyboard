@@ -114,7 +114,7 @@ private class BackfilledBridgePcmSession(
         val beginResult = backfill.beginSession(bridgeSessionId)
         if (!beginResult.isSuccess) {
             lifecycle.endBeforeRecording()
-            runCatching { pushPcmSession.cancel() }
+            runCatching { pushPcmSession.cancel() }.let { }
             throw ImeBridgePcmBeginFailedException(beginResult)
         }
         lifecycle.markRecording()

@@ -198,7 +198,12 @@ internal class AsrHistoryRerunCoordinator(
         } finally {
             val running = engine
             if (running != null) {
-                (running as? CancelableAsrEngine)?.cancel() ?: runCatching { running.stop() }
+                val cancelable = running as? CancelableAsrEngine
+                if (cancelable != null) {
+                    cancelable.cancel()
+                } else {
+                    runCatching { running.stop() }.let { }
+                }
             }
             if (!currentCoroutineContext().isActive) finalText.cancel()
         }

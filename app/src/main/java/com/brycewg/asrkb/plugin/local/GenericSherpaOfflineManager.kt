@@ -300,27 +300,27 @@ internal class GenericSherpaOfflineManager(
         val boxed = boxType(targetType)
         return when {
             boxed.isInstance(value) -> value
-            boxed == java.lang.Float::class.java && value is Number -> value.toFloat()
-            boxed == java.lang.Double::class.java && value is Number -> value.toDouble()
-            boxed == java.lang.Integer::class.java && value is Number -> value.toInt()
-            boxed == java.lang.Long::class.java && value is Number -> value.toLong()
-            boxed == java.lang.Short::class.java && value is Number -> value.toShort()
-            boxed == java.lang.Byte::class.java && value is Number -> value.toByte()
-            boxed == java.lang.Boolean::class.java && value is Number -> value.toDouble() != 0.0
-            boxed == java.lang.String::class.java -> value.toString()
+            boxed == Float::class.javaObjectType && value is Number -> value.toFloat()
+            boxed == Double::class.javaObjectType && value is Number -> value.toDouble()
+            boxed == Int::class.javaObjectType && value is Number -> value.toInt()
+            boxed == Long::class.javaObjectType && value is Number -> value.toLong()
+            boxed == Short::class.javaObjectType && value is Number -> value.toShort()
+            boxed == Byte::class.javaObjectType && value is Number -> value.toByte()
+            boxed == Boolean::class.javaObjectType && value is Number -> value.toDouble() != 0.0
+            boxed == String::class.java -> value.toString()
             else -> value
         }
     }
 
     private fun boxType(type: Class<*>): Class<*> = when (type) {
-        Boolean::class.javaPrimitiveType -> java.lang.Boolean::class.java
-        Byte::class.javaPrimitiveType -> java.lang.Byte::class.java
-        Char::class.javaPrimitiveType -> java.lang.Character::class.java
-        Double::class.javaPrimitiveType -> java.lang.Double::class.java
-        Float::class.javaPrimitiveType -> java.lang.Float::class.java
-        Int::class.javaPrimitiveType -> java.lang.Integer::class.java
-        Long::class.javaPrimitiveType -> java.lang.Long::class.java
-        Short::class.javaPrimitiveType -> java.lang.Short::class.java
+        Boolean::class.javaPrimitiveType -> Boolean::class.javaObjectType
+        Byte::class.javaPrimitiveType -> Byte::class.javaObjectType
+        Char::class.javaPrimitiveType -> Char::class.javaObjectType
+        Double::class.javaPrimitiveType -> Double::class.javaObjectType
+        Float::class.javaPrimitiveType -> Float::class.javaObjectType
+        Int::class.javaPrimitiveType -> Int::class.javaObjectType
+        Long::class.javaPrimitiveType -> Long::class.javaObjectType
+        Short::class.javaPrimitiveType -> Short::class.javaObjectType
         else -> type
     }
 

@@ -131,7 +131,7 @@ class AsrHistoryAudioStore(context: Context) {
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to archive audio", e)
-            runCatching { File(directory, "$recordId.tmp").delete() }
+            runCatching { File(directory, "$recordId.tmp").delete() }.let { }
             false
         }
     }
@@ -162,7 +162,7 @@ class AsrHistoryAudioStore(context: Context) {
             target
         } catch (e: Exception) {
             Log.e(TAG, "Failed to archive audio from file", e)
-            runCatching { File(directory, "$recordId.tmp").delete() }
+            runCatching { File(directory, "$recordId.tmp").delete() }.let { }
             null
         }
     }

@@ -142,7 +142,7 @@ internal class ImeBridgePcmSessionController(
         } catch (t: Throwable) {
             val failedSummary = active?.summary
             active = null
-            runCatching { session.cancel() }
+            runCatching { session.cancel() }.let { }
             result(
                 ImeBridgePcmContract.RESULT_SESSION_UNAVAILABLE,
                 t.message ?: ImeBridgePcmContract.messageForCode(ImeBridgePcmContract.RESULT_SESSION_UNAVAILABLE)
@@ -189,7 +189,7 @@ internal class ImeBridgePcmSessionController(
             }
         } catch (t: Throwable) {
             active = null
-            runCatching { current.session.cancel() }
+            runCatching { current.session.cancel() }.let { }
             result(
                 ImeBridgePcmContract.RESULT_UNSUPPORTED,
                 t.message ?: ImeBridgePcmContract.messageForCode(ImeBridgePcmContract.RESULT_UNSUPPORTED)
@@ -228,7 +228,7 @@ internal class ImeBridgePcmSessionController(
         // Finishing 会话仍在等待 ASR final/error/timeout，不能把正常解绑当成取消。
         if (current.state == ActiveState.Finishing) return
         active = null
-        runCatching { current.session.cancel() }
+        runCatching { current.session.cancel() }.let { }
     }
 
     @Synchronized
