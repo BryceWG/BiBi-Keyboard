@@ -63,8 +63,7 @@ var plugin = {
       "إضافة نسخة X-ASR INT8 الكمّية الأخف وزناً (حوالي 162 MB) لتقليل مساحة التخزين بشكل ملحوظ."
     ),
     author: "BiBi-Keyboard",
-    updateUrl: "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/x_asr.bibi-asr.js",
-    version: "1.1.0",
+    version: "1.1.1",
     minApiVersion: 1,
     tags: ["local", "recommended", "streaming", "accurate"],
     capabilities: ["streaming", "local", "backup_candidate"],

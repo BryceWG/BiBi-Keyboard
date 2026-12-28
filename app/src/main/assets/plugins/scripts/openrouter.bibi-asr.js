@@ -150,8 +150,7 @@ var plugin = {
       "OpenRouter Alpha Realtime によるリアルタイムストリーミング認識（デフォルトは inworld/inworld-stt-1.5-realtime など）を追加しました。",
       "إضافة التعرّف الفوري عبر OpenRouter Alpha Realtime (بما في ذلك inworld/inworld-stt-1.5-realtime افتراضياً وطرازات فورية أخرى)."
     ),
-    updateUrl: "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/openrouter.bibi-asr.js",
-    version: "1.1.0",
+    version: "1.1.1",
     minApiVersion: 1,
     tags: ["online", "streaming", "non_streaming", "custom"],
     capabilities: ["batch", "streaming", "backup_candidate"],

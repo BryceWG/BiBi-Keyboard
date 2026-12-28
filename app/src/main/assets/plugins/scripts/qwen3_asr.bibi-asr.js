@@ -62,8 +62,7 @@ var plugin = {
       "إضافة نموذج Rumble 2 Flash المضبوط ونسخته الكمّية INT8 (حوالي 2.3 GB / 628 MB)."
     ),
     author: "BiBi-Keyboard",
-    updateUrl: "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/qwen3_asr.bibi-asr.js",
-    version: "1.1.0",
+    version: "1.1.1",
     minApiVersion: 1,
     tags: ["local"],
     capabilities: ["batch", "local", "backup_candidate", "hotwords"],

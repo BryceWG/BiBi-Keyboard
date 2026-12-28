@@ -3600,9 +3600,9 @@
     },
     {
       "id": "openrouter",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/openrouter.bibi-asr.js",
-      "sha256": "4135922526d8d33a210810d6406c2e29e03a54b86becced89237172c63124f96",
+      "sha256": "e85ae2f53e70d3844a30ab050248fcd6f3701ec1c15d215c498a45a23ea0f73d",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -3818,8 +3818,7 @@
           "non_streaming",
           "custom"
         ],
-        "updateUrl": "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/openrouter.bibi-asr.js",
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/openrouter.webp"
@@ -4161,9 +4160,9 @@
     },
     {
       "id": "qwen3_asr",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/qwen3_asr.bibi-asr.js",
-      "sha256": "09b2855c51faed211bea4329b83f278e5a68b488483cadad086216b750cca87f",
+      "sha256": "e89a7338443a60482a4b3340f5d277405bd607976c4efe50c8283bad883b3594",
       "manifest": {
         "allowedDomains": [],
         "author": "BiBi-Keyboard",
@@ -4654,8 +4653,7 @@
         "tags": [
           "local"
         ],
-        "updateUrl": "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/qwen3_asr.bibi-asr.js",
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/qwen.webp"
@@ -7041,9 +7039,9 @@
     },
     {
       "id": "x_asr",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/x_asr.bibi-asr.js",
-      "sha256": "6e57ba0ab76e8bcdd8912f539db9cb0d7e07fe79691d482bf687b79f566dee85",
+      "sha256": "cf87df9a9f05c3d0d76fa96ff186ff7828522f3c30738b391fbaff1ab7aad296",
       "manifest": {
         "allowedDomains": [],
         "author": "BiBi-Keyboard",
@@ -7301,8 +7299,7 @@
           "streaming",
           "accurate"
         ],
-        "updateUrl": "https://brycewg.github.io/BiBi-Keyboard-Plugins/plugins/x_asr.bibi-asr.js",
-        "version": "1.1.0"
+        "version": "1.1.1"
       }
     },
     {
