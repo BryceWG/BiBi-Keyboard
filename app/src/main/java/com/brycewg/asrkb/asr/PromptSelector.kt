@@ -226,6 +226,23 @@ internal object PromptSelector {
                     candidate = null
                 )
             }
+            val minConfidence = prefs.jevConfidenceThreshold.toDouble()
+            if (minConfidence > 0.0 &&
+                result.matchProbability != null &&
+                result.matchProbability < minConfidence
+            ) {
+                return PromptSelectionOutcome(
+                    status = PromptSelectionStatus.failure(
+                        reason = PromptSelectionFailReason.LOW_CONFIDENCE,
+                        requestSent = result.requestSent,
+                        vendorId = result.vendorId,
+                        model = result.model,
+                        elapsedMs = result.elapsedMs
+                    ),
+                    candidate = null,
+                    matchProbability = result.matchProbability
+                )
+            }
             val status = if (matched.skipsPolish) {
                 PromptSelectionStatus.skippedPolishSuccess(
                     vendorId = result.vendorId,

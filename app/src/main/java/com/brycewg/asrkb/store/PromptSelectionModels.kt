@@ -165,6 +165,7 @@ enum class PromptSelectionFailReason(val code: String) {
     TIMEOUT("timeout"),
     REQUEST_FAILED("request_failed"),
     INVALID_OUTPUT("invalid_output"),
+    LOW_CONFIDENCE("low_confidence"),
     CANCELLED("cancelled");
 
     companion object {

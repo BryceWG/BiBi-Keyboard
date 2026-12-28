@@ -570,6 +570,16 @@ object SettingsSearchIndex {
             "selector model",
             "选择模型"
         )
+        add(
+            DeclarativeEntry(
+                titleRes = R.string.label_prompt_selection_jev_threshold,
+                screenTitleRes = screen,
+                route = route,
+                sectionTitleRes = R.string.section_prompt_selection_model,
+                keywords = listOf("threshold", "confidence", "jev", "阈值", "置信度", "决策模型"),
+                targetEntryId = "prompt_selection_jev_threshold"
+            )
+        )
     }
 
     private fun MutableList<DeclarativeEntry>.addOtherEntries() {

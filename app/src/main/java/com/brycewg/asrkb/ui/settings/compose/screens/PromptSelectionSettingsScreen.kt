@@ -36,6 +36,7 @@ import com.brycewg.asrkb.ui.settings.compose.components.settingsFeatureExplainer
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import com.brycewg.asrkb.ui.settings.compose.model.SettingsEntry
+import java.util.Locale
 
 @Composable
 fun PromptSelectionSettingsScreen(
@@ -126,7 +127,13 @@ fun PromptSelectionSettingsScreen(
 
             item("prompt_selection_model") {
                 val unavailableNotice = state.modelSummary?.let { !it.available } == true
-                val itemCount = 2 + if (unavailableNotice) 1 else 0
+                val showThreshold = state.isDecisionModelSelected
+                val thresholdIndex = if (showThreshold) 1 else null
+                val helperIndex = if (showThreshold) 2 else null
+                val afterThresholdIndex = if (showThreshold) 3 else 1
+                val unavailableIndex = if (unavailableNotice) afterThresholdIndex else null
+                val previewIndex = afterThresholdIndex + if (unavailableNotice) 1 else 0
+                val itemCount = previewIndex + 1
                 AiSection(uiMode = uiMode, titleRes = R.string.section_prompt_selection_model) {
                     AiValuePreference(
                         titleRes = R.string.label_prompt_selection_model,
@@ -154,11 +161,47 @@ fun PromptSelectionSettingsScreen(
                             )
                         }
                     )
-                    if (unavailableNotice) {
+                    if (thresholdIndex != null) {
+                        AiSliderPreference(
+                            titleRes = R.string.label_prompt_selection_jev_threshold,
+                            valueLabel = { raw ->
+                                val normalized = Prefs.normalizeJevConfidenceThreshold(raw)
+                                if (normalized <= 0f) {
+                                    context.getString(R.string.prompt_selection_jev_threshold_off)
+                                } else {
+                                    String.format(Locale.US, "%.2f", normalized)
+                                }
+                            },
+                            value = state.decisionConfidenceThreshold,
+                            valueRange = Prefs.JEV_CONFIDENCE_THRESHOLD_MIN..Prefs.JEV_CONFIDENCE_THRESHOLD_MAX,
+                            steps = 19,
+                            uiMode = uiMode,
+                            showKeyPoints = false,
+                            keyPoints = listOf(0f, 0.25f, 0.5f, 0.75f, 1f),
+                            magnetThreshold = 0f,
+                            startLabel = "0.00",
+                            endLabel = "1.00",
+                            highlightId = "prompt_selection_jev_threshold",
+                            index = thresholdIndex,
+                            count = itemCount,
+                            onValueChange = { threshold ->
+                                viewModel.setDecisionConfidenceThreshold(prefs, threshold)
+                            }
+                        )
+                    }
+                    if (helperIndex != null) {
+                        AiBodyText(
+                            uiMode = uiMode,
+                            textRes = R.string.helper_prompt_selection_jev_threshold,
+                            index = helperIndex,
+                            count = itemCount
+                        )
+                    }
+                    if (unavailableNotice && unavailableIndex != null) {
                         AiBodyText(
                             uiMode = uiMode,
                             textRes = R.string.prompt_selection_model_unavailable,
-                            index = 1,
+                            index = unavailableIndex,
                             count = itemCount
                         )
                     }
@@ -169,7 +212,7 @@ fun PromptSelectionSettingsScreen(
                             summaryRes = R.string.summary_prompt_selection_preview,
                             onClick = onOpenPreview
                         ),
-                        index = itemCount - 1,
+                        index = previewIndex,
                         count = itemCount
                     )
                 }

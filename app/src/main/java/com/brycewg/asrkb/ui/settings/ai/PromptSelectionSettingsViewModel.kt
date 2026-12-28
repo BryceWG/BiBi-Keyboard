@@ -2,6 +2,7 @@ package com.brycewg.asrkb.ui.settings.ai
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
+import com.brycewg.asrkb.asr.LlmVendor
 import com.brycewg.asrkb.store.LlmCustomProviderOption
 import com.brycewg.asrkb.store.LlmFeatureModelRef
 import com.brycewg.asrkb.store.LlmModelConfigResolver
@@ -45,6 +46,8 @@ class PromptSelectionSettingsViewModel : ViewModel() {
         val resolvedCount: Int = 0,
         val candidatesValid: Boolean = false,
         val modelSummary: PromptSelectorModelSummary? = null,
+        val isDecisionModelSelected: Boolean = false,
+        val decisionConfidenceThreshold: Float = Prefs.DEFAULT_JEV_CONFIDENCE_THRESHOLD,
         val vendorOptions: List<LlmVendorOption> = emptyList(),
         val customOptions: List<LlmCustomProviderOption> = emptyList()
     ) {
@@ -86,6 +89,7 @@ class PromptSelectionSettingsViewModel : ViewModel() {
                     )
                 )
             }
+            val modelRef = prefs.promptSelectorModelRef
             _uiState.value = UiState(
                 enabled = prefs.promptAutoSelectEnabled,
                 candidates = rows,
@@ -96,7 +100,10 @@ class PromptSelectionSettingsViewModel : ViewModel() {
                     .map { it.displayTitle },
                 resolvedCount = state.resolved.size,
                 candidatesValid = state.candidatesValid,
-                modelSummary = LlmModelConfigResolver.summarize(prefs, prefs.promptSelectorModelRef),
+                modelSummary = LlmModelConfigResolver.summarize(prefs, modelRef),
+                isDecisionModelSelected = modelRef is LlmFeatureModelRef.Builtin &&
+                    modelRef.vendorId == LlmVendor.TYPESAFE.id,
+                decisionConfidenceThreshold = prefs.jevConfidenceThreshold,
                 vendorOptions = LlmModelConfigResolver.builtinVendorOptions(prefs),
                 customOptions = LlmModelConfigResolver.customProviderOptions(prefs)
             )
@@ -150,6 +157,15 @@ class PromptSelectionSettingsViewModel : ViewModel() {
             refresh(prefs)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update prompt selector model", e)
+        }
+    }
+
+    fun setDecisionConfidenceThreshold(prefs: Prefs, threshold: Float) {
+        try {
+            prefs.jevConfidenceThreshold = threshold
+            refresh(prefs)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to update decision confidence threshold", e)
         }
     }
 

@@ -84,6 +84,7 @@ import com.brycewg.asrkb.store.AsrHistoryTimingInterval
 import com.brycewg.asrkb.store.AsrHistoryTimingOrigin
 import com.brycewg.asrkb.store.AsrHistoryTimingStage
 import com.brycewg.asrkb.store.AsrHistoryTimingTrace
+import com.brycewg.asrkb.store.PromptSelectionFailReason
 import com.brycewg.asrkb.ui.AsrVendorUi
 import com.brycewg.asrkb.ui.history.AsrHistoryFailDisplay
 import com.brycewg.asrkb.ui.history.AsrHistoryRerunErrorMessages
@@ -960,6 +961,9 @@ private fun promptSelectionPart(record: AsrHistoryStore.AsrHistoryRecord): Strin
             R.string.history_prompt_selection_auto,
             selection.usedPresetTitle.orEmpty()
         )
+
+        !selection.ok && selection.failReasonEnum == PromptSelectionFailReason.LOW_CONFIDENCE ->
+            stringResource(R.string.history_prompt_selection_low_confidence)
 
         else -> stringResource(R.string.history_prompt_selection_failed)
     }

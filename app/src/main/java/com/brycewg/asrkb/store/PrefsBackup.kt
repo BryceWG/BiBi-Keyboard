@@ -239,6 +239,7 @@ internal object PrefsBackup {
         o.put(KEY_LLM_REQUEST_MODES, llmRequestModesJson)
         o.put(KEY_JEV_TYPESAFE_API_KEY, jevTypesafeApiKey)
         o.put(KEY_JEV_PROVIDER, jevClassifierProvider.id)
+        o.put(KEY_JEV_CONFIDENCE_THRESHOLD, jevConfidenceThreshold.toDouble())
         o.put(KEY_JEV_GEMINI_API_KEY, jevGeminiApiKey)
         o.put(KEY_JEV_GEMINI_MODEL, jevGeminiModel)
         o.put(KEY_JEV_LIQUID_API_KEY, jevLiquidApiKey)
@@ -713,6 +714,9 @@ internal object PrefsBackup {
         optString(KEY_JEV_PROVIDER)?.let { providerId ->
             JevClassifierProvider.fromId(providerId)?.let { jevClassifierProvider = it }
         }
+        o.optDouble(KEY_JEV_CONFIDENCE_THRESHOLD, Double.NaN)
+            .takeIf { it.isFinite() }
+            ?.let { jevConfidenceThreshold = it.toFloat() }
         optString(KEY_JEV_GEMINI_API_KEY)?.let { jevGeminiApiKey = it }
         optString(KEY_JEV_GEMINI_MODEL)?.let { jevGeminiModel = it }
         optString(KEY_JEV_LIQUID_API_KEY)?.let { jevLiquidApiKey = it }

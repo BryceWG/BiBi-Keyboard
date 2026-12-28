@@ -270,7 +270,10 @@ internal class JevClassifier(
             val probability = answer.optJSONObject("probabilities")
                 ?.takeIf { it.has(choice) }
                 ?.optDouble(choice, Double.NaN)
-                ?.takeUnless { it.isNaN() }
+                ?.takeIf { it.isFinite() && it in 0.0..1.0 }
+                ?: answer.takeIf { it.has("confidence") }
+                    ?.optDouble("confidence", Double.NaN)
+                    ?.takeIf { it.isFinite() && it in 0.0..1.0 }
             choice to probability
         }.getOrNull()
     }

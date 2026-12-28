@@ -133,6 +133,7 @@ internal const val KEY_PROMPT_SELECT_CANDIDATE_IDS = "prompt_select_candidate_id
 internal const val KEY_PROMPT_SELECTOR_MODEL = "prompt_selector_model"
 internal const val KEY_JEV_TYPESAFE_API_KEY = "jev_typesafe_api_key"
 internal const val KEY_JEV_PROVIDER = "jev_provider"
+internal const val KEY_JEV_CONFIDENCE_THRESHOLD = "jev_confidence_threshold"
 internal const val KEY_JEV_GEMINI_API_KEY = "jev_gemini_api_key"
 internal const val KEY_JEV_GEMINI_MODEL = "jev_gemini_model"
 internal const val KEY_JEV_LIQUID_API_KEY = "jev_liquid_api_key"

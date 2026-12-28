@@ -1237,6 +1237,14 @@ class Prefs(context: Context) {
             ?: JevClassifierProvider.TYPESAFE
         set(value) = sp.edit { putString(KEY_JEV_PROVIDER, value.id) }
 
+    var jevConfidenceThreshold: Float
+        get() = normalizeJevConfidenceThreshold(
+            sp.getFloat(KEY_JEV_CONFIDENCE_THRESHOLD, DEFAULT_JEV_CONFIDENCE_THRESHOLD)
+        )
+        set(value) = sp.edit {
+            putFloat(KEY_JEV_CONFIDENCE_THRESHOLD, normalizeJevConfidenceThreshold(value))
+        }
+
     var jevGeminiApiKey: String by stringPref(KEY_JEV_GEMINI_API_KEY)
 
     var jevGeminiModel: String by stringPref(KEY_JEV_GEMINI_MODEL)
@@ -2246,6 +2254,18 @@ class Prefs(context: Context) {
         const val DEFAULT_REMOTE_ASR_PORT = 16482
         const val REMOTE_ASR_PORT_MIN = 1024
         const val REMOTE_ASR_PORT_MAX = 65535
+
+        const val JEV_CONFIDENCE_THRESHOLD_MIN = 0.0f
+        const val JEV_CONFIDENCE_THRESHOLD_MAX = 1.0f
+        const val JEV_CONFIDENCE_THRESHOLD_STEP = 0.05f
+        const val DEFAULT_JEV_CONFIDENCE_THRESHOLD = 0.5f
+
+        fun normalizeJevConfidenceThreshold(value: Float): Float {
+            if (!value.isFinite()) return DEFAULT_JEV_CONFIDENCE_THRESHOLD
+            val clamped = value.coerceIn(JEV_CONFIDENCE_THRESHOLD_MIN, JEV_CONFIDENCE_THRESHOLD_MAX)
+            return (kotlin.math.round(clamped * 20f) / 20f)
+                .coerceIn(JEV_CONFIDENCE_THRESHOLD_MIN, JEV_CONFIDENCE_THRESHOLD_MAX)
+        }
 
         // 输入/点击触觉反馈等级（兼容旧开关）
         const val HAPTIC_FEEDBACK_LEVEL_OFF = 0
