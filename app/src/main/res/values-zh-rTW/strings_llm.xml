@@ -391,7 +391,7 @@
     <string name="action_add_custom_app">新增桌面端軟體識別碼</string>
     <string name="dialog_add_custom_app_title">新增桌面端軟體識別碼</string>
     <string name="label_app_id">應用程式 ID / 套件名稱</string>
-    <string name="hint_app_id">例如 com.apple.Notes 或 com.microsoft.VSCode</string>
+    <string name="hint_app_id">例如 Code.exe 或 com.apple.Notes</string>
     <string name="label_app_display_name">顯示名稱（選填）</string>
     <string name="toast_app_id_required">請輸入應用程式 ID</string>
     <string name="btn_add_custom_app">新增</string>

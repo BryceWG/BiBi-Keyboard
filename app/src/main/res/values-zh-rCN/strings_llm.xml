@@ -396,7 +396,7 @@
     <string name="action_add_custom_app">添加桌面端软件标识</string>
     <string name="dialog_add_custom_app_title">添加桌面端软件标识</string>
     <string name="label_app_id">应用 ID / 包名</string>
-    <string name="hint_app_id">例如 com.apple.Notes 或 com.microsoft.VSCode</string>
+    <string name="hint_app_id">例如 Code.exe 或 com.apple.Notes</string>
     <string name="label_app_display_name">显示名称（可选）</string>
     <string name="toast_app_id_required">请输入应用 ID</string>
     <string name="btn_add_custom_app">添加</string>

@@ -392,7 +392,7 @@ grape
     <string name="action_add_custom_app">Add desktop app ID</string>
     <string name="dialog_add_custom_app_title">Add desktop app ID</string>
     <string name="label_app_id">App ID / package name</string>
-    <string name="hint_app_id">e.g. com.apple.Notes or com.microsoft.VSCode</string>
+    <string name="hint_app_id">e.g. Code.exe or com.apple.Notes</string>
     <string name="label_app_display_name">Display name (optional)</string>
     <string name="toast_app_id_required">Please enter an app ID</string>
     <string name="btn_add_custom_app">Add</string>

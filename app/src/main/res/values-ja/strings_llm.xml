@@ -392,7 +392,7 @@ ASR由来の生テキストを校正・整文してください。
     <string name="action_add_custom_app">デスクトップアプリIDを追加</string>
     <string name="dialog_add_custom_app_title">デスクトップアプリIDを追加</string>
     <string name="label_app_id">アプリ ID / パッケージ名</string>
-    <string name="hint_app_id">例：com.apple.Notes または com.microsoft.VSCode</string>
+    <string name="hint_app_id">例：Code.exe または com.apple.Notes</string>
     <string name="label_app_display_name">表示名（任意）</string>
     <string name="toast_app_id_required">アプリ ID を入力してください</string>
     <string name="btn_add_custom_app">追加</string>
