@@ -242,42 +242,102 @@ class UpdateChecker(private val context: Context) {
     /**
      * 标准化版本号字符串
      *
-     * 移除前缀 v/V 和非数字点字符，仅保留主次修订号
+     * 保留主次修订号与可选预发布后缀（如 "5.0.0"、"5.0.0-beta.1"），
+     * 移除前缀 v/V 与构建元数据（+...）。
      *
      * @param v 原始版本号
-     * @return 标准化后的版本号（如 "3.1.7"）
+     * @return 标准化后的版本号
      */
     private fun normalizeVersion(v: String): String {
         if (v.isBlank()) return ""
 
-        return v.trim()
+        val cleaned = v.trim()
             .removePrefix("v")
             .removePrefix("V")
+            .substringBefore('+')
+            .trim()
+        val dashIndex = cleaned.indexOf('-')
+        val rawCore = if (dashIndex >= 0) cleaned.substring(0, dashIndex) else cleaned
+        val rawPre = if (dashIndex >= 0) cleaned.substring(dashIndex + 1) else ""
+
+        val core = rawCore
             .replace(Regex("[^0-9.]"), "")
-            .trim('.')
+            .split(".")
+            .filter { it.isNotEmpty() }
+            .joinToString(".")
+        if (core.isEmpty()) return ""
+
+        val pre = rawPre
+            .replace(Regex("[^0-9A-Za-z.-]"), "")
+            .trim('.', '-')
+        return if (pre.isEmpty()) core else "$core-$pre"
     }
 
     /**
-     * 比较两个版本号
+     * 按 SemVer 预发布规则比较两个版本号
+     *
+     * 核心版本号相同时，正式版高于预发布版（如 5.0.0 > 5.0.0-rc.1 > 5.0.0-beta.2 > 5.0.0-beta.1）。
      *
      * @param version1 版本号1
      * @param version2 版本号2
      * @return 大于0表示version1更新，小于0表示version2更新，等于0表示相同
      */
     private fun compareVersions(version1: String, version2: String): Int {
-        val v1Parts = version1.split(".").mapNotNull { it.toIntOrNull() }
-        val v2Parts = version2.split(".").mapNotNull { it.toIntOrNull() }
+        val parsed1 = parseVersion(version1)
+        val parsed2 = parseVersion(version2)
 
-        val maxLength = maxOf(v1Parts.size, v2Parts.size)
-        for (i in 0 until maxLength) {
-            val v1 = v1Parts.getOrNull(i) ?: 0
-            val v2 = v2Parts.getOrNull(i) ?: 0
+        val maxCoreLength = maxOf(parsed1.core.size, parsed2.core.size)
+        for (i in 0 until maxCoreLength) {
+            val v1 = parsed1.core.getOrNull(i) ?: 0
+            val v2 = parsed2.core.getOrNull(i) ?: 0
             if (v1 != v2) {
                 return v1.compareTo(v2)
             }
         }
-        return 0
+
+        val pre1 = parsed1.preRelease
+        val pre2 = parsed2.preRelease
+        if (pre1.isEmpty() && pre2.isEmpty()) return 0
+        if (pre1.isEmpty()) return 1
+        if (pre2.isEmpty()) return -1
+
+        val minPreLength = minOf(pre1.size, pre2.size)
+        for (i in 0 until minPreLength) {
+            val tokenCmp = comparePreReleaseToken(pre1[i], pre2[i])
+            if (tokenCmp != 0) return tokenCmp
+        }
+        return pre1.size.compareTo(pre2.size)
     }
+
+    private fun parseVersion(version: String): ParsedVersion {
+        val normalized = normalizeVersion(version)
+        val dashIndex = normalized.indexOf('-')
+        val corePart = if (dashIndex >= 0) normalized.substring(0, dashIndex) else normalized
+        val prePart = if (dashIndex >= 0) normalized.substring(dashIndex + 1) else ""
+        val core = corePart.split(".").mapNotNull { it.toIntOrNull() }
+        val preTokens = if (prePart.isEmpty()) {
+            emptyList()
+        } else {
+            Regex("[0-9]+|[A-Za-z]+").findAll(prePart).map { it.value }.toList()
+        }
+        return ParsedVersion(core = core, preRelease = preTokens)
+    }
+
+    private fun comparePreReleaseToken(token1: String, token2: String): Int {
+        val num1 = token1.toLongOrNull()
+        val num2 = token2.toLongOrNull()
+        return when {
+            num1 != null && num2 != null -> num1.compareTo(num2)
+            num1 != null -> -1
+            num2 != null -> 1
+            else -> token1.lowercase().compareTo(token2.lowercase())
+        }
+    }
+
+    private data class ParsedVersion(
+        val core: List<Int>,
+        val preRelease: List<String>
+    )
 
     /**
      * 远程版本信息（内部数据类）
