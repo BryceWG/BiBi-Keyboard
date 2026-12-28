@@ -2044,6 +2044,10 @@ class Prefs(context: Context) {
     // 首次使用日期（yyyyMMdd）。若为空将在首次读取 UsageStats 时写入今天。
     var firstUseDate: String by stringPref(KEY_FIRST_USE_DATE, "")
 
+    var dismissedAnnualReportYear: Int
+        get() = sp.getInt(KEY_DISMISSED_ANNUAL_REPORT_YEAR, 0)
+        set(value) = sp.edit().putInt(KEY_DISMISSED_ANNUAL_REPORT_YEAR, value).apply()
+
     fun getUsageStats(): UsageStats = UsageStatsStore.getUsageStats(this, json)
 
     fun resetUsageStats() = UsageStatsStore.resetUsageStats(this)
@@ -2053,16 +2057,40 @@ class Prefs(context: Context) {
         vendor: AsrVendor,
         audioMs: Long,
         chars: Int,
-        procMs: Long = 0L
-    ) = UsageStatsStore.recordUsageCommit(this, json, source, vendor, audioMs, chars, procMs)
+        procMs: Long = 0L,
+        timestamp: Long = System.currentTimeMillis(),
+        aiProcessed: Boolean = false
+    ) = UsageStatsStore.recordUsageCommit(
+        this,
+        json,
+        source,
+        vendor,
+        audioMs,
+        chars,
+        procMs,
+        timestamp,
+        aiProcessed
+    )
 
     internal fun recordUsageCommit(
         source: String,
         vendorId: String,
         audioMs: Long,
         chars: Int,
-        procMs: Long = 0L
-    ) = UsageStatsStore.recordUsageCommit(this, json, source, vendorId, audioMs, chars, procMs)
+        procMs: Long = 0L,
+        timestamp: Long = System.currentTimeMillis(),
+        aiProcessed: Boolean = false
+    ) = UsageStatsStore.recordUsageCommit(
+        this,
+        json,
+        source,
+        vendorId,
+        audioMs,
+        chars,
+        procMs,
+        timestamp,
+        aiProcessed
+    )
 
     fun getDaysSinceFirstUse(): Long = UsageStatsStore.getDaysSinceFirstUse(this)
 

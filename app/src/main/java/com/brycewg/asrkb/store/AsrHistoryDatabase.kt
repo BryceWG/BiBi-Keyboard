@@ -57,7 +57,7 @@ internal class AsrHistoryDatabase private constructor(
         /** 版本升级实现（拆出便于单测直接验证 v1 → v2 的列迁移）。 */
         internal fun applyUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             if (oldVersion < 3) {
-                db.execSQL("ALTER TABLE $TABLE ADD COLUMN $COL_TRANSLATION TEXT")
+                addColumnIfMissing(db, COL_TRANSLATION, "TEXT")
             }
             if (oldVersion < 2) {
                 // v2：自动选择提示词的结果快照，旧记录保持 NULL（视为未使用）。
@@ -223,6 +223,63 @@ internal class AsrHistoryDatabase private constructor(
         db.delete(TABLE, null, null)
     }
 
+    fun pruneOlderThan(db: SQLiteDatabase, cutoffTimestampMs: Long) {
+        db.delete(TABLE, "$COL_TIMESTAMP < ?", arrayOf(cutoffTimestampMs.toString()))
+    }
+
+    fun querySuccessfulSamplesInRange(
+        db: SQLiteDatabase,
+        startMsInclusive: Long,
+        endMsExclusive: Long
+    ): List<AsrHistoryAnnualSample> = db.query(
+        TABLE,
+        arrayOf(
+            COL_TIMESTAMP,
+            COL_VENDOR_ID,
+            COL_AUDIO_MS,
+            COL_CHAR_COUNT,
+            COL_SOURCE,
+            COL_AI_PROCESSED
+        ),
+        "$COL_TIMESTAMP >= ? AND $COL_TIMESTAMP < ? AND $COL_STATUS = ?",
+        arrayOf(
+            startMsInclusive.toString(),
+            endMsExclusive.toString(),
+            AsrHistoryStore.AsrHistoryStatus.SUCCESS.name
+        ),
+        null,
+        null,
+        "$COL_TIMESTAMP ASC"
+    ).use { cursor ->
+        val out = ArrayList<AsrHistoryAnnualSample>(cursor.count)
+        val timestampIdx = cursor.getColumnIndexOrThrow(COL_TIMESTAMP)
+        val vendorIdIdx = cursor.getColumnIndexOrThrow(COL_VENDOR_ID)
+        val audioMsIdx = cursor.getColumnIndexOrThrow(COL_AUDIO_MS)
+        val charCountIdx = cursor.getColumnIndexOrThrow(COL_CHAR_COUNT)
+        val sourceIdx = cursor.getColumnIndexOrThrow(COL_SOURCE)
+        val aiProcessedIdx = cursor.getColumnIndexOrThrow(COL_AI_PROCESSED)
+        while (cursor.moveToNext()) {
+            out.add(
+                AsrHistoryAnnualSample(
+                    timestamp = cursor.getLong(timestampIdx),
+                    vendorId = cursor.getString(vendorIdIdx).orEmpty(),
+                    audioMs = cursor.getLong(audioMsIdx),
+                    charCount = cursor.getInt(charCountIdx),
+                    source = cursor.getString(sourceIdx).orEmpty(),
+                    aiProcessed = cursor.getInt(aiProcessedIdx) != 0
+                )
+            )
+        }
+        out
+    }
+
+    fun queryOldestTimestamp(db: SQLiteDatabase): Long? = db.rawQuery(
+        "SELECT MIN($COL_TIMESTAMP) FROM $TABLE WHERE $COL_STATUS = ?",
+        arrayOf(AsrHistoryStore.AsrHistoryStatus.SUCCESS.name)
+    ).use { cursor ->
+        if (!cursor.moveToFirst() || cursor.isNull(0)) null else cursor.getLong(0)
+    }
+
     fun pruneToMax(db: SQLiteDatabase, maxRecords: Int) {
         if (maxRecords <= 0) {
             deleteAll(db)
@@ -317,7 +374,14 @@ internal class AsrHistoryDatabase private constructor(
                 null
             }
         },
-        translation = cursor.optionalString(COL_TRANSLATION)?.let { json.decodeFromString<TranslationRecord>(it) },
+        translation = cursor.optionalString(COL_TRANSLATION)?.let { raw ->
+            try {
+                json.decodeFromString<TranslationRecord>(raw)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to parse translation record", e)
+                null
+            }
+        },
         promptSelection = cursor.optionalString(COL_PROMPT_SELECTION)?.let { raw ->
             try {
                 json.decodeFromString<PromptSelectionStatus>(raw)

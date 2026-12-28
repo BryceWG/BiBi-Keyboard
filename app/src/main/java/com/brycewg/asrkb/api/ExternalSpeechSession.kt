@@ -1068,6 +1068,7 @@ internal class ExternalSpeechSession(
                 transitionPostprocessToDelivery()
                 // 记录使用统计与识别历史（来源标记为 external；尊重开关）
                 try {
+                    val commitTimestamp = System.currentTimeMillis()
                     val audioMs = lastAudioMsForStats
                     val totalElapsedMs = popTotalElapsedMsForStats()
                     val procMs = computeProcMsForStats()
@@ -1095,7 +1096,9 @@ internal class ExternalSpeechSession(
                                 vendorIdForRecord,
                                 audioMs,
                                 chars,
-                                procMs
+                                procMs,
+                                timestamp = commitTimestamp,
+                                aiProcessed = aiUsed
                             )
                         }
                     }
@@ -1122,7 +1125,8 @@ internal class ExternalSpeechSession(
                                 aiPostStatus = aiPostStatus,
                                 llmVendorId = llmVendorId,
                                 promptSelection = promptSelection,
-                                translation = translation
+                                translation = translation,
+                                timestamp = commitTimestamp
                             )
                         }
                     }
@@ -1217,6 +1221,7 @@ internal class ExternalSpeechSession(
         transitionPostprocessToDelivery()
         // 记录使用统计与识别历史（来源标记为 external；尊重开关）
         try {
+            val commitTimestamp = System.currentTimeMillis()
             val audioMs = lastAudioMsForStats
             val totalElapsedMs = popTotalElapsedMsForStats()
             val procMs = computeProcMsForStats()
@@ -1239,7 +1244,15 @@ internal class ExternalSpeechSession(
                     charCount = chars
                 )
                 if (!prefs.disableUsageStats) {
-                    prefs.recordUsageCommit(sourceTag, vendorIdForRecord, audioMs, chars, procMs)
+                    prefs.recordUsageCommit(
+                        sourceTag,
+                        vendorIdForRecord,
+                        audioMs,
+                        chars,
+                        procMs,
+                        timestamp = commitTimestamp,
+                        aiProcessed = false
+                    )
                 }
             }
             if (!prefs.disableAsrHistory) {
@@ -1261,7 +1274,8 @@ internal class ExternalSpeechSession(
                         chars = chars,
                         vendorId = vendorIdForRecord,
                         aiProcessed = false,
-                        translation = translation
+                        translation = translation,
+                        timestamp = commitTimestamp
                     )
                 }
             }
@@ -1440,12 +1454,13 @@ internal class ExternalSpeechSession(
         aiPostStatus: AsrHistoryStore.AiPostStatus = AsrHistoryStore.AiPostStatus.NONE,
         llmVendorId: String? = null,
         promptSelection: PromptSelectionStatus? = null,
-        translation: com.brycewg.asrkb.store.TranslationRecord? = null
+        translation: com.brycewg.asrkb.store.TranslationRecord? = null,
+        timestamp: Long = System.currentTimeMillis()
     ) {
         val timingTrace = takeSuccessfulTimingTrace()
         val record = AsrHistoryStore.AsrHistoryRecord(
             id = historyRecordId,
-            timestamp = System.currentTimeMillis(),
+            timestamp = timestamp,
             text = text,
             rawText = rawText,
             vendorId = vendorId,

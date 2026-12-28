@@ -2,7 +2,9 @@ package com.brycewg.asrkb.store
 
 import android.util.Log
 import com.brycewg.asrkb.asr.AsrVendor
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.serialization.Serializable
@@ -17,8 +19,18 @@ import kotlinx.serialization.json.Json
  */
 internal object UsageStatsStore {
     private const val TAG = "Prefs"
+    private const val KEY_USAGE_STATS_CORRUPT_BACKUP = "usage_stats_corrupt_backup"
+    private val USAGE_STATS_LOCK = Any()
 
-    fun getUsageStats(prefs: Prefs, json: Json): UsageStats {
+    fun getUsageStats(prefs: Prefs, json: Json): UsageStats = synchronized(USAGE_STATS_LOCK) {
+        loadUsageStats(prefs, json, backupCorruptOnFailure = false)
+    }
+
+    private fun loadUsageStats(
+        prefs: Prefs,
+        json: Json,
+        backupCorruptOnFailure: Boolean
+    ): UsageStats {
         val usageStatsJson = prefs.getPrefString(KEY_USAGE_STATS_JSON, "")
         if (usageStatsJson.isBlank()) {
             val today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
@@ -37,10 +49,33 @@ internal object UsageStatsStore {
             }
             stats
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse UsageStats JSON", e)
+            if (backupCorruptOnFailure) {
+                try {
+                    prefs.setPrefString(KEY_USAGE_STATS_CORRUPT_BACKUP, usageStatsJson)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Failed to preserve corrupt UsageStats JSON", t)
+                }
+                Log.e(
+                    TAG,
+                    "Failed to parse UsageStats JSON; preserved corrupt payload before rewrite",
+                    e
+                )
+            } else {
+                Log.e(TAG, "Failed to parse UsageStats JSON", e)
+            }
             val today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
             if (prefs.firstUseDate.isBlank()) prefs.firstUseDate = today
             UsageStats(firstUseDate = prefs.firstUseDate)
+        }
+    }
+
+    fun exportRawJson(prefs: Prefs): String = synchronized(USAGE_STATS_LOCK) {
+        prefs.getPrefString(KEY_USAGE_STATS_JSON, "")
+    }
+
+    fun importRawJson(prefs: Prefs, raw: String) {
+        synchronized(USAGE_STATS_LOCK) {
+            prefs.setPrefString(KEY_USAGE_STATS_JSON, raw)
         }
     }
 
@@ -57,15 +92,17 @@ internal object UsageStatsStore {
      * 注：firstUseDate 不清空，以保持“陪伴天数”展示的连续性。
      */
     fun resetUsageStats(prefs: Prefs) {
-        try {
-            prefs.setPrefString(KEY_USAGE_STATS_JSON, "")
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to reset usage stats", t)
-        }
-        try {
-            prefs.totalAsrChars = 0
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to reset totalAsrChars", t)
+        synchronized(USAGE_STATS_LOCK) {
+            try {
+                prefs.setPrefString(KEY_USAGE_STATS_JSON, "")
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to reset usage stats", t)
+            }
+            try {
+                prefs.totalAsrChars = 0
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to reset totalAsrChars", t)
+            }
         }
     }
 
@@ -83,7 +120,9 @@ internal object UsageStatsStore {
         vendor: AsrVendor,
         audioMs: Long,
         chars: Int,
-        procMs: Long = 0L
+        procMs: Long = 0L,
+        timestamp: Long = System.currentTimeMillis(),
+        aiProcessed: Boolean = false
     ) = recordUsageCommit(
         prefs = prefs,
         json = json,
@@ -91,7 +130,9 @@ internal object UsageStatsStore {
         vendorId = vendor.id,
         audioMs = audioMs,
         chars = chars,
-        procMs = procMs
+        procMs = procMs,
+        timestamp = timestamp,
+        aiProcessed = aiProcessed
     )
 
     /** 记录一次“最终提交”的使用统计，按稳定供应商 ID 聚合（兼容 JS/插件供应商）。 */
@@ -102,47 +143,73 @@ internal object UsageStatsStore {
         vendorId: String,
         audioMs: Long,
         chars: Int,
-        procMs: Long = 0L
+        procMs: Long = 0L,
+        timestamp: Long = System.currentTimeMillis(),
+        aiProcessed: Boolean = false
     ) {
         if (chars <= 0 && audioMs <= 0) return
-        val today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
-        val stats = getUsageStats(prefs, json)
+        synchronized(USAGE_STATS_LOCK) {
+            val zoned = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+            val today = zoned.toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
+            val year = zoned.year
+            val month = zoned.monthValue
+            val hour = zoned.hour.coerceIn(0, 23)
+            val safeChars = chars.coerceAtLeast(0)
+            val safeAudioMs = audioMs.coerceAtLeast(0L)
+            val safeProcMs = procMs.coerceAtLeast(0L)
+            val stats = loadUsageStats(prefs, json, backupCorruptOnFailure = true)
 
-        stats.totalSessions += 1
-        stats.totalChars += chars.coerceAtLeast(0)
-        stats.totalAudioMs += audioMs.coerceAtLeast(0L)
-        stats.totalProcMs += procMs.coerceAtLeast(0L)
+            stats.totalSessions += 1
+            stats.totalChars += safeChars
+            stats.totalAudioMs += safeAudioMs
+            stats.totalProcMs += safeProcMs
 
-        val key = vendorId
-        val va = stats.perVendor[key] ?: VendorAgg()
-        va.sessions += 1
-        va.chars += chars.coerceAtLeast(0)
-        va.audioMs += audioMs.coerceAtLeast(0L)
-        va.procMs += procMs.coerceAtLeast(0L)
-        stats.perVendor[key] = va
+            val key = vendorId
+            val va = stats.perVendor[key] ?: VendorAgg()
+            va.sessions += 1
+            va.chars += safeChars
+            va.audioMs += safeAudioMs
+            va.procMs += safeProcMs
+            stats.perVendor[key] = va
 
-        val da = stats.daily[today] ?: DayAgg()
-        da.sessions += 1
-        da.chars += chars.coerceAtLeast(0)
-        da.audioMs += audioMs.coerceAtLeast(0L)
-        da.procMs += procMs.coerceAtLeast(0L)
-        stats.daily[today] = da
+            val da = stats.daily[today] ?: DayAgg()
+            da.sessions += 1
+            da.chars += safeChars
+            da.audioMs += safeAudioMs
+            da.procMs += safeProcMs
+            stats.daily[today] = da
 
-        // 裁剪 daily 至最近 400 天（防止无限增长）
-        try {
-            if (stats.daily.size > 400) {
-                val keys = stats.daily.keys.sorted()
-                val toDrop = keys.size - 400
-                keys.take(toDrop).forEach { stats.daily.remove(it) }
+            val ya = stats.yearly[year] ?: YearAgg()
+            ya.sessions += 1
+            ya.chars += safeChars
+            ya.audioMs += safeAudioMs
+            ya.procMs += safeProcMs
+            while (ya.hourlySessions.size < 24) ya.hourlySessions.add(0L)
+            while (ya.hourlyChars.size < 24) ya.hourlyChars.add(0L)
+            ya.hourlySessions[hour] += 1
+            ya.hourlyChars[hour] += safeChars
+            if (safeChars > ya.maxSessionChars) ya.maxSessionChars = safeChars
+            if (safeAudioMs > ya.maxSessionAudioMs) ya.maxSessionAudioMs = safeAudioMs
+            if (safeChars > 0 && vendorId.isNotBlank()) {
+                val monthMap = ya.monthlyVendorChars.getOrPut(month) { mutableMapOf() }
+                monthMap[vendorId] = (monthMap[vendorId] ?: 0L) + safeChars
             }
-        } catch (t: Throwable) {
-            Log.w(TAG, "Failed to prune daily stats", t)
-        }
+            if (source.isNotBlank()) {
+                ya.sourceSessions[source] = (ya.sourceSessions[source] ?: 0L) + 1
+            }
+            if (vendorId.isNotBlank()) {
+                ya.vendorSessions[vendorId] = (ya.vendorSessions[vendorId] ?: 0L) + 1L
+            }
+            if (aiProcessed) {
+                ya.aiProcessedSessions += 1
+            }
+            stats.yearly[year] = ya
 
-        setUsageStats(prefs, json, stats)
-        val syncedTotalChars = stats.totalChars.coerceAtLeast(0)
-        if (syncedTotalChars > prefs.totalAsrChars) {
-            prefs.totalAsrChars = syncedTotalChars
+            setUsageStats(prefs, json, stats)
+            val syncedTotalChars = stats.totalChars.coerceAtLeast(0)
+            if (syncedTotalChars > prefs.totalAsrChars) {
+                prefs.totalAsrChars = syncedTotalChars
+            }
         }
     }
 
@@ -184,6 +251,22 @@ data class DayAgg(
 )
 
 @Serializable
+data class YearAgg(
+    var sessions: Long = 0,
+    var chars: Long = 0,
+    var audioMs: Long = 0,
+    var procMs: Long = 0,
+    var hourlySessions: MutableList<Long> = MutableList(24) { 0L },
+    var hourlyChars: MutableList<Long> = MutableList(24) { 0L },
+    var maxSessionChars: Int = 0,
+    var maxSessionAudioMs: Long = 0,
+    var monthlyVendorChars: MutableMap<Int, MutableMap<String, Long>> = mutableMapOf(),
+    var sourceSessions: MutableMap<String, Long> = mutableMapOf(),
+    var vendorSessions: MutableMap<String, Long> = mutableMapOf(),
+    var aiProcessedSessions: Long = 0
+)
+
+@Serializable
 data class UsageStats(
     var totalSessions: Long = 0,
     var totalChars: Long = 0,
@@ -191,5 +274,6 @@ data class UsageStats(
     var totalProcMs: Long = 0,
     var perVendor: MutableMap<String, VendorAgg> = mutableMapOf(),
     var daily: MutableMap<String, DayAgg> = mutableMapOf(),
-    var firstUseDate: String = ""
+    var firstUseDate: String = "",
+    var yearly: MutableMap<Int, YearAgg> = mutableMapOf()
 )

@@ -5,6 +5,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import com.brycewg.asrkb.store.debug.DebugLogManager
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.Serializable
@@ -28,8 +31,9 @@ class AsrHistoryStore(context: Context) {
         private const val SP_NAME = "asr_prefs"
         private const val KEY_ASR_HISTORY_JSON = "asr_history"
 
-        // 防止无限增长，保留最近 N 条
-        private const val MAX_RECORDS = 2000
+        // 至少保留最近 400 天，并设安全上限防止无限增长
+        private const val RETENTION_MIN_DAYS = 400L
+        private const val MAX_RECORDS_SAFETY_CAP = 20_000
         private val HISTORY_LOCK = Any()
         private val migrateFailedThisProcess = AtomicBoolean(false)
         private val dbUnavailableLogged = AtomicBoolean(false)
@@ -110,7 +114,7 @@ class AsrHistoryStore(context: Context) {
             it.beginTransaction()
             try {
                 database.insertOrReplace(it, record)
-                database.pruneToMax(it, MAX_RECORDS)
+                pruneByRetentionWindow(it)
                 it.setTransactionSuccessful()
             } finally {
                 it.endTransaction()
@@ -147,6 +151,17 @@ class AsrHistoryStore(context: Context) {
     /** 全部记录 id，按时间倒序。供音频清理使用，避免整表反序列化。 */
     fun listIdsNewestFirst(): List<String> = withReadableDb(emptyList()) { db ->
         database.queryIdsNewestFirst(db)
+    }
+
+    fun listSuccessfulSamplesInRange(
+        startMsInclusive: Long,
+        endMsExclusive: Long
+    ): List<AsrHistoryAnnualSample> = withReadableDb(emptyList()) { db ->
+        database.querySuccessfulSamplesInRange(db, startMsInclusive, endMsExclusive)
+    }
+
+    fun oldestRecordTimestamp(): Long? = withReadableDb(null) { db ->
+        database.queryOldestTimestamp(db)
     }
 
     internal fun listIdsNewestFirstOrNull(): List<String>? = synchronized(HISTORY_LOCK) {
@@ -192,7 +207,6 @@ class AsrHistoryStore(context: Context) {
             try {
                 database.deleteAll(db)
                 records.forEach { database.insertOrReplace(db, it) }
-                database.pruneToMax(db, MAX_RECORDS)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -258,7 +272,7 @@ class AsrHistoryStore(context: Context) {
             db.beginTransaction()
             try {
                 records.forEach { database.insertOrReplace(db, it) }
-                database.pruneToMax(db, MAX_RECORDS)
+                pruneByRetentionWindow(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -275,6 +289,22 @@ class AsrHistoryStore(context: Context) {
             Log.e(TAG, "Failed to migrate ASR history from prefs", e)
             logError("history_migrate_failed", e)
         }
+    }
+
+    private fun computeRetentionCutoffMs(nowMs: Long = System.currentTimeMillis()): Long {
+        val zone = ZoneId.systemDefault()
+        val now = Instant.ofEpochMilli(nowMs).atZone(zone)
+        val startOfLastYearMs = LocalDate.of(now.year - 1, 1, 1)
+            .atStartOfDay(zone)
+            .toInstant()
+            .toEpochMilli()
+        val minDaysCutoffMs = nowMs - RETENTION_MIN_DAYS * 86_400_000L
+        return minOf(startOfLastYearMs, minDaysCutoffMs)
+    }
+
+    private fun pruneByRetentionWindow(db: SQLiteDatabase) {
+        database.pruneOlderThan(db, computeRetentionCutoffMs())
+        database.pruneToMax(db, MAX_RECORDS_SAFETY_CAP)
     }
 
     private fun parseLegacyJson(raw: String): List<AsrHistoryRecord> {
@@ -359,3 +389,12 @@ class AsrHistoryStore(context: Context) {
         } catch (_: Throwable) { }
     }
 }
+
+data class AsrHistoryAnnualSample(
+    val timestamp: Long,
+    val vendorId: String,
+    val audioMs: Long,
+    val charCount: Int,
+    val source: String,
+    val aiProcessed: Boolean
+)

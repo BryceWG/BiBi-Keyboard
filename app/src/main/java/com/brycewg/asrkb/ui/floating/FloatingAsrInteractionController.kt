@@ -867,6 +867,7 @@ internal class FloatingAsrInteractionController(
             val disableHistory = prefs.disableAsrHistory
             val disableStats = prefs.disableUsageStats
             val retention = prefs.audioHistoryRetentionCount
+            val commitTimestamp = System.currentTimeMillis()
             scope.launch(Dispatchers.IO) {
                 try {
                     AnalyticsManager.recordAsrEvent(
@@ -884,7 +885,9 @@ internal class FloatingAsrInteractionController(
                             vendorIdForRecord,
                             audioMs,
                             chars,
-                            procMs
+                            procMs,
+                            timestamp = commitTimestamp,
+                            aiProcessed = ai
                         )
                     }
                     if (!disableHistory) {
@@ -892,7 +895,7 @@ internal class FloatingAsrInteractionController(
                         store.add(
                             com.brycewg.asrkb.store.AsrHistoryStore.AsrHistoryRecord(
                                 id = historyRecordId,
-                                timestamp = System.currentTimeMillis(),
+                                timestamp = commitTimestamp,
                                 text = text,
                                 rawText = historyRawText,
                                 vendorId = vendorIdForRecord,

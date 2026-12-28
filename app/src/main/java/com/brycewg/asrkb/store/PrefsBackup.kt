@@ -398,7 +398,7 @@ internal object PrefsBackup {
         o.put(KEY_TOTAL_ASR_CHARS, totalAsrChars)
         // 使用统计（聚合）与首次使用日期
         try {
-            o.put(KEY_USAGE_STATS_JSON, getPrefString(KEY_USAGE_STATS_JSON, ""))
+            o.put(KEY_USAGE_STATS_JSON, UsageStatsStore.exportRawJson(this))
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to export usage stats", t)
         }
@@ -881,7 +881,7 @@ internal object PrefsBackup {
             if (v >= 0L) totalAsrChars = v
         }
         // 使用统计（可选）
-        optString(KEY_USAGE_STATS_JSON)?.let { setPrefString(KEY_USAGE_STATS_JSON, it) }
+        optString(KEY_USAGE_STATS_JSON)?.let { UsageStatsStore.importRawJson(this, it) }
         // 历史记录纳入恢复范围
         importedHistory?.let { AsrHistoryStore(appContext).replaceAllFromJson(it) }
         optString(KEY_FIRST_USE_DATE)?.let { firstUseDate = it }

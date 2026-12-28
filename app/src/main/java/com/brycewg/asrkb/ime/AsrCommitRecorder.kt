@@ -190,7 +190,9 @@ internal class AsrCommitRecorder(
                     prepared.vendorId,
                     prepared.audioMs,
                     prepared.chars,
-                    prepared.procMs
+                    prepared.procMs,
+                    timestamp = prepared.timestamp,
+                    aiProcessed = prepared.aiProcessed
                 )
             }
             if (!prefs.disableAsrHistory) {
