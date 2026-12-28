@@ -411,6 +411,7 @@ class AsrSessionManager(
         lastAiPostStatus = AsrHistoryStore.AiPostStatus.NONE
         lastLlmVendorId = null
         lastPromptSelection = null
+        lastTranslation = null
 
         val localModelError = checkLocalModelError()
         if (localModelError != null) {
@@ -562,6 +563,7 @@ class AsrSessionManager(
         }
         processingTimeoutJob = null
         hasCommittedResult = false
+        lastTranslation = null
         asrEngine?.cancelSession()
         ContinuousCaptureCoordinator.endSession(sessionToken)
         releaseRecordingResources("cancel_session")
@@ -1603,6 +1605,7 @@ class AsrSessionManager(
 
     private suspend fun handleProcessingTimeout(sessionToken: Long) {
         if (!isSessionActive(sessionToken)) return
+        lastTranslation = null
         if (isAiEditActive) {
             clearActiveSessionToken(sessionToken)
             stopActiveEngineIfRunning("ai_edit_instruction_timeout")
