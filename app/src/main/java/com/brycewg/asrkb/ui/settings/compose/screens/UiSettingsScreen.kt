@@ -33,7 +33,6 @@ fun UiSettingsScreen(
     onSetUiMode: (BibiUiMode) -> Unit,
     onSetThemeMode: (String) -> Unit,
     onSetPageScale: (Float) -> Unit,
-    onSetPredictiveBack: (Boolean) -> Unit,
     onSetSwipeBack: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -116,7 +115,6 @@ fun UiSettingsScreen(
                     prefs = prefs,
                     uiState = uiState,
                     onSetPageScale = onSetPageScale,
-                    onSetPredictiveBack = onSetPredictiveBack,
                     onSetSwipeBack = onSetSwipeBack,
                     onRefreshState = ::refreshState,
                     onApplyExplainedSwitch = ::applyExplainedSwitch

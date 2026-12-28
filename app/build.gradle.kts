@@ -204,7 +204,6 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-nav-android:0.9.5-rc06")
-    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
     implementation("io.github.dokar3:quickjs-kt-android:1.1.4")
 
     // 远程 ASR 服务端（Ktor CIO + WebSocket）

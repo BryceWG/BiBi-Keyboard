@@ -99,7 +99,6 @@ internal object PrefsBackup {
         o.put(KEY_SETTINGS_THEME_MODE, settingsThemeMode)
         o.put(KEY_SETTINGS_TOP_BAR_BLUR_MODE, settingsTopBarBlurMode.id)
         o.put(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED, settingsFloatingBottomBarEnabled)
-        o.put(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED, settingsPredictiveBackEnabled)
         o.put(KEY_SETTINGS_SWIPE_BACK_ENABLED, settingsSwipeBackEnabled)
         o.put(KEY_SETTINGS_PAGE_SCALE, settingsPageScale.toDouble())
         o.put(KEY_APP_ICON_COLOR, appIconColor)
@@ -515,7 +514,6 @@ internal object PrefsBackup {
         optString(KEY_SETTINGS_THEME_MODE)?.let { settingsThemeMode = it }
         Prefs.TopBarBlurMode.fromId(optString(KEY_SETTINGS_TOP_BAR_BLUR_MODE))?.let { settingsTopBarBlurMode = it }
         optBool(KEY_SETTINGS_FLOATING_BOTTOM_BAR_ENABLED)?.let { settingsFloatingBottomBarEnabled = it }
-        optBool(KEY_SETTINGS_PREDICTIVE_BACK_ENABLED)?.let { settingsPredictiveBackEnabled = it }
         optBool(KEY_SETTINGS_SWIPE_BACK_ENABLED)?.let { settingsSwipeBackEnabled = it }
         optFloat(KEY_SETTINGS_PAGE_SCALE)?.takeIf(Float::isFinite)?.let { settingsPageScale = it }
         optString(KEY_APP_ICON_COLOR)?.let { appIconColor = it }

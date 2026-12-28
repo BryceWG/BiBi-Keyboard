@@ -261,14 +261,6 @@ object SettingsSearchIndex {
             "导航栏"
         )
         item(
-            R.string.settings_predictive_back,
-            R.string.section_ui_features,
-            "predictive",
-            "back",
-            "预测",
-            "返回"
-        )
-        item(
             R.string.settings_swipe_back,
             R.string.section_ui_features,
             "swipe",

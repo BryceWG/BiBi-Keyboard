@@ -80,7 +80,6 @@
   <string name="settings_top_bar_blur_frosted">Frosted</string>
   <string name="settings_top_bar_blur_progressive">Progressive blur</string>
   <string name="settings_floating_bottom_bar">Floating bottom bar</string>
-  <string name="settings_predictive_back">Predictive back gesture</string>
   <string name="settings_swipe_back">Swipe back gesture</string>
   <string name="settings_page_scale">UI scale</string>
   <string name="settings_page_scale_value">%d%%</string>
@@ -438,8 +437,6 @@
   <!-- Main UI appearance and gestures -->
   <string name="feature_settings_floating_bottom_bar_off_desc">The settings home uses the standard docked bottom navigation bar.</string>
   <string name="feature_settings_floating_bottom_bar_on_desc">The settings home bottom navigation bar becomes a floating capsule with spacing from the screen edges.</string>
-  <string name="feature_settings_predictive_back_off_desc">Back navigation uses the standard transition without predictive back animation. Takes effect after restarting the app.</string>
-  <string name="feature_settings_predictive_back_on_desc">Uses the Android predictive back gesture animation where supported. Takes effect after restarting the app.</string>
   <string name="feature_settings_swipe_back_off_desc">You can only go back with the system back gesture or the back button.</string>
   <string name="feature_settings_swipe_back_on_desc">Swipe right anywhere on a settings subpage to go back. Vertical scrolling, sliders, and horizontal controls keep priority.</string>
 

@@ -164,7 +164,6 @@ class SettingsHostActivity : BaseActivity() {
                             onSetUiMode = viewModel::setUiMode,
                             onSetThemeMode = viewModel::setThemeMode,
                             onSetPageScale = viewModel::setPageScale,
-                            onSetPredictiveBack = viewModel::setPredictiveBackEnabled,
                             onSetSwipeBack = viewModel::setSwipeBackEnabled,
                             actions = actionController
                         )

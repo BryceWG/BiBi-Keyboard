@@ -78,7 +78,6 @@
   <string name="settings_top_bar_blur_frosted">磨砂</string>
   <string name="settings_top_bar_blur_progressive">渐进式模糊</string>
   <string name="settings_floating_bottom_bar">悬浮底栏</string>
-  <string name="settings_predictive_back">预测性返回手势</string>
   <string name="settings_swipe_back">横移返回手势</string>
   <string name="settings_page_scale">界面缩放</string>
   <string name="settings_page_scale_value">%d%%</string>
@@ -436,8 +435,6 @@
   <!-- 主体界面外观与手势 -->
   <string name="feature_settings_floating_bottom_bar_off_desc">设置首页底部导航栏保持常规贴底样式。</string>
   <string name="feature_settings_floating_bottom_bar_on_desc">设置首页底部导航栏改为悬浮胶囊样式，与屏幕边缘留出间距。</string>
-  <string name="feature_settings_predictive_back_off_desc">返回时使用常规页面切换过渡，不启用预测性返回动画；重启应用后生效。</string>
-  <string name="feature_settings_predictive_back_on_desc">在系统支持时启用 Android 预测性返回手势动画；重启应用后生效。</string>
   <string name="feature_settings_swipe_back_off_desc">仅能通过系统返回手势或返回按钮返回上一页。</string>
   <string name="feature_settings_swipe_back_on_desc">在设置子页面从任意位置向右拖动即可返回上一级；纵向滚动、滑块和横向控件优先响应。</string>
 

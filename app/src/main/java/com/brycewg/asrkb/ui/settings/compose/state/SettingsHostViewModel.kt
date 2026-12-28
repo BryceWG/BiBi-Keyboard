@@ -10,7 +10,6 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import com.brycewg.asrkb.ime.AsrKeyboardService
 import com.brycewg.asrkb.store.Prefs
-import com.brycewg.asrkb.ui.PredictiveBackCompat
 import com.brycewg.asrkb.ui.floating.FloatingAsrService
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsRoute
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
@@ -23,7 +22,6 @@ data class SettingsHostUiState(
     val uiMode: BibiUiMode = BibiUiMode.Miuix,
     val themeMode: String = "system",
     val pageScale: Float = Prefs.DEFAULT_SETTINGS_PAGE_SCALE,
-    val predictiveBackEnabled: Boolean = true,
     val swipeBackEnabled: Boolean = true,
     val selectedHomeTab: Int = 0,
     val highlightTargetId: String? = null,
@@ -40,7 +38,6 @@ class SettingsHostViewModel(
             uiMode = BibiUiMode.fromId(prefs.settingsUiMode),
             themeMode = prefs.settingsThemeMode,
             pageScale = prefs.settingsPageScale,
-            predictiveBackEnabled = prefs.settingsPredictiveBackEnabled,
             swipeBackEnabled = prefs.settingsSwipeBackEnabled
         ).let { state ->
             if (initialRoute == null) state else state.openedFromOutside(initialRoute)
@@ -75,27 +72,15 @@ class SettingsHostViewModel(
         prefs.settingsPageScale = scale
     }
 
-    fun setPredictiveBackEnabled(enabled: Boolean) {
-        prefs.settingsPredictiveBackEnabled = enabled
-        syncBackGesturePreferences()
-    }
-
     fun setSwipeBackEnabled(enabled: Boolean) {
         prefs.settingsSwipeBackEnabled = enabled
         syncBackGesturePreferences()
     }
 
     private fun syncBackGesturePreferences() {
-        val predictiveBackEnabled = prefs.settingsPredictiveBackEnabled
         val swipeBackEnabled = prefs.settingsSwipeBackEnabled
-        if (_uiState.value.predictiveBackEnabled != predictiveBackEnabled) {
-            PredictiveBackCompat.apply(getApplication(), predictiveBackEnabled)
-        }
         _uiState.update {
-            it.copy(
-                predictiveBackEnabled = predictiveBackEnabled,
-                swipeBackEnabled = swipeBackEnabled
-            )
+            it.copy(swipeBackEnabled = swipeBackEnabled)
         }
     }
 

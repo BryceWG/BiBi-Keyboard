@@ -643,13 +643,12 @@ internal fun InputUiFeaturesSettingsSection(
     prefs: Prefs,
     uiState: InputSettingsUiState,
     onSetPageScale: (Float) -> Unit,
-    onSetPredictiveBack: (Boolean) -> Unit,
     onSetSwipeBack: (Boolean) -> Unit,
     onRefreshState: () -> Unit,
     onApplyExplainedSwitch: InputExplainedSwitchHandler
 ) {
     val context = LocalContext.current
-    val itemCount = 5
+    val itemCount = 4
     val minScalePercent = Prefs.SETTINGS_PAGE_SCALE_MIN * 100f
     val maxScalePercent = Prefs.SETTINGS_PAGE_SCALE_MAX * 100f
     var showScaleDialog by remember { mutableStateOf(false) }
@@ -704,25 +703,6 @@ internal fun InputUiFeaturesSettingsSection(
             count = itemCount
         )
         InputExplainedSwitch(
-            id = "settings_predictive_back",
-            titleRes = R.string.settings_predictive_back,
-            checked = uiState.predictiveBack,
-            onToggle = { target ->
-                onApplyExplainedSwitch(
-                    uiState.predictiveBack,
-                    target,
-                    R.string.settings_predictive_back,
-                    R.string.feature_settings_predictive_back_off_desc,
-                    R.string.feature_settings_predictive_back_on_desc,
-                    "settings_predictive_back_explained",
-                    null,
-                    null
-                ) { onSetPredictiveBack(it) }
-            },
-            index = 2,
-            count = itemCount
-        )
-        InputExplainedSwitch(
             id = "settings_swipe_back",
             titleRes = R.string.settings_swipe_back,
             checked = uiState.swipeBack,
@@ -738,7 +718,7 @@ internal fun InputUiFeaturesSettingsSection(
                     null
                 ) { onSetSwipeBack(it) }
             },
-            index = 3,
+            index = 2,
             count = itemCount
         )
         InputSliderPreference(
@@ -757,7 +737,7 @@ internal fun InputUiFeaturesSettingsSection(
             magnetThreshold = PAGE_SCALE_SNAP_THRESHOLD_PERCENT,
             uiMode = uiMode,
             highlightId = "settings_page_scale",
-            index = 4,
+            index = 3,
             count = itemCount,
             onClick = { showScaleDialog = true },
             onValueChange = {},
