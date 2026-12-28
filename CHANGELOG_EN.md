@@ -1,5 +1,40 @@
 # Changelog
 
+## v5.0.0-beta.1 (2026-12-28)
+
+### New Features
+
+- **Plugin-Based Speech Recognition:** Speech recognition now uses a plugin framework supporting online and local sherpa-onnx offline model plugins, with bundled plugins for existing online services and local models; existing configurations migrate automatically. Official plugin repository: https://github.com/BryceWG/BiBi-Keyboard-Plugins
+- **Provider Management:** Added "Provider management" in "Speech Recognition Settings" to view online services, local models, and user plugins in one place, with import, update, hide, delete, and restore built-in actions.
+- **Plugin Market:** Added a plugin market with support for managing custom market sources.
+- **Remote Speech Service:** Enable it in "Input Settings" > "Audio & External Link" to use BiBi Keyboard as a speech recognition server via OpenAI-compatible HTTP or BiBi streaming WebSocket for third-party clients, controllable from a Quick Settings tile or persistent notification, with remote speech requests recorded in API Log.
+- **[Pro] Remote Hotword Learning:** In the remote speech service, with "Learn hotwords from corrections" enabled, edit feedback sent from clients can also trigger hotword learning.
+- **Input Field Context:** Downported from [Pro]. With "Use input field context" in "AI Feature Settings" enabled, recordings from the main keyboard, linked IMEs, the floating ball, or the remote speech service use text around the cursor and selected text as reference for prompt preset selection and final AI polishing.
+- **App-Specific Prompts:** Downported from [Pro]. In "AI Feature Settings" > "App-Specific Prompt", automatically switch to the configured polishing prompt based on the foreground phone app or manually added desktop app identifiers.
+- **Settings Appearance:** "UI Settings" > "Interface Features" adds top bar blur (Frosted, Progressive) and a floating bottom bar option.
+- **Predictive Back Gesture:** "UI Settings" > "Interface Features" adds switches for swipe-back and predictive back gestures.
+- **UI Scale:** "UI Settings" > "Interface Features" adds 80%–120% UI scaling to adjust the display size of settings pages.
+- **Wanxiang IME Integration:** Added Wanxiang IME to BiBi Keyboard's AIDL manifest allowlist.
+- **Annual Report:** Available every year from December 25 to January 31 based purely on local data, with exportable/shareable summary posters, alongside improved local recognition statistics aggregation and retention period design.
+- **Decision Model Confidence Threshold:** Added a confidence threshold setting (default 0.50) for decision models in "AI polishing preset selection", falling back to the default polishing prompt when below the threshold.
+
+### Improvements
+
+- **App Match Label:** Recognition history cards indicate when an app-specific prompt was matched.
+- **Settings Animations:** Polished UI animations across settings pages.
+- **UI Polish:** Refined settings component alignment, dialog styles, list icons, and copy details.
+- **OpenRouter Realtime Streaming:** Added Alpha Realtime streaming speech recognition to the OpenRouter plugin, supporting realtime models such as `inworld/inworld-stt-1.5-realtime`.
+- **Expanded Local Model Support:** Added Rumble 2 Flash fine-tuned and INT8 quantized models for Qwen3-ASR (faster with lower memory usage), an INT8 quantized model for X-ASR (~162 MB), and v4 Russian and English models for the GigaAM plugin (~236 MB).
+- **[Pro] Offline Hotword Learning Improvements:** With "Learn hotwords from corrections" enabled, improved offline hotword extraction in non-LLM learning mode.
+
+### Bug Fixes
+
+- **Stop Recording Accidentally Cancelled:** Fixed tapping the mic to stop an active keyboard recording sometimes cancelling the recording during the readiness check.
+- **AI Editing Stability:** Fixed AI editing occasionally being interrupted in certain system scenarios.
+- **Miuix Text Field Labels:** Fixed long labels wrapping and overlapping input text inside Miuix text fields.
+- **Floating Ball Stale Translation:** Fixed a stale translation record from the previous session occasionally attaching to a cancelled or timed-out floating ball commit.
+---
+
 ## v4.7.2 (2026-12-23)
 
 ### New Features
