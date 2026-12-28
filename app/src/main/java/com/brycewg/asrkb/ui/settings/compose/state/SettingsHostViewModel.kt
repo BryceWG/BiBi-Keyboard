@@ -206,6 +206,7 @@ class SettingsHostViewModel(
         BibiSettingsRoute.About,
         BibiSettingsRoute.Paywall,
         BibiSettingsRoute.UsageStats,
+        is BibiSettingsRoute.AnnualReport,
         BibiSettingsRoute.Search,
         BibiSettingsRoute.Home -> 2
     }

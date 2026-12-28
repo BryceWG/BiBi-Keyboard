@@ -25,18 +25,30 @@ import java.util.Locale
 
 internal object UsageStatsShareActions {
     private const val TAG = "UsageStatsShare"
-    private const val MIME_TYPE = "image/jpeg"
-    private const val FILE_EXTENSION = "jpg"
+    const val DEFAULT_FILE_PREFIX = "bibi_usage_stats"
+
+    enum class ShareImageFormat(
+        val mimeType: String,
+        val extension: String
+    ) {
+        JPEG("image/jpeg", "jpg"),
+        PNG("image/png", "png")
+    }
 
     /** 分享友好的 JPEG 质量：体积明显小于 PNG，且卡片渐变观感可接受。 */
     private const val JPEG_QUALITY = 85
 
-    fun writeImageToCache(context: Context, bitmap: Bitmap): File? {
+    fun writeImageToCache(
+        context: Context,
+        bitmap: Bitmap,
+        format: ShareImageFormat = ShareImageFormat.JPEG,
+        filePrefix: String = DEFAULT_FILE_PREFIX
+    ): File? {
         return try {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-            val file = File(context.cacheDir, "bibi_usage_stats_$stamp.$FILE_EXTENSION")
+            val file = File(context.cacheDir, "${filePrefix}_$stamp.${format.extension}")
             FileOutputStream(file).use { out ->
-                if (!compressShareImage(context, bitmap, out)) {
+                if (!compressShareImage(context, bitmap, out, format)) {
                     Log.e(TAG, "Failed to compress usage stats image")
                     return null
                 }
@@ -48,23 +60,29 @@ internal object UsageStatsShareActions {
         }
     }
 
-    fun buildShareIntent(context: Context, file: File): Intent? = try {
+    fun buildShareIntent(
+        context: Context,
+        file: File,
+        format: ShareImageFormat = ShareImageFormat.JPEG,
+        filePrefix: String = DEFAULT_FILE_PREFIX,
+        chooserTitleRes: Int = R.string.about_stats_share_chooser_title
+    ): Intent? = try {
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
             file
         )
         Intent(Intent.ACTION_SEND).apply {
-            type = MIME_TYPE
+            type = format.mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(
                 Intent.EXTRA_SUBJECT,
-                context.getString(R.string.about_stats_share_chooser_title)
+                context.getString(chooserTitleRes)
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData = android.content.ClipData.newUri(
                 context.contentResolver,
-                "usage_stats",
+                filePrefix,
                 uri
             )
         }
@@ -73,13 +91,19 @@ internal object UsageStatsShareActions {
         null
     }
 
-    fun shareBitmap(context: Context, bitmap: Bitmap): Boolean {
-        val file = writeImageToCache(context, bitmap) ?: return false
-        val intent = buildShareIntent(context, file) ?: return false
+    fun shareBitmap(
+        context: Context,
+        bitmap: Bitmap,
+        format: ShareImageFormat = ShareImageFormat.JPEG,
+        filePrefix: String = DEFAULT_FILE_PREFIX,
+        chooserTitleRes: Int = R.string.about_stats_share_chooser_title
+    ): Boolean {
+        val file = writeImageToCache(context, bitmap, format, filePrefix) ?: return false
+        val intent = buildShareIntent(context, file, format, filePrefix, chooserTitleRes) ?: return false
         return try {
             val chooser = Intent.createChooser(
                 intent,
-                context.getString(R.string.about_stats_share_chooser_title)
+                context.getString(chooserTitleRes)
             )
             if (context !is android.app.Activity) {
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -92,11 +116,16 @@ internal object UsageStatsShareActions {
         }
     }
 
-    fun saveBitmapToGallery(context: Context, bitmap: Bitmap): Boolean = try {
+    fun saveBitmapToGallery(
+        context: Context,
+        bitmap: Bitmap,
+        format: ShareImageFormat = ShareImageFormat.JPEG,
+        filePrefix: String = DEFAULT_FILE_PREFIX
+    ): Boolean = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveViaMediaStore(context, bitmap)
+            saveViaMediaStore(context, bitmap, format, filePrefix)
         } else {
-            saveViaPublicPictures(context, bitmap)
+            saveViaPublicPictures(context, bitmap, format, filePrefix)
         }
     } catch (t: Throwable) {
         Log.e(TAG, "Failed to save usage stats image to gallery", t)
@@ -106,8 +135,12 @@ internal object UsageStatsShareActions {
     private fun compressShareImage(
         context: Context,
         bitmap: Bitmap,
-        out: java.io.OutputStream
+        out: java.io.OutputStream,
+        format: ShareImageFormat
     ): Boolean {
+        if (format == ShareImageFormat.PNG) {
+            return bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
         // JPEG 不支持透明通道；导出前铺白底，避免异常底色。
         val opaque = if (bitmap.hasAlpha()) {
             Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also { dst ->
@@ -127,14 +160,19 @@ internal object UsageStatsShareActions {
         }
     }
 
-    private fun saveViaMediaStore(context: Context, bitmap: Bitmap): Boolean {
+    private fun saveViaMediaStore(
+        context: Context,
+        bitmap: Bitmap,
+        format: ShareImageFormat,
+        filePrefix: String
+    ): Boolean {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val values = ContentValues().apply {
             put(
                 MediaStore.Images.Media.DISPLAY_NAME,
-                "bibi_usage_stats_$stamp.$FILE_EXTENSION"
+                "${filePrefix}_$stamp.${format.extension}"
             )
-            put(MediaStore.Images.Media.MIME_TYPE, MIME_TYPE)
+            put(MediaStore.Images.Media.MIME_TYPE, format.mimeType)
             put(
                 MediaStore.Images.Media.RELATIVE_PATH,
                 Environment.DIRECTORY_PICTURES + "/BiBi"
@@ -147,7 +185,7 @@ internal object UsageStatsShareActions {
         var completed = false
         return try {
             val written = resolver.openOutputStream(uri)?.use { out ->
-                compressShareImage(context, bitmap, out)
+                compressShareImage(context, bitmap, out, format)
             } == true
             if (!written) return false
             values.clear()
@@ -169,16 +207,21 @@ internal object UsageStatsShareActions {
     }
 
     @Suppress("DEPRECATION")
-    private fun saveViaPublicPictures(context: Context, bitmap: Bitmap): Boolean {
+    private fun saveViaPublicPictures(
+        context: Context,
+        bitmap: Bitmap,
+        format: ShareImageFormat,
+        filePrefix: String
+    ): Boolean {
         val picturesDir = Environment.getExternalStoragePublicDirectory(
             Environment.DIRECTORY_PICTURES
         )
         val appDir = File(picturesDir, "BiBi")
         if (!appDir.exists() && !appDir.mkdirs()) return false
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val file = File(appDir, "bibi_usage_stats_$stamp.$FILE_EXTENSION")
+        val file = File(appDir, "${filePrefix}_$stamp.${format.extension}")
         FileOutputStream(file).use { out ->
-            if (!compressShareImage(context, bitmap, out)) return false
+            if (!compressShareImage(context, bitmap, out, format)) return false
         }
         return true
     }

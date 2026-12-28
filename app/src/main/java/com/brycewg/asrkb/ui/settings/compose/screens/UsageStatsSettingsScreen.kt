@@ -7,13 +7,23 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.graphics.Bitmap
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,12 +31,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.brycewg.asrkb.BuildConfig
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.ui.annualreport.AnnualReportDataBuilder
+import com.brycewg.asrkb.ui.annualreport.AnnualReportWindow
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsDetailScaffold
 import com.brycewg.asrkb.ui.settings.compose.components.SettingsLazyColumn
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
@@ -35,14 +51,17 @@ import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun UsageStatsSettingsScreen(
     uiMode: BibiUiMode,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenAnnualReport: (Int) -> Unit
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -54,12 +73,16 @@ fun UsageStatsSettingsScreen(
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.primary
     }.toArgb()
     var usageInfo by remember(appContext) { mutableStateOf<AboutUsageInfo?>(null) }
+    var annualReportYear by remember(appContext) { mutableStateOf<Int?>(null) }
     var shareBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var shareBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(appContext, prefs) {
         usageInfo = withContext(Dispatchers.IO) {
             buildUsageInfo(context, prefs)
+        }
+        annualReportYear = withContext(Dispatchers.IO) {
+            resolveAnnualReportEntryYear(prefs)
         }
     }
 
@@ -130,6 +153,27 @@ fun UsageStatsSettingsScreen(
             contentPadding = SettingsLayoutMetrics.pageContentPadding(innerPadding),
             verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.SectionSpacing)
         ) {
+            val reportYear = annualReportYear
+            if (reportYear != null) {
+                item("annual_report_entry") {
+                    AnnualReportEntryCard(
+                        uiMode = uiMode,
+                        year = reportYear,
+                        debugPreview = false,
+                        onClick = { onOpenAnnualReport(reportYear) }
+                    )
+                }
+            } else if (BuildConfig.DEBUG) {
+                val previewYear = AnnualReportWindow.resolvePreviewYear()
+                item("annual_report_debug_entry") {
+                    AnnualReportEntryCard(
+                        uiMode = uiMode,
+                        year = previewYear,
+                        debugPreview = true,
+                        onClick = { onOpenAnnualReport(previewYear) }
+                    )
+                }
+            }
             val info = usageInfo
             item("overview") {
                 UsageStatsSection(
@@ -225,6 +269,111 @@ fun UsageStatsSettingsScreen(
                     UsageStatsProgressList(
                         items = info?.vendorItems.orEmpty(),
                         uiMode = uiMode
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun resolveAnnualReportEntryYear(prefs: Prefs): Int? {
+    val year = AnnualReportWindow.resolveReportYear() ?: return null
+    if (prefs.disableUsageStats) return null
+    return year.takeIf { AnnualReportDataBuilder.hasMinimumDataForYear(prefs, it) }
+}
+
+@Composable
+private fun AnnualReportEntryCard(
+    uiMode: BibiUiMode,
+    year: Int,
+    debugPreview: Boolean,
+    onClick: () -> Unit
+) {
+    val title = if (debugPreview) {
+        stringResource(R.string.annual_report_debug_preview)
+    } else {
+        stringResource(R.string.annual_report_banner_title, year)
+    }
+    val summary = if (debugPreview) {
+        null
+    } else {
+        stringResource(R.string.annual_report_banner_summary)
+    }
+    val action = if (debugPreview) {
+        null
+    } else {
+        stringResource(R.string.annual_report_stats_banner_action)
+    }
+    val hapticTap = LocalSettingsHapticTap.current
+    val clickWithHaptic = {
+        hapticTap()
+        onClick()
+    }
+    when (uiMode) {
+        BibiUiMode.Material -> Card(
+            onClick = clickWithHaptic,
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (summary != null) {
+                        Text(
+                            text = summary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                if (action != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = action,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        BibiUiMode.Miuix -> MiuixCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = clickWithHaptic)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    MiuixText(
+                        text = title,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (summary != null) {
+                        MiuixText(
+                            text = summary,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.footnote1
+                        )
+                    }
+                }
+                if (action != null) {
+                    Spacer(Modifier.width(8.dp))
+                    MiuixText(
+                        text = action,
+                        color = MiuixTheme.colorScheme.primary,
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }

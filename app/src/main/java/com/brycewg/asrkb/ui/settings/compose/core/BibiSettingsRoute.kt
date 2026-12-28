@@ -108,6 +108,10 @@ sealed interface BibiSettingsRoute {
         override val id: String = "usage_stats"
     }
 
+    data class AnnualReport(val year: Int? = null) : BibiSettingsRoute {
+        override val id: String = "annual_report"
+    }
+
     data object Search : BibiSettingsRoute {
         override val id: String = "search"
     }
@@ -143,6 +147,7 @@ sealed interface BibiSettingsRoute {
             About.id -> About
             Paywall.id -> Paywall
             UsageStats.id -> UsageStats
+            AnnualReport().id -> AnnualReport()
             Search.id -> Search
             History.id -> History
             ApiLog.id -> ApiLog

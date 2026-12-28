@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
+import com.brycewg.asrkb.ui.annualreport.AnnualReportScreen
 import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsRoute
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHighlightTarget
@@ -137,6 +138,15 @@ private fun SettingsRouteContent(
 
         BibiSettingsRoute.UsageStats -> UsageStatsSettingsScreen(
             uiMode = uiState.uiMode,
+            onBack = { onPopRoute() },
+            onOpenAnnualReport = { year ->
+                onPushRoute(BibiSettingsRoute.AnnualReport(year))
+            }
+        )
+
+        is BibiSettingsRoute.AnnualReport -> AnnualReportScreen(
+            uiMode = uiState.uiMode,
+            yearOverride = route.year,
             onBack = { onPopRoute() }
         )
 
