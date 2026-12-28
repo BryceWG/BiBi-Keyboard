@@ -117,6 +117,12 @@
 # RootService 由独立 root 进程按类名构造。
 -keep class com.brycewg.asrkb.ui.floating.RootKeepAliveService { public <init>(); }
 
+# 保留前台翻译包下载入口，避免 R8 将其内联或横向合并进与开机链路共享的 lambda 触发静态误报。
+-keep class com.brycewg.asrkb.ui.settings.compose.screens.TranslationDownloadClickHandler { *; }
+-keepclassmembers class com.brycewg.asrkb.translation.TranslationDownloadService$Companion {
+    public void start(android.app.Activity);
+}
+
 # 后台热词同步入口当前尚无直接调用点，保留入口与结果类型避免被 R8 整体裁剪。
 -keep class com.brycewg.asrkb.asr.plugin.PluginHotwordSyncRunner { *; }
 -keep class com.brycewg.asrkb.asr.plugin.PluginHotwordSyncRunner$* { *; }

@@ -3,6 +3,7 @@
 
 package com.brycewg.asrkb.ui.settings.compose.screens
 
+import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,8 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.translation.TranslationDownloadService
@@ -43,7 +46,10 @@ import com.brycewg.asrkb.ui.settings.translation.TranslationSettingsViewModel
 internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = requireNotNull(LocalActivity.current)
-    val startDownload = dropUnlessResumed { TranslationDownloadService.start(activity) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val downloadAction = remember(activity, lifecycleOwner) {
+        TranslationDownloadClickHandler(activity, lifecycleOwner)
+    }
     val model: TranslationSettingsViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     val download by TranslationDownloadService.state.collectAsStateWithLifecycle()
@@ -249,12 +255,7 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                                     ),
                                     enabled = model.supported && !state.loading,
                                     modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        when {
-                                            download.running -> TranslationDownloadService.cancel(context)
-                                            else -> startDownload()
-                                        }
-                                    }
+                                    onClick = downloadAction
                                 )
                             }
                         }
@@ -291,6 +292,19 @@ internal fun TranslationSettingsScreen(uiMode: BibiUiMode, onBack: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+private class TranslationDownloadClickHandler(
+    private val activity: Activity,
+    private val lifecycleOwner: LifecycleOwner
+) : () -> Unit {
+    override fun invoke() {
+        when {
+            TranslationDownloadService.state.value.running -> TranslationDownloadService.cancel()
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ->
+                TranslationDownloadService.start(activity)
         }
     }
 }

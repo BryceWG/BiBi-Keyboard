@@ -5,11 +5,9 @@ import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.debug.DebugLogManager
@@ -31,10 +29,10 @@ internal class TranslationDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> if (job?.isActive != true) startDownload()
+            ACTION_START -> if (!pendingCancel && job?.isActive != true) startDownload()
             ACTION_CANCEL -> job?.cancel()
         }
-        if (job == null) stopSelf(startId)
+        if (job?.isActive != true) stopSelf(startId)
         return START_NOT_STICKY
     }
 
@@ -42,7 +40,7 @@ internal class TranslationDownloadService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.translation_packages), NotificationManager.IMPORTANCE_LOW))
         startForeground(NOTIFICATION_ID, notification(getString(R.string.translation_downloading), 0).build())
-        job = scope.launch {
+        val launched = scope.launch {
             try {
                 check(supportsFoxletTranslation())
                 val prefs = Prefs(this@TranslationDownloadService)
@@ -74,10 +72,13 @@ internal class TranslationDownloadService : Service() {
                 mutableState.value = State(error = getString(R.string.translation_download_failed))
                 DebugLogManager.logError("app", "translation_download_error", data = mapOf("errorType" to e.javaClass.simpleName))
             } finally {
+                if (activeJob === job) activeJob = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
         }
+        job = launched
+        activeJob = launched
     }
 
     private fun notification(text: String, percent: Int) = NotificationCompat.Builder(this, CHANNEL)
@@ -88,6 +89,7 @@ internal class TranslationDownloadService : Service() {
         .setOngoing(true)
 
     override fun onDestroy() {
+        if (activeJob === job) activeJob = null
         scope.cancel()
         super.onDestroy()
     }
@@ -99,18 +101,28 @@ internal class TranslationDownloadService : Service() {
         private const val NOTIFICATION_ID = 417
         private const val ACTION_START = "com.brycewg.asrkb.translation.action.START_DOWNLOAD"
         private const val ACTION_CANCEL = "cancel"
+
+        @Volatile
+        private var activeJob: Job? = null
+
+        @Volatile
+        private var pendingCancel: Boolean = false
+
         private val mutableState = MutableStateFlow(State())
         val state = mutableState.asStateFlow()
 
-        // Android 15 禁止开机广播启动 dataSync，下载只允许由前台页面发起。
+        // Android 15 禁止开机广播启动 dataSync，下载只允许由前台 Activity 以普通 startService 发起。
         fun start(activity: Activity) {
+            pendingCancel = false
             val intent = Intent(activity, TranslationDownloadService::class.java).setAction(ACTION_START)
-            ContextCompat.startForegroundService(activity, intent)
+            activity.startService(intent)
             mutableState.value = State(running = true)
         }
 
-        fun cancel(context: Context) {
-            context.startService(Intent(context, TranslationDownloadService::class.java).setAction(ACTION_CANCEL))
+        fun cancel() {
+            pendingCancel = true
+            activeJob?.cancel()
+            mutableState.value = State()
         }
     }
 }
