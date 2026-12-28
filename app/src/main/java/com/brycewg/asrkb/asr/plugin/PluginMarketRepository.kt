@@ -3,11 +3,17 @@ package com.brycewg.asrkb.asr.plugin
 
 import android.content.Context
 import android.util.Log
+import com.brycewg.asrkb.asr.provider.ProviderSource
 import com.brycewg.asrkb.plugin.core.writeBytesAtomically
+import com.brycewg.asrkb.ui.MirrorCandidateUrl
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -17,8 +23,9 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import okhttp3.Response
 
 private const val MARKET_TAG = "PluginMarketRepository"
 private const val MARKET_SOURCES_SCHEMA_VERSION = 1
@@ -29,10 +36,12 @@ private const val MARKET_CACHE_DIR_NAME = "plugin_markets"
 private const val MARKET_CACHE_FILE_EXTENSION = ".json"
 private const val MAX_MARKET_INDEX_BYTES = 1024 * 1024
 private const val MARKET_HTTP_TIMEOUT_SECONDS = 15L
+private const val MARKET_RACE_TIMEOUT_SECONDS = 6L
 private const val MAX_MARKET_SOURCE_NAME_LENGTH = 80
 
 internal const val OFFICIAL_MARKET_ID = "bibi-official"
-internal const val OFFICIAL_MARKET_URL = "https://brycewg.github.io/BiBi-Keyboard-Plugins/market-index.json"
+internal const val OFFICIAL_MARKET_URL =
+    "https://github.com/BryceWG/BiBi-Keyboard-Plugins/releases/download/plugins-latest/market-index.json"
 private const val OFFICIAL_MARKET_NAME = "BiBi Official Plugins"
 
 internal fun isOfficialPluginScriptUrl(url: HttpUrl?): Boolean {
@@ -43,6 +52,27 @@ internal fun isOfficialPluginScriptUrl(url: HttpUrl?): Boolean {
     }
     val officialBasePath = official.encodedPath.substringBeforeLast('/', missingDelimiterValue = "") + "/"
     return url.encodedPath.startsWith(officialBasePath)
+}
+
+internal fun formatPluginSourceLabel(url: HttpUrl): String {
+    if (url.host.equals("github.com", ignoreCase = true)) {
+        val segments = url.pathSegments
+        if (segments.size >= 2 && segments[0].isNotEmpty() && segments[1].isNotEmpty()) {
+            return "github.com/${segments[0]}/${segments[1]}"
+        }
+    }
+    return url.host
+}
+
+internal fun PluginScriptEntry.effectiveMarketSourceId(): String? {
+    marketSourceId?.takeIf { it.isNotBlank() }?.let { return it }
+    if (source == ProviderSource.JS_BUILTIN ||
+        installOrigin == PluginInstallOrigin.OFFICIAL_UPDATE ||
+        isOfficialPluginScriptUrl(updateUrl)
+    ) {
+        return OFFICIAL_MARKET_ID
+    }
+    return null
 }
 
 private val MARKET_SOURCES_JSON = Json { isLenient = false }
@@ -96,6 +126,16 @@ internal class PluginMarketRepository(context: Context) {
             .connectTimeout(MARKET_HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(MARKET_HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(MARKET_HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private val raceClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(MARKET_RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(MARKET_RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .callTimeout(MARKET_RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
 
@@ -211,26 +251,29 @@ internal class PluginMarketRepository(context: Context) {
         source: PluginMarketSource,
         forceRefresh: Boolean
     ): PluginMarketLoadResult = withContext(Dispatchers.IO) {
-        val indexUrl = canonicalMarketSourceUrl(source.url)
+        val canonicalIndexUrl = canonicalMarketSourceUrl(source.url)
             ?: return@withContext PluginMarketLoadResult.Failure(PluginMarketLoadError.INVALID_INDEX)
         if (!forceRefresh) {
             val cached = readCachedIndex(source)
             if (cached != null) {
-                val parsed = decodePluginMarketCatalog(cached, indexUrl)
+                val parsed = decodePluginMarketCatalog(cached, canonicalIndexUrl)
                 if (parsed != null) {
                     return@withContext PluginMarketLoadResult.Success(parsed, fromCache = true)
                 }
             }
         }
-        when (val fetched = fetchIndexBytes(indexUrl)) {
+        val candidates = PluginDownloadTransport.buildTransportCandidates(appContext, canonicalIndexUrl)
+        val fetched = if (candidates.size <= 1) {
+            val targetUrl = candidates.singleOrNull()?.url?.toHttpUrlOrNull() ?: canonicalIndexUrl
+            fetchSingleIndexBytes(targetUrl)
+        } else {
+            fetchRacingIndexBytes(candidates, canonicalIndexUrl)
+        }
+        when (fetched) {
             is IndexFetchResult.Failure -> PluginMarketLoadResult.Failure(fetched.error)
             is IndexFetchResult.Success -> {
-                val raw = try {
-                    fetched.bytes.decodeToString(throwOnInvalidSequence = true)
-                } catch (_: Exception) {
-                    return@withContext PluginMarketLoadResult.Failure(PluginMarketLoadError.INVALID_INDEX)
-                }
-                val catalog = decodePluginMarketCatalog(raw, indexUrl)
+                val catalog = fetched.catalog
+                    ?: decodeIndexBytes(fetched.bytes, canonicalIndexUrl)
                     ?: return@withContext PluginMarketLoadResult.Failure(PluginMarketLoadError.INVALID_INDEX)
                 writeCache(source, fetched.bytes)
                 PluginMarketLoadResult.Success(catalog, fromCache = false)
@@ -239,40 +282,157 @@ internal class PluginMarketRepository(context: Context) {
     }
 
     private sealed interface IndexFetchResult {
-        data class Success(val bytes: ByteArray) : IndexFetchResult
+        data class Success(
+            val bytes: ByteArray,
+            val catalog: PluginMarketCatalog? = null
+        ) : IndexFetchResult
+
         data class Failure(val error: PluginMarketLoadError) : IndexFetchResult
     }
 
-    private fun fetchIndexBytes(url: HttpUrl): IndexFetchResult = try {
-        val request = Request.Builder().url(url).get().build()
-        client.newCall(request).execute().use { response ->
-            when {
-                !response.isSuccessful -> IndexFetchResult.Failure(PluginMarketLoadError.NETWORK)
-                response.body.contentLength() > MAX_MARKET_INDEX_BYTES.toLong() ->
-                    IndexFetchResult.Failure(PluginMarketLoadError.TOO_LARGE)
-                else -> {
-                    val source = response.body.source()
-                    if (source.request(MAX_MARKET_INDEX_BYTES.toLong() + 1L)) {
-                        IndexFetchResult.Failure(PluginMarketLoadError.TOO_LARGE)
-                    } else {
-                        val bytes = source.readByteArray()
-                        if (bytes.isEmpty()) {
-                            IndexFetchResult.Failure(PluginMarketLoadError.INVALID_INDEX)
-                        } else if (bytes.size > MAX_MARKET_INDEX_BYTES) {
-                            IndexFetchResult.Failure(PluginMarketLoadError.TOO_LARGE)
-                        } else {
-                            IndexFetchResult.Success(bytes)
-                        }
-                    }
-                }
-            }
+    private sealed interface IndexRaceResult {
+        data class Valid(
+            val bytes: ByteArray,
+            val catalog: PluginMarketCatalog,
+            val mirrorPrefix: String?
+        ) : IndexRaceResult
+
+        data class Failed(val error: PluginMarketLoadError) : IndexRaceResult
+    }
+
+    private suspend fun fetchSingleIndexBytes(url: HttpUrl): IndexFetchResult = try {
+        PluginDownloadTransport.executeSuspend(client, url) { response ->
+            readIndexResponse(response)
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (error: IOException) {
         Log.w(MARKET_TAG, "Failed to fetch market index")
         IndexFetchResult.Failure(PluginMarketLoadError.NETWORK)
     } catch (error: Exception) {
         Log.w(MARKET_TAG, "Failed to decode market index response", error)
         IndexFetchResult.Failure(PluginMarketLoadError.NETWORK)
+    }
+
+    private suspend fun fetchRacingIndexBytes(
+        candidates: List<MirrorCandidateUrl>,
+        canonicalIndexUrl: HttpUrl
+    ): IndexFetchResult = coroutineScope {
+        val results = Channel<IndexRaceResult>(Channel.UNLIMITED)
+        val jobs = candidates.map { candidate ->
+            launch {
+                results.trySend(fetchRacingCandidate(candidate, canonicalIndexUrl))
+            }
+        }
+        var winner: IndexRaceResult.Valid? = null
+        val failures = ArrayList<PluginMarketLoadError>()
+        try {
+            for (received in candidates.indices) {
+                when (val result = results.receive()) {
+                    is IndexRaceResult.Valid -> {
+                        winner = result
+                        jobs.forEach { it.cancel() }
+                        break
+                    }
+
+                    is IndexRaceResult.Failed -> failures += result.error
+                }
+            }
+        } finally {
+            jobs.forEach { it.cancel() }
+            results.close()
+        }
+        val valid = winner
+        if (valid != null) {
+            PluginDownloadTransport.rememberWorkingMirror(valid.mirrorPrefix)
+            IndexFetchResult.Success(valid.bytes, valid.catalog)
+        } else {
+            val error = when {
+                failures.any { it == PluginMarketLoadError.TOO_LARGE } ->
+                    PluginMarketLoadError.TOO_LARGE
+
+                failures.any { it == PluginMarketLoadError.INVALID_INDEX } ->
+                    PluginMarketLoadError.INVALID_INDEX
+
+                else -> PluginMarketLoadError.NETWORK
+            }
+            IndexFetchResult.Failure(error)
+        }
+    }
+
+    private suspend fun fetchRacingCandidate(
+        candidate: MirrorCandidateUrl,
+        canonicalIndexUrl: HttpUrl
+    ): IndexRaceResult {
+        val url = candidate.url.toHttpUrlOrNull()
+        if (url == null || !url.isHttps) {
+            return failedRaceCandidate(candidate, PluginMarketLoadError.NETWORK)
+        }
+        val minuteStamp = (System.currentTimeMillis() / 60_000L).toString()
+        val stampedUrl = url.newBuilder()
+            .setQueryParameter("t", minuteStamp)
+            .build()
+        return try {
+            PluginDownloadTransport.executeSuspend(raceClient, stampedUrl) { response ->
+                when (val read = readIndexResponse(response)) {
+                    is IndexFetchResult.Failure -> failedRaceCandidate(candidate, read.error)
+                    is IndexFetchResult.Success -> {
+                        val catalog = decodeIndexBytes(read.bytes, canonicalIndexUrl)
+                        if (catalog == null) {
+                            failedRaceCandidate(candidate, PluginMarketLoadError.INVALID_INDEX)
+                        } else {
+                            IndexRaceResult.Valid(read.bytes, catalog, candidate.mirrorPrefix)
+                        }
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: IOException) {
+            Log.w(MARKET_TAG, "Failed to fetch market index candidate")
+            failedRaceCandidate(candidate, PluginMarketLoadError.NETWORK)
+        } catch (error: Exception) {
+            Log.w(MARKET_TAG, "Failed to decode market index response", error)
+            failedRaceCandidate(candidate, PluginMarketLoadError.NETWORK)
+        }
+    }
+
+    private fun failedRaceCandidate(
+        candidate: MirrorCandidateUrl,
+        error: PluginMarketLoadError
+    ): IndexRaceResult.Failed {
+        candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+        return IndexRaceResult.Failed(error)
+    }
+
+    private fun readIndexResponse(response: Response): IndexFetchResult {
+        if (!response.isSuccessful) {
+            return IndexFetchResult.Failure(PluginMarketLoadError.NETWORK)
+        }
+        if (response.body.contentLength() > MAX_MARKET_INDEX_BYTES.toLong()) {
+            return IndexFetchResult.Failure(PluginMarketLoadError.TOO_LARGE)
+        }
+        val source = response.body.source()
+        if (source.request(MAX_MARKET_INDEX_BYTES.toLong() + 1L)) {
+            return IndexFetchResult.Failure(PluginMarketLoadError.TOO_LARGE)
+        }
+        val bytes = source.readByteArray()
+        return when {
+            bytes.isEmpty() -> IndexFetchResult.Failure(PluginMarketLoadError.INVALID_INDEX)
+            bytes.size > MAX_MARKET_INDEX_BYTES ->
+                IndexFetchResult.Failure(PluginMarketLoadError.TOO_LARGE)
+
+            else -> IndexFetchResult.Success(bytes)
+        }
+    }
+
+    private fun decodeIndexBytes(bytes: ByteArray, canonicalIndexUrl: HttpUrl): PluginMarketCatalog? {
+        val raw = try {
+            bytes.decodeToString(throwOnInvalidSequence = true)
+        } catch (_: Exception) {
+            return null
+        }
+        return decodePluginMarketCatalog(raw, canonicalIndexUrl)
     }
 
     private fun writeCache(source: PluginMarketSource, bytes: ByteArray) {
@@ -352,7 +512,7 @@ internal class PluginMarketRepository(context: Context) {
     }
 }
 
-private fun canonicalMarketSourceUrl(raw: String): HttpUrl? {
+internal fun canonicalMarketSourceUrl(raw: String): HttpUrl? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty() || trimmed.length > MAX_PLUGIN_MARKET_URL_LENGTH) return null
     return pluginScriptDownloadUrl(trimmed)

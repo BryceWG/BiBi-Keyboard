@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.plugin.formatPluginSourceLabel
 import com.brycewg.asrkb.asr.provider.PluginIconSpec
 import com.brycewg.asrkb.asr.provider.ProviderCapability
 import com.brycewg.asrkb.ui.AsrVendorTag
@@ -723,15 +724,15 @@ internal fun ProviderManagerInstallConfirmDialog(
                 add(
                     stringResource(
                         R.string.asr_provider_manager_permission_update_source_declared,
-                        declaredUpdateUrl.toString()
+                        formatPluginSourceLabel(declaredUpdateUrl)
                     )
                 )
             } else if (declaredUpdateUrl != previousUpdateUrl) {
                 add(
                     stringResource(
                         R.string.asr_provider_manager_permission_update_source_changed,
-                        previousUpdateUrl.toString(),
-                        declaredUpdateUrl.toString()
+                        formatPluginSourceLabel(previousUpdateUrl),
+                        formatPluginSourceLabel(declaredUpdateUrl)
                     )
                 )
             }

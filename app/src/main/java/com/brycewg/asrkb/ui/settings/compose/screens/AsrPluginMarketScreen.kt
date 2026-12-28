@@ -70,6 +70,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.plugin.PluginMarketLoadError
 import com.brycewg.asrkb.asr.plugin.PluginMarketSource
 import com.brycewg.asrkb.asr.plugin.PluginMarketSourceError
+import com.brycewg.asrkb.asr.plugin.formatPluginSourceLabel
 import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.ui.settings.compose.components.ChoiceTags
 import com.brycewg.asrkb.ui.settings.compose.components.MaterialSettingsAlertDialog
@@ -187,6 +188,7 @@ internal fun AsrPluginMarketScreen(
                 PluginMarketInstalledState.NOT_INSTALLED -> Unit
             }
 
+            PluginMarketCardStatus.SOURCE_CONFLICT,
             PluginMarketCardStatus.REQUIRES_APP_UPDATE -> Unit
         }
     }
@@ -925,6 +927,12 @@ private fun resolveMarketCardAction(card: PluginMarketCardItem): MarketCardActio
         enabled = true
     )
 
+    PluginMarketCardStatus.SOURCE_CONFLICT -> MarketCardActionSpec(
+        labelRes = R.string.asr_plugin_market_status_source_conflict,
+        tone = MarketActionTone.NEUTRAL,
+        enabled = false
+    )
+
     PluginMarketCardStatus.REQUIRES_APP_UPDATE -> MarketCardActionSpec(
         labelRes = R.string.asr_plugin_market_action_requires_app_update,
         tone = MarketActionTone.NEUTRAL,
@@ -964,6 +972,7 @@ private fun MarketPluginPreviewDialog(
 ) {
     val context = LocalContext.current
     val item = card.item
+    val isSourceConflict = card.status == PluginMarketCardStatus.SOURCE_CONFLICT
     val actionSpec = resolveMarketCardAction(card)
     val actionText = stringResource(actionSpec.labelRes)
     val busyForItem = operationBusy != null && busyProviderId == item.id
@@ -984,6 +993,25 @@ private fun MarketPluginPreviewDialog(
             add(stringResource(R.string.asr_plugin_market_author, author))
         }
     }
+    val footerLines = buildList {
+        add(
+            stringResource(
+                R.string.asr_plugin_market_details_source,
+                formatPluginSourceLabel(item.scriptUrl)
+            )
+        )
+        add(stringResource(R.string.asr_plugin_market_details_sha256, item.sha256.take(12)))
+        if (isSourceConflict) {
+            val hintRes = if (card.installedState == PluginMarketInstalledState.BUILTIN ||
+                card.installedState == PluginMarketInstalledState.USER_OVERRIDE_BUILTIN
+            ) {
+                R.string.asr_plugin_market_source_conflict_builtin_hint
+            } else {
+                R.string.asr_plugin_market_source_conflict_hint
+            }
+            add(stringResource(hintRes))
+        }
+    }
     val model = ProviderDetailsDialogModel(
         key = item.id,
         icon = item.icon,
@@ -996,16 +1024,18 @@ private fun MarketPluginPreviewDialog(
         tags = rawVendorTagsToChoiceTags(context, item.tags),
         capabilities = capabilityChoiceTagsFromStrings(context, item.capabilities),
         showCapabilitiesSection = true,
-        footerLines = listOf(
-            stringResource(R.string.asr_plugin_market_details_source, item.scriptUrl.host),
-            stringResource(R.string.asr_plugin_market_details_sha256, item.sha256.take(12))
-        )
+        footerLines = footerLines
     )
-    ProviderDetailsDialog(
-        uiMode = uiMode,
-        dialogTitle = stringResource(R.string.asr_plugin_market_details_title),
-        model = model,
-        actions = listOf(
+    val actions = if (isSourceConflict) {
+        listOf(
+            SettingsDialogAction(
+                text = stringResource(android.R.string.ok),
+                onClick = {},
+                primary = true
+            )
+        )
+    } else {
+        listOf(
             SettingsDialogAction(
                 text = actionText,
                 onClick = onAction,
@@ -1013,7 +1043,13 @@ private fun MarketPluginPreviewDialog(
                 primary = actionSpec.tone == MarketActionTone.PRIMARY,
                 destructive = actionSpec.tone == MarketActionTone.DANGER
             )
-        ),
+        )
+    }
+    ProviderDetailsDialog(
+        uiMode = uiMode,
+        dialogTitle = stringResource(R.string.asr_plugin_market_details_title),
+        model = model,
+        actions = actions,
         onDismiss = onDismiss
     )
 }

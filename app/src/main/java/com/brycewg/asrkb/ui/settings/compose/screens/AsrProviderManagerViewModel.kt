@@ -15,14 +15,23 @@ import com.brycewg.asrkb.asr.AsrVendorRecommendations
 import com.brycewg.asrkb.asr.LocalModelCheck
 import com.brycewg.asrkb.asr.plugin.ASR_PLUGIN_SOURCE_MAX_BYTES
 import com.brycewg.asrkb.asr.plugin.AsrPluginManifestException
+import com.brycewg.asrkb.asr.plugin.OFFICIAL_MARKET_ID
 import com.brycewg.asrkb.asr.plugin.PluginDownloadTooLargeException
 import com.brycewg.asrkb.asr.plugin.PluginInstallCandidate
 import com.brycewg.asrkb.asr.plugin.PluginInstallOrigin
+import com.brycewg.asrkb.asr.plugin.PluginMarketItem
+import com.brycewg.asrkb.asr.plugin.PluginMarketLoadResult
+import com.brycewg.asrkb.asr.plugin.PluginMarketRepository
+import com.brycewg.asrkb.asr.plugin.PluginMarketSource
 import com.brycewg.asrkb.asr.plugin.PluginScriptDownload
 import com.brycewg.asrkb.asr.plugin.PluginScriptEntry
+import com.brycewg.asrkb.asr.plugin.PluginScriptHashMismatchException
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepository
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryError
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryException
+import com.brycewg.asrkb.asr.plugin.canonicalMarketSourceUrl
+import com.brycewg.asrkb.asr.plugin.effectiveMarketSourceId
+import com.brycewg.asrkb.asr.plugin.formatPluginSourceLabel
 import com.brycewg.asrkb.asr.plugin.isNewerPluginVersion
 import com.brycewg.asrkb.asr.plugin.isOfficialPluginScriptUrl
 import com.brycewg.asrkb.asr.plugin.pluginScriptDownloadUrl
@@ -139,6 +148,8 @@ internal data class AsrProviderManagerItem(
     val allowUserConfiguredEndpointHost: Boolean,
     val minApiVersion: Int,
     val updateUrl: HttpUrl? = null,
+    val marketSourceId: String? = null,
+    val marketSourceLabel: String? = null,
     val localSupported: Boolean? = null,
     val localModelReady: Boolean? = null,
     val localModelSizeMb: Int? = null
@@ -203,7 +214,10 @@ private data class PendingPluginInstall(
     val updateUrl: HttpUrl?,
     val replacing: PluginScriptEntry?,
     val allowUpdateUrlChange: Boolean,
-    val installOrigin: PluginInstallOrigin
+    val installOrigin: PluginInstallOrigin,
+    val marketItem: PluginMarketItem? = null,
+    val marketSourceId: String? = null,
+    val marketSourceUrl: HttpUrl? = null
 )
 
 private sealed interface ImportSourceResult {
@@ -365,7 +379,7 @@ internal class AsrProviderManagerViewModel(
         if (!startOperation(AsrProviderManagerBusyOperation.CHECKING_ALL_UPDATES)) return
         checkAllUpdatesJob = viewModelScope.launch {
             val report = try {
-                withContext(Dispatchers.IO) { checkAsrProviderUpdates(repository) }
+                withContext(Dispatchers.IO) { checkAsrProviderUpdates(getApplication(), repository) }
             } catch (error: PluginScriptRepositoryException) {
                 Log.w(TAG, "Failed to read installed plugin metadata (${error.code})")
                 finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
@@ -391,28 +405,148 @@ internal class AsrProviderManagerViewModel(
         _operationState.update { it.copy(updateReport = null) }
     }
 
+    fun checkPluginUpdate(option: AsrProviderUpdateOption) {
+        if (!startOperation(AsrProviderManagerBusyOperation.CHECKING_UPDATE)) return
+        viewModelScope.launch {
+            checkPluginUpdateInternal(option.providerId, option)
+        }
+    }
+
     fun checkPluginUpdate(providerId: ProviderId) {
         if (!startOperation(AsrProviderManagerBusyOperation.CHECKING_UPDATE)) return
         viewModelScope.launch {
-            val installed = try {
-                withContext(Dispatchers.IO) { repository.findPlugin(providerId) }
-            } catch (error: PluginScriptRepositoryException) {
-                Log.w(TAG, "Failed to read plugin update source (${error.code})")
-                finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
-                return@launch
-            }
-            val updateUrl = installed?.updateUrl
-            if (updateUrl == null) {
-                finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
-                return@launch
-            }
-            downloadAndValidate(updateUrl, installed)
+            checkPluginUpdateInternal(providerId)
         }
+    }
+
+    private suspend fun checkPluginUpdateInternal(
+        providerId: ProviderId,
+        expectedOption: AsrProviderUpdateOption? = null
+    ) {
+        val installed = loadInstalledPlugin(providerId) ?: return
+        val ownerMarketId = installed.effectiveMarketSourceId()
+        if (ownerMarketId != null) {
+            val expectedMarketSourceId = expectedOption?.marketSourceId
+            if (expectedMarketSourceId != null && expectedMarketSourceId != ownerMarketId) {
+                finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
+                return
+            }
+            val ownerUpdate = findOwnerMarketUpdate(providerId, ownerMarketId)
+            if (ownerUpdate == null) {
+                finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
+                return
+            }
+            if (!isNewerPluginVersion(ownerUpdate.item.version, installed.version)) {
+                finishOperationSuccess(
+                    titleRes = R.string.asr_provider_manager_check_update,
+                    messageRes = R.string.asr_provider_manager_no_update
+                )
+                return
+            }
+            downloadMarketAndValidate(
+                item = ownerUpdate.item,
+                isOfficialMarket = ownerMarketId == OFFICIAL_MARKET_ID,
+                replacing = installed,
+                marketSourceId = ownerMarketId,
+                marketSourceUrl = ownerUpdate.marketSourceUrl
+            )
+            return
+        }
+        val updateUrl = installed.updateUrl
+        if (updateUrl == null) {
+            finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
+            return
+        }
+        downloadAndValidate(updateUrl, installed)
+    }
+
+    private data class OwnerMarketUpdate(
+        val item: PluginMarketItem,
+        val marketSourceUrl: HttpUrl?
+    )
+
+    private suspend fun findOwnerMarketUpdate(
+        providerId: ProviderId,
+        ownerMarketId: String
+    ): OwnerMarketUpdate? = try {
+        withContext(Dispatchers.IO) {
+            val marketRepository = PluginMarketRepository(getApplication())
+            val source = marketRepository.loadSources()
+                .firstOrNull { it.id == ownerMarketId && it.enabled }
+                ?: return@withContext null
+            val result = marketRepository.loadCatalog(source, forceRefresh = true)
+            val catalog = (result as? PluginMarketLoadResult.Success)?.catalog
+                ?: return@withContext null
+            val item = catalog.plugins.firstOrNull { it.id == providerId }
+                ?: return@withContext null
+            OwnerMarketUpdate(
+                item = item,
+                marketSourceUrl = canonicalMarketSourceUrl(source.url)
+            )
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w(TAG, "Failed to load owner market updates for ${providerId.value}", error)
+        null
+    }
+
+    private suspend fun loadInstalledPlugin(providerId: ProviderId): PluginScriptEntry? {
+        val installed = try {
+            withContext(Dispatchers.IO) { repository.findPlugin(providerId) }
+        } catch (error: PluginScriptRepositoryException) {
+            Log.w(TAG, "Failed to read plugin update source (${error.code})")
+            finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
+            return null
+        }
+        if (installed == null) {
+            finishOperationFailure(R.string.asr_provider_manager_update_source_changed)
+        }
+        return installed
+    }
+
+    private suspend fun downloadMarketAndValidate(
+        item: PluginMarketItem,
+        isOfficialMarket: Boolean,
+        replacing: PluginScriptEntry,
+        marketSourceId: String?,
+        marketSourceUrl: HttpUrl?
+    ) {
+        val source = try {
+            withContext(Dispatchers.IO) {
+                PluginScriptDownload.readVerified(getApplication(), item.scriptUrl, item.sha256)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: PluginDownloadTooLargeException) {
+            finishOperationFailure(R.string.asr_provider_manager_source_too_large)
+            return
+        } catch (_: PluginScriptHashMismatchException) {
+            finishOperationFailure(R.string.asr_plugin_market_error_hash_mismatch)
+            return
+        } catch (error: IOException) {
+            Log.w(TAG, "Market plugin download failed (${error.javaClass.simpleName})")
+            finishOperationFailure(R.string.asr_provider_manager_download_failed)
+            return
+        } catch (error: Exception) {
+            Log.w(TAG, "Market plugin download failed", error)
+            finishOperationFailure(R.string.asr_provider_manager_download_failed)
+            return
+        }
+        validateInstallSource(
+            source = source,
+            updateUrl = item.scriptUrl,
+            replacing = replacing,
+            marketItem = item,
+            isOfficialMarket = isOfficialMarket,
+            marketSourceId = marketSourceId,
+            marketSourceUrl = marketSourceUrl
+        )
     }
 
     private suspend fun downloadAndValidate(url: HttpUrl, replacing: PluginScriptEntry? = null) {
         val source = try {
-            withContext(Dispatchers.IO) { PluginScriptDownload.read(url) }
+            withContext(Dispatchers.IO) { PluginScriptDownload.read(getApplication(), url) }
         } catch (_: PluginDownloadTooLargeException) {
             finishOperationFailure(R.string.asr_provider_manager_source_too_large)
             return
@@ -427,12 +561,26 @@ internal class AsrProviderManagerViewModel(
     private suspend fun validateInstallSource(
         source: String,
         updateUrl: HttpUrl? = null,
-        replacing: PluginScriptEntry? = null
+        replacing: PluginScriptEntry? = null,
+        marketItem: PluginMarketItem? = null,
+        isOfficialMarket: Boolean = false,
+        marketSourceId: String? = null,
+        marketSourceUrl: HttpUrl? = null
     ) {
         val pending = try {
             val (candidate, existingPlugin) = withContext(Dispatchers.IO) {
                 val prepared = repository.prepareInstallCandidate(source)
                 prepared to repository.findPlugin(prepared.providerId)
+            }
+            if (marketItem != null) {
+                if (candidate.providerId != marketItem.id) {
+                    finishOperationFailure(R.string.asr_provider_manager_update_wrong_provider)
+                    return
+                }
+                if (candidate.version != marketItem.version) {
+                    finishOperationFailure(R.string.asr_plugin_market_error_provider_mismatch)
+                    return
+                }
             }
             if (replacing != null) {
                 if (candidate.providerId != replacing.providerId) {
@@ -448,14 +596,19 @@ internal class AsrProviderManagerViewModel(
                 }
             }
             val installed = replacing ?: existingPlugin
-            val pendingInstall = candidate.toProviderManagerPendingInstall(updateUrl?.host, installed)
+            val pendingInstall = candidate.toProviderManagerPendingInstall(
+                downloadHost = updateUrl?.let(::formatPluginSourceLabel),
+                installed = installed,
+                fallbackIcon = marketItem?.icon
+            )
             val isOfficialUpdate = replacing != null &&
-                !pendingInstall.hasUpdateUrlChange &&
-                (
-                    replacing.source == ProviderSource.JS_BUILTIN ||
-                        replacing.installOrigin == PluginInstallOrigin.OFFICIAL_UPDATE ||
-                        isOfficialPluginScriptUrl(updateUrl)
-                    )
+                isOfficialPluginUpdate(
+                    replacing = replacing,
+                    pendingInstall = pendingInstall,
+                    updateUrl = updateUrl,
+                    marketItem = marketItem,
+                    isOfficialMarket = isOfficialMarket
+                )
             pendingCandidate = PendingPluginInstall(
                 candidate = candidate,
                 updateUrl = updateUrl,
@@ -465,7 +618,10 @@ internal class AsrProviderManagerViewModel(
                     PluginInstallOrigin.OFFICIAL_UPDATE
                 } else {
                     PluginInstallOrigin.USER_CUSTOM
-                }
+                },
+                marketItem = marketItem,
+                marketSourceId = marketSourceId,
+                marketSourceUrl = marketSourceUrl
             )
             pendingInstall
         } catch (cancelled: CancellationException) {
@@ -488,6 +644,22 @@ internal class AsrProviderManagerViewModel(
         }
     }
 
+    private fun isOfficialPluginUpdate(
+        replacing: PluginScriptEntry,
+        pendingInstall: AsrProviderManagerPendingInstall,
+        updateUrl: HttpUrl?,
+        marketItem: PluginMarketItem?,
+        isOfficialMarket: Boolean
+    ): Boolean {
+        if (isOfficialMarket) return true
+        if (isOfficialPluginScriptUrl(updateUrl)) return true
+        if (isOfficialPluginScriptUrl(marketItem?.scriptUrl)) return true
+        if (isOfficialPluginScriptUrl(pendingInstall.declaredUpdateUrl)) return true
+        if (pendingInstall.hasUpdateUrlChange) return false
+        return replacing.source == ProviderSource.JS_BUILTIN ||
+            replacing.installOrigin == PluginInstallOrigin.OFFICIAL_UPDATE
+    }
+
     fun cancelPendingInstall() {
         if (_operationState.value.busy != null) return
         pendingCandidate = null
@@ -508,6 +680,9 @@ internal class AsrProviderManagerViewModel(
                         updateUrl = pending.updateUrl,
                         replacing = pending.replacing,
                         allowUpdateUrlChange = pending.allowUpdateUrlChange,
+                        marketItem = pending.marketItem,
+                        marketSourceId = pending.marketSourceId,
+                        marketSourceUrl = pending.marketSourceUrl,
                         installOrigin = pending.installOrigin
                     )
                 }
@@ -854,13 +1029,23 @@ internal class AsrProviderManagerViewModel(
         internal fun loadProviderList(context: Context): AsrProviderManagerUiState {
             val registryDescriptors = AsrProviderRegistry.all.map { it.descriptor }
             val pluginEntries = PluginScriptRepository(context).listPlugins()
+            val marketSourcesById = try {
+                PluginMarketRepository(context).loadSources().associateBy { it.id }
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to load market sources for provider list", error)
+                emptyMap()
+            }
             val descriptorsById = registryDescriptors.associateBy { it.id }
             val merged = LinkedHashMap<ProviderId, AsrProviderManagerItem>()
             registryDescriptors.forEach { descriptor ->
                 merged[descriptor.id] = descriptor.toManagerItem(context)
             }
             pluginEntries.forEach { entry ->
-                merged[entry.providerId] = entry.toManagerItem(context, descriptorsById[entry.providerId])
+                merged[entry.providerId] = entry.toManagerItem(
+                    context,
+                    descriptorsById[entry.providerId],
+                    marketSourcesById
+                )
             }
 
             val builtinOnline = ArrayList<AsrProviderManagerItem>()
@@ -950,7 +1135,8 @@ internal class AsrProviderManagerViewModel(
 
         private fun PluginScriptEntry.toManagerItem(
             context: Context,
-            descriptor: ProviderDescriptor?
+            descriptor: ProviderDescriptor?,
+            marketSourcesById: Map<String, PluginMarketSource>
         ): AsrProviderManagerItem {
             val manifest = manifest
             val hasBaseline = hasBuiltinBaseline || descriptor?.hasBuiltinBaseline == true
@@ -969,6 +1155,12 @@ internal class AsrProviderManagerViewModel(
                 )
 
                 else -> LocalPluginMeta()
+            }
+            val ownerMarketId = effectiveMarketSourceId()
+            val marketSourceLabel = when {
+                ownerMarketId == null || ownerMarketId == OFFICIAL_MARKET_ID -> null
+                else -> marketSourcesById[ownerMarketId]?.name?.takeIf { it.isNotBlank() }
+                    ?: marketSourceUrl?.let(::formatPluginSourceLabel)
             }
             return AsrProviderManagerItem(
                 providerId = providerId,
@@ -989,6 +1181,8 @@ internal class AsrProviderManagerViewModel(
                 allowUserConfiguredEndpointHost = manifest.allowUserConfiguredEndpointHost,
                 minApiVersion = manifest.minApiVersion,
                 updateUrl = updateUrl,
+                marketSourceId = ownerMarketId,
+                marketSourceLabel = marketSourceLabel,
                 localSupported = localMeta.supported,
                 localModelReady = localMeta.modelReady,
                 localModelSizeMb = localMeta.sizeMb

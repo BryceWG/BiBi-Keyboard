@@ -131,4 +131,6 @@
     <string name="asr_provider_manager_permission_credentials_removed">لم تعد تُعتبر حقول بيانات اعتماد حساسة: %1$s</string>
     <string name="asr_provider_manager_permission_update_source_declared">مصدر التحديث المعلن من هذه الإضافة: %1$s</string>
     <string name="asr_provider_manager_permission_update_source_changed">تغيير مصدر التحديث: %1$s → %2$s</string>
+    <string name="asr_provider_manager_install_source">مصدر التثبيت: %1$s</string>
+    <string name="asr_provider_manager_install_source_official">متجر الإضافات الرسمي</string>
 </resources>

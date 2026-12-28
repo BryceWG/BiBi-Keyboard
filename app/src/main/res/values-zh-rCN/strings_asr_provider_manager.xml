@@ -131,4 +131,6 @@
     <string name="asr_provider_manager_permission_credentials_removed">不再标记为敏感凭据字段：%1$s</string>
     <string name="asr_provider_manager_permission_update_source_declared">此插件声明的更新源：%1$s</string>
     <string name="asr_provider_manager_permission_update_source_changed">更新源变更：%1$s → %2$s</string>
+    <string name="asr_provider_manager_install_source">安装来源：%1$s</string>
+    <string name="asr_provider_manager_install_source_official">官方插件市场</string>
 </resources>

@@ -102,7 +102,9 @@ internal data class PluginScriptEntry(
     val hasBuiltinBaseline: Boolean,
     val scriptSha256: String,
     val updateUrl: HttpUrl?,
-    val installOrigin: PluginInstallOrigin? = null
+    val installOrigin: PluginInstallOrigin? = null,
+    val marketSourceId: String? = null,
+    val marketSourceUrl: HttpUrl? = null
 )
 
 internal data class PluginScriptSnapshot(
@@ -170,7 +172,9 @@ private data class PluginVersionRecord(
     val manifestJson: JsonObject,
     val updateUrl: HttpUrl? = null,
     val marketIcon: PluginIconSpec? = null,
-    val installOrigin: PluginInstallOrigin? = null
+    val installOrigin: PluginInstallOrigin? = null,
+    val marketSourceId: String? = null,
+    val marketSourceUrl: HttpUrl? = null
 )
 
 private data class RepositoryView(
@@ -200,7 +204,9 @@ private data class RepositoryView(
         hasBuiltinBaseline = record.providerId in builtinsById,
         scriptSha256 = record.scriptSha256,
         updateUrl = record.updateUrl,
-        installOrigin = record.installOrigin
+        installOrigin = record.installOrigin,
+        marketSourceId = record.marketSourceId,
+        marketSourceUrl = record.marketSourceUrl
     )
 }
 
@@ -385,6 +391,8 @@ internal class PluginScriptRepository(
         replacing: PluginScriptEntry? = null,
         allowUpdateUrlChange: Boolean = false,
         marketItem: PluginMarketItem? = null,
+        marketSourceId: String? = null,
+        marketSourceUrl: HttpUrl? = null,
         installOrigin: PluginInstallOrigin = PluginInstallOrigin.USER_CUSTOM
     ): PluginScriptEntry = synchronized(REPOSITORY_LOCK) {
         val validated = candidate as? ValidatedInstallCandidate
@@ -470,8 +478,28 @@ internal class PluginScriptRepository(
         val declaredUpdateUrl = validated.declaredUpdateUrl ?: decoded.updateUrl?.let(::pluginScriptDownloadUrl)
         val resolvedUpdateUrl = when {
             previousUpdateUrl == null -> declaredUpdateUrl ?: marketItem?.scriptUrl ?: updateUrl
-            allowUpdateUrlChange -> declaredUpdateUrl ?: previousUpdateUrl
+            allowUpdateUrlChange -> declaredUpdateUrl ?: marketItem?.scriptUrl ?: previousUpdateUrl
+            marketItem != null && declaredUpdateUrl == null -> marketItem.scriptUrl
             else -> previousUpdateUrl
+        }
+        val isMarketInstall = marketItem != null || marketSourceId != null
+        val resolvedMarketSourceId: String?
+        val resolvedMarketSourceUrl: HttpUrl?
+        when {
+            isMarketInstall -> {
+                resolvedMarketSourceId = marketSourceId
+                resolvedMarketSourceUrl = marketSourceUrl
+            }
+
+            replacing != null && !allowUpdateUrlChange -> {
+                resolvedMarketSourceId = oldEntry?.marketSourceId
+                resolvedMarketSourceUrl = oldEntry?.marketSourceUrl
+            }
+
+            else -> {
+                resolvedMarketSourceId = null
+                resolvedMarketSourceUrl = null
+            }
         }
         val newRecord = userVersionRecord(
             manifest = decoded,
@@ -480,7 +508,9 @@ internal class PluginScriptRepository(
             scriptRef = scriptRef,
             updateUrl = resolvedUpdateUrl,
             marketIcon = if (marketItem != null) marketItem.icon else oldEntry?.marketIcon,
-            installOrigin = installOrigin
+            installOrigin = installOrigin,
+            marketSourceId = resolvedMarketSourceId,
+            marketSourceUrl = resolvedMarketSourceUrl
         ).withDisplayIcon(view.builtinsById)
         val updatedEntries = LinkedHashMap(view.stateEntries).apply {
             put(decoded.id, newRecord)
@@ -877,6 +907,16 @@ internal class PluginScriptRepository(
             failRepository(PluginScriptRepositoryError.INVALID_STATE, "Plugin registry entry version does not match its manifest")
         }
         val storedUpdateUrl = (obj["updateUrl"] as? JsonPrimitive)?.content?.let(::pluginScriptDownloadUrl)
+        val storedMarketSourceId = obj.optionalStringField(
+            key = "marketSourceId",
+            code = PluginScriptRepositoryError.INVALID_STATE,
+            message = "Plugin registry entry marketSourceId must be a string"
+        )?.takeIf { it.isNotBlank() }
+        val storedMarketSourceUrl = obj.optionalStringField(
+            key = "marketSourceUrl",
+            code = PluginScriptRepositoryError.INVALID_STATE,
+            message = "Plugin registry entry marketSourceUrl must be a string"
+        )?.let(::canonicalMarketSourceUrl)
         val installOrigin = when (
             val rawOrigin = obj.optionalStringField(
                 key = "installOrigin",
@@ -898,7 +938,9 @@ internal class PluginScriptRepository(
             scriptRef = scriptRef,
             updateUrl = storedUpdateUrl ?: manifest.updateUrl?.let(::pluginScriptDownloadUrl),
             marketIcon = obj["marketIcon"]?.let { decodeMarketIcon(it) },
-            installOrigin = installOrigin
+            installOrigin = installOrigin,
+            marketSourceId = storedMarketSourceId,
+            marketSourceUrl = storedMarketSourceUrl
         )
     }
 
@@ -949,6 +991,8 @@ internal class PluginScriptRepository(
                                 put("sha256", entry.scriptSha256)
                                 put("manifest", entry.manifestJson)
                                 entry.updateUrl?.let { put("updateUrl", it.toString()) }
+                                entry.marketSourceId?.let { put("marketSourceId", it) }
+                                entry.marketSourceUrl?.let { put("marketSourceUrl", it.toString()) }
                                 entry.marketIcon?.let { icon ->
                                     val iconJson = buildJsonObject {
                                         put("light", icon.lightUrl)
@@ -986,7 +1030,9 @@ internal class PluginScriptRepository(
         scriptRef: String,
         updateUrl: HttpUrl?,
         marketIcon: PluginIconSpec?,
-        installOrigin: PluginInstallOrigin
+        installOrigin: PluginInstallOrigin,
+        marketSourceId: String? = null,
+        marketSourceUrl: HttpUrl? = null
     ): PluginVersionRecord = PluginVersionRecord(
         providerId = manifest.id,
         source = ProviderSource.JS_USER,
@@ -997,7 +1043,9 @@ internal class PluginScriptRepository(
         manifestJson = manifestJson,
         updateUrl = updateUrl,
         marketIcon = marketIcon,
-        installOrigin = installOrigin
+        installOrigin = installOrigin,
+        marketSourceId = marketSourceId,
+        marketSourceUrl = marketSourceUrl
     )
 
     private fun readVerifiedSnapshot(record: PluginVersionRecord): PluginScriptSnapshot {

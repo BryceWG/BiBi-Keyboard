@@ -93,4 +93,7 @@
     <string name="asr_plugin_market_restore_failed">組み込み版に戻せませんでした。</string>
     <string name="asr_plugin_market_deleting">プラグインを削除中…</string>
     <string name="asr_plugin_market_restoring">組み込み版に戻しています…</string>
+    <string name="asr_plugin_market_status_source_conflict">別ソースで導入済み</string>
+    <string name="asr_plugin_market_source_conflict_hint">このプラグイン ID は別のソースからすでに導入されているため、このマーケットから上書きできません。ソースを切り替える場合は、先にプロバイダー管理から既存のプラグインを削除してください。</string>
+    <string name="asr_plugin_market_source_conflict_builtin_hint">このプラグイン ID は公式組み込みプラグインのため、サードパーティマーケットから上書きできません。</string>
 </resources>

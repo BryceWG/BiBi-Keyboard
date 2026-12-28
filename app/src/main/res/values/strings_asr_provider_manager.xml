@@ -131,4 +131,6 @@
     <string name="asr_provider_manager_permission_credentials_removed">No longer marked as sensitive credential fields: %1$s</string>
     <string name="asr_provider_manager_permission_update_source_declared">Update source declared by this plugin: %1$s</string>
     <string name="asr_provider_manager_permission_update_source_changed">Update source changes: %1$s → %2$s</string>
+    <string name="asr_provider_manager_install_source">Install source: %1$s</string>
+    <string name="asr_provider_manager_install_source_official">Official Plugin Market</string>
 </resources>

@@ -1,18 +1,12 @@
 // Fetches user-selected plugin files independently of the recognition HTTP bridge.
 package com.brycewg.asrkb.asr.plugin
 
+import android.content.Context
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
 
 internal fun pluginScriptDownloadUrl(value: String): HttpUrl? = value.trim()
     .takeIf { it.startsWith("https://", ignoreCase = true) }
@@ -30,7 +24,7 @@ internal object PluginScriptDownload {
         .callTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    suspend fun read(url: HttpUrl): String = readBytes(Request.Builder().url(url).build())
+    suspend fun read(url: HttpUrl): String = readCandidateBytes(url)
         .decodeToString(throwOnInvalidSequence = true)
 
     /**
@@ -38,37 +32,66 @@ internal object PluginScriptDownload {
      * before any manifest parsing or repository write can happen.
      */
     suspend fun readVerified(url: HttpUrl, expectedSha256: String): String {
-        val bytes = readBytes(Request.Builder().url(url).build())
+        val bytes = readCandidateBytes(url)
         if (sha256Hex(bytes) != expectedSha256) {
             throw PluginScriptHashMismatchException()
         }
         return bytes.decodeToString(throwOnInvalidSequence = true)
     }
 
-    private suspend fun readBytes(request: Request): ByteArray = suspendCancellableCoroutine { continuation ->
-        val call = client.newCall(request)
-        continuation.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWithException(e)
-            }
+    suspend fun read(context: Context, url: HttpUrl): String = readWithCandidates(context, url, expectedSha256 = null)
 
-            override fun onResponse(call: Call, response: Response) {
-                val bytes = try {
-                    response.use {
-                        if (!it.isSuccessful) throw IOException("Plugin download returned HTTP ${it.code}")
-                        val source = it.body.source()
-                        if (source.request(ASR_PLUGIN_SOURCE_MAX_BYTES.toLong() + 1)) {
-                            throw PluginDownloadTooLargeException()
-                        }
-                        source.readByteArray()
-                    }
-                } catch (error: IOException) {
-                    continuation.resumeWithException(error)
-                    return
-                }
-                continuation.resume(bytes)
+    suspend fun readVerified(context: Context, url: HttpUrl, expectedSha256: String): String = readWithCandidates(context, url, expectedSha256 = expectedSha256)
+
+    private suspend fun readWithCandidates(
+        context: Context,
+        url: HttpUrl,
+        expectedSha256: String?
+    ): String {
+        val candidates = PluginDownloadTransport.buildTransportCandidates(context, url)
+        var lastError: IOException? = null
+        var sawHashMismatch = false
+        for (candidate in candidates) {
+            val candidateUrl = candidate.url.toHttpUrlOrNull()?.takeIf { it.isHttps }
+            if (candidateUrl == null) {
+                lastError = IOException("Invalid plugin download URL")
+                candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+                continue
             }
-        })
+            try {
+                val bytes = readCandidateBytes(candidateUrl)
+                if (expectedSha256 != null && sha256Hex(bytes) != expectedSha256) {
+                    sawHashMismatch = true
+                    candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+                    continue
+                }
+                PluginDownloadTransport.rememberWorkingMirror(candidate.mirrorPrefix)
+                return bytes.decodeToString(throwOnInvalidSequence = true)
+            } catch (error: PluginDownloadTooLargeException) {
+                throw error
+            } catch (error: IOException) {
+                lastError = error
+                candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+            }
+        }
+        if (sawHashMismatch) {
+            throw PluginScriptHashMismatchException()
+        }
+        throw lastError ?: IOException("Plugin download failed")
+    }
+
+    private suspend fun readCandidateBytes(url: HttpUrl): ByteArray = PluginDownloadTransport.executeSuspend(client, url) { response ->
+        if (!response.isSuccessful) {
+            throw IOException("Plugin download returned HTTP ${response.code}")
+        }
+        val source = response.body.source()
+        if (source.request(ASR_PLUGIN_SOURCE_MAX_BYTES.toLong() + 1)) {
+            throw PluginDownloadTooLargeException()
+        }
+        val bytes = source.readByteArray()
+        if (bytes.size > ASR_PLUGIN_SOURCE_MAX_BYTES) {
+            throw PluginDownloadTooLargeException()
+        }
+        bytes
     }
 }

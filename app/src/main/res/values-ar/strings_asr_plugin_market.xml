@@ -93,4 +93,7 @@
     <string name="asr_plugin_market_restore_failed">تعذّرت استعادة الإصدار المدمج.</string>
     <string name="asr_plugin_market_deleting">جارٍ حذف الإضافة…</string>
     <string name="asr_plugin_market_restoring">جارٍ استعادة الإصدار المدمج…</string>
+    <string name="asr_plugin_market_status_source_conflict">مثبّت من مصدر آخر</string>
+    <string name="asr_plugin_market_source_conflict_hint">معرّف هذه الإضافة مثبّت بالفعل من مصدر آخر ولا يمكن استبداله من هذا المتجر. لتغيير المصدر، احذف الإضافة الحالية من إدارة المزوّدين أولاً.</string>
+    <string name="asr_plugin_market_source_conflict_builtin_hint">معرّف هذه الإضافة يخص إضافة رسمية مدمجة ولا يمكن استبداله من متجر خارجي.</string>
 </resources>

@@ -3,11 +3,17 @@ package com.brycewg.asrkb.ui
 import android.content.Context
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.store.Prefs
+import com.brycewg.asrkb.store.normalizeDownloadMirrorPrefix
 
 internal data class DownloadSourceOption(
     val label: String,
     val url: String,
     val fallbackUrls: List<String> = listOf(url)
+)
+
+internal data class MirrorCandidateUrl(
+    val url: String,
+    val mirrorPrefix: String?
 )
 
 internal object DownloadSourceConfig {
@@ -48,5 +54,30 @@ internal object DownloadSourceConfig {
         }
     }
 
+    fun buildMirrorCandidates(
+        context: Context,
+        canonicalUrl: String,
+        preferredMirrorPrefix: String? = null
+    ): List<MirrorCandidateUrl> {
+        if (!canonicalUrl.startsWith(GITHUB_PREFIX)) {
+            return listOf(MirrorCandidateUrl(canonicalUrl, null))
+        }
+        val prefixes = LinkedHashSet<String>()
+        normalizeHttpsMirrorPrefix(preferredMirrorPrefix)?.let(prefixes::add)
+        mirrors.forEach { mirror -> prefixes += mirror.prefix }
+        Prefs(context).customDownloadMirrors.forEach { raw ->
+            normalizeHttpsMirrorPrefix(raw)?.let(prefixes::add)
+        }
+        return prefixes.map { prefix -> MirrorCandidateUrl(prefix + canonicalUrl, prefix) } +
+            MirrorCandidateUrl(canonicalUrl, null)
+    }
+
     fun isBuiltInMirror(prefix: String): Boolean = mirrors.any { it.prefix == prefix }
+
+    private fun normalizeHttpsMirrorPrefix(value: String?): String? {
+        val raw = value?.trim().orEmpty()
+        if (raw.isEmpty() || !raw.startsWith("https://", ignoreCase = true)) return null
+        val normalized = normalizeDownloadMirrorPrefix(raw) ?: return null
+        return normalized.takeIf { it.startsWith("https://", ignoreCase = true) }
+    }
 }

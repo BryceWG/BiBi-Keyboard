@@ -131,4 +131,6 @@
     <string name="asr_provider_manager_permission_credentials_removed">機密認証情報フィールドとして扱われなくなりました：%1$s</string>
     <string name="asr_provider_manager_permission_update_source_declared">このプラグインが宣言した更新元：%1$s</string>
     <string name="asr_provider_manager_permission_update_source_changed">更新元の変更：%1$s → %2$s</string>
+    <string name="asr_provider_manager_install_source">インストール元：%1$s</string>
+    <string name="asr_provider_manager_install_source_official">公式プラグインマーケット</string>
 </resources>

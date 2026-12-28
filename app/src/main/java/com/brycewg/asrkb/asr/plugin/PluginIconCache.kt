@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 private const val MEMORY_CACHE_MAX_ENTRIES = 48
 private const val ICON_CACHE_DIR_NAME = "plugin_icons"
@@ -48,6 +48,11 @@ private val WEBP_MAGIC = byteArrayOf(0x57, 0x45, 0x42, 0x50)
  * throw to callers. Decoding is bounded to 256px per side with a 256 KiB response limit.
  */
 internal object PluginIconCache {
+    private data class RemoteIconPayload(
+        val bytes: ByteArray,
+        val bitmap: ImageBitmap
+    )
+
     private val memoryCache = LruCache<String, ImageBitmap>(MEMORY_CACHE_MAX_ENTRIES)
     private val failedUrls = ConcurrentHashMap.newKeySet<String>()
     private val inFlight = ConcurrentHashMap<String, Deferred<ImageBitmap?>>()
@@ -178,32 +183,48 @@ internal object PluginIconCache {
             }
         }
         if (generation.get() != expectedGeneration) return null
-        val downloadedBytes = fetchRemoteBytes(url) ?: run {
-            if (generation.get() == expectedGeneration) failedUrls.add(url)
-            return null
-        }
-        val decoded = decodeIconBytes(downloadedBytes)
-        if (decoded == null) {
+        val downloaded = fetchRemoteBytes(context, url) ?: run {
             if (generation.get() == expectedGeneration) failedUrls.add(url)
             return null
         }
         if (generation.get() == expectedGeneration) {
             try {
-                writeBytesAtomically(cacheFile, downloadedBytes)
+                writeBytesAtomically(cacheFile, downloaded.bytes)
             } catch (_: Exception) {
                 // Disk caching is best-effort; the decoded memory entry still serves this session.
             }
-            memoryCache.put(url, decoded)
+            memoryCache.put(url, downloaded.bitmap)
         }
-        return decoded
+        return downloaded.bitmap
     }
 
-    private fun fetchRemoteBytes(url: String): ByteArray? = try {
-        val request = Request.Builder()
-            .url(url)
-            .get()
-            .build()
-        client.newCall(request).execute().use { response ->
+    private fun fetchRemoteBytes(context: Context, url: String): RemoteIconPayload? {
+        val canonicalUrl = pluginScriptDownloadUrl(url) ?: return null
+        val candidates = PluginDownloadTransport.buildTransportCandidates(context, canonicalUrl)
+        for (candidate in candidates) {
+            val candidateUrl = pluginScriptDownloadUrl(candidate.url)
+            if (candidateUrl == null) {
+                candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+                continue
+            }
+            val bytes = fetchCandidateBytes(candidateUrl)
+            if (bytes == null || bytes.isEmpty() || bytes.size > MAX_ICON_RESPONSE_BYTES) {
+                candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+                continue
+            }
+            val decoded = decodeIconBytes(bytes)
+            if (decoded == null) {
+                candidate.mirrorPrefix?.let(PluginDownloadTransport::clearPreferredMirrorIf)
+                continue
+            }
+            PluginDownloadTransport.rememberWorkingMirror(candidate.mirrorPrefix)
+            return RemoteIconPayload(bytes = bytes, bitmap = decoded)
+        }
+        return null
+    }
+
+    private fun fetchCandidateBytes(url: HttpUrl): ByteArray? = try {
+        PluginDownloadTransport.execute(client, url).use { response ->
             if (!response.isSuccessful) {
                 null
             } else {

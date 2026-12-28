@@ -89,9 +89,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.AsrVendorRecommendations
+import com.brycewg.asrkb.asr.plugin.OFFICIAL_MARKET_ID
 import com.brycewg.asrkb.asr.plugin.PluginIconCache
+import com.brycewg.asrkb.asr.plugin.formatPluginSourceLabel
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.ProviderId
+import com.brycewg.asrkb.asr.provider.ProviderSource
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.store.parseProviderIdOrNull
 import com.brycewg.asrkb.ui.AsrRecommendationLanguages
@@ -390,7 +393,9 @@ internal fun AsrProviderManagerScreen(
                 onClick = ::openCreateSheet
             )
             val canCheckUpdates = (state.builtinOnline + state.userPlugins + state.localModels).any {
-                it.updateUrl != null
+                it.source == ProviderSource.JS_BUILTIN ||
+                    it.source == ProviderSource.JS_USER ||
+                    it.updateUrl != null
             }
             ProviderManagerToolbarAction(
                 uiMode = uiMode,
@@ -592,7 +597,7 @@ internal fun AsrProviderManagerScreen(
             report = report,
             onDismiss = viewModel::dismissUpdateReport,
             onSelect = { option ->
-                viewModel.checkPluginUpdate(option.providerId)
+                viewModel.checkPluginUpdate(option)
             }
         )
     }
@@ -790,8 +795,18 @@ private fun ProviderManagerDetailsDialog(
         }
     }
     val footerLines = buildList {
-        item.updateUrl?.host?.let { host ->
-            add(stringResource(R.string.asr_provider_manager_original_link, host))
+        val hasInstallSource = item.marketSourceId == OFFICIAL_MARKET_ID ||
+            !item.marketSourceLabel.isNullOrBlank()
+        if (hasInstallSource) {
+            val resolvedLabel = if (item.marketSourceId == OFFICIAL_MARKET_ID) {
+                stringResource(R.string.asr_provider_manager_install_source_official)
+            } else {
+                item.marketSourceLabel.orEmpty()
+            }
+            add(stringResource(R.string.asr_provider_manager_install_source, resolvedLabel))
+        }
+        item.updateUrl?.let { url ->
+            add(stringResource(R.string.asr_provider_manager_original_link, formatPluginSourceLabel(url)))
         }
         if (item.isJsPlugin) {
             val hosts = item.allowedDomains.sorted().joinToString(", ")
@@ -822,7 +837,10 @@ private fun ProviderManagerDetailsDialog(
         footerLines = footerLines
     )
     val actions = buildList {
-        if (item.updateUrl != null) {
+        if (item.source == ProviderSource.JS_BUILTIN ||
+            item.source == ProviderSource.JS_USER ||
+            item.updateUrl != null
+        ) {
             add(
                 SettingsDialogAction(
                     text = stringResource(android.R.string.ok),

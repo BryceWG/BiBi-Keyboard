@@ -93,4 +93,7 @@
     <string name="asr_plugin_market_restore_failed">无法恢复内置版本。</string>
     <string name="asr_plugin_market_deleting">正在删除插件…</string>
     <string name="asr_plugin_market_restoring">正在恢复内置版本…</string>
+    <string name="asr_plugin_market_status_source_conflict">其他来源已安装</string>
+    <string name="asr_plugin_market_source_conflict_hint">此插件 ID 已从其他来源安装，不能从当前市场覆盖安装。如需切换来源，请先在供应商管理中删除现有插件。</string>
+    <string name="asr_plugin_market_source_conflict_builtin_hint">此插件 ID 属于官方内置插件，不能从第三方市场覆盖安装。</string>
 </resources>

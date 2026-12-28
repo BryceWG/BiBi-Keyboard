@@ -93,4 +93,7 @@
     <string name="asr_plugin_market_restore_failed">無法還原內建版本。</string>
     <string name="asr_plugin_market_deleting">正在刪除外掛…</string>
     <string name="asr_plugin_market_restoring">正在還原內建版本…</string>
+    <string name="asr_plugin_market_status_source_conflict">其他來源已安裝</string>
+    <string name="asr_plugin_market_source_conflict_hint">此外掛 ID 已從其他來源安裝，不能從目前市場覆寫安裝。如需切換來源，請先在供應商管理中刪除現有外掛。</string>
+    <string name="asr_plugin_market_source_conflict_builtin_hint">此外掛 ID 屬於官方內建外掛，不能從第三方市場覆寫安裝。</string>
 </resources>

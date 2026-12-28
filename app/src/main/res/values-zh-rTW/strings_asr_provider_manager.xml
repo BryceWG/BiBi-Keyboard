@@ -131,4 +131,6 @@
     <string name="asr_provider_manager_permission_credentials_removed">不再標記為敏感憑證欄位：%1$s</string>
     <string name="asr_provider_manager_permission_update_source_declared">此外掛宣告的更新來源：%1$s</string>
     <string name="asr_provider_manager_permission_update_source_changed">更新來源變更：%1$s → %2$s</string>
+    <string name="asr_provider_manager_install_source">安裝來源：%1$s</string>
+    <string name="asr_provider_manager_install_source_official">官方外掛市場</string>
 </resources>

@@ -30,6 +30,9 @@ import com.brycewg.asrkb.asr.plugin.PluginScriptEntry
 import com.brycewg.asrkb.asr.plugin.PluginScriptHashMismatchException
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepository
 import com.brycewg.asrkb.asr.plugin.PluginScriptRepositoryException
+import com.brycewg.asrkb.asr.plugin.canonicalMarketSourceUrl
+import com.brycewg.asrkb.asr.plugin.effectiveMarketSourceId
+import com.brycewg.asrkb.asr.plugin.formatPluginSourceLabel
 import com.brycewg.asrkb.asr.plugin.isNewerPluginVersion
 import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
@@ -54,11 +57,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 
 internal enum class PluginMarketCardStatus {
     INSTALL,
     UPDATE,
     INSTALLED,
+    SOURCE_CONFLICT,
     REQUIRES_APP_UPDATE
 }
 
@@ -149,13 +154,16 @@ private data class PendingMarketInstall(
     val item: PluginMarketItem,
     val replacing: PluginScriptEntry?,
     val allowUpdateUrlChange: Boolean,
-    val sourceIsOfficial: Boolean
+    val sourceIsOfficial: Boolean,
+    val marketSourceId: String,
+    val marketSourceUrl: HttpUrl?
 )
 
 private data class PluginMarketInstalledInfo(
     val version: String,
     val state: PluginMarketInstalledState,
-    val localModelSizeMb: Int? = null
+    val localModelSizeMb: Int? = null,
+    val ownerMarketId: String? = null
 )
 
 private data class LocalModelMeta(
@@ -336,11 +344,26 @@ internal class AsrPluginMarketViewModel(
         ) {
             return
         }
-        val sourceIsOfficial = state.selectedSource?.let { it.isBuiltIn && it.id == OFFICIAL_MARKET_ID } == true
-        if (!startOperation(AsrPluginMarketBusy.DOWNLOADING, item.id)) return
+        val selectedSource = state.selectedSource ?: return
+        val sourceIsOfficial = selectedSource.isBuiltIn && selectedSource.id == OFFICIAL_MARKET_ID
+        val marketSourceUrl = canonicalMarketSourceUrl(selectedSource.url)
         viewModelScope.launch {
+            val installedBeforeDownload = try {
+                withContext(Dispatchers.IO) { pluginRepository.findPlugin(item.id) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Failed to inspect installed plugin before market download", error)
+                return@launch
+            }
+            if (installedBeforeDownload != null &&
+                installedBeforeDownload.effectiveMarketSourceId() != selectedSource.id
+            ) {
+                return@launch
+            }
+            if (!startOperation(AsrPluginMarketBusy.DOWNLOADING, item.id)) return@launch
             val scriptSource = try {
-                PluginScriptDownload.readVerified(item.scriptUrl, item.sha256)
+                PluginScriptDownload.readVerified(getApplication(), item.scriptUrl, item.sha256)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: PluginDownloadTooLargeException) {
@@ -402,7 +425,7 @@ internal class AsrPluginMarketViewModel(
                 return@launch
             }
             val pending = candidate.toProviderManagerPendingInstall(
-                downloadHost = item.scriptUrl.host,
+                downloadHost = formatPluginSourceLabel(item.scriptUrl),
                 installed = installed,
                 fallbackIcon = item.icon
             )
@@ -411,7 +434,9 @@ internal class AsrPluginMarketViewModel(
                 item = item,
                 replacing = installed,
                 allowUpdateUrlChange = pending.hasUpdateUrlChange,
-                sourceIsOfficial = sourceIsOfficial
+                sourceIsOfficial = sourceIsOfficial,
+                marketSourceId = selectedSource.id,
+                marketSourceUrl = marketSourceUrl
             )
             _operationState.update {
                 it.copy(
@@ -444,6 +469,8 @@ internal class AsrPluginMarketViewModel(
                         replacing = pending.replacing,
                         allowUpdateUrlChange = pending.allowUpdateUrlChange,
                         marketItem = pending.item,
+                        marketSourceId = pending.marketSourceId,
+                        marketSourceUrl = pending.marketSourceUrl,
                         installOrigin = if (pending.sourceIsOfficial) {
                             PluginInstallOrigin.OFFICIAL_UPDATE
                         } else {
@@ -727,7 +754,7 @@ internal class AsrPluginMarketViewModel(
         fromCache: Boolean,
         refreshing: Boolean
     ) {
-        val cards = buildCards(catalog)
+        val cards = buildCards(catalog, source.id)
         _uiState.update { current ->
             if (current.selectedSourceId != source.id) {
                 current
@@ -762,9 +789,11 @@ internal class AsrPluginMarketViewModel(
     }
 
     private suspend fun reloadCardsForCurrentCatalog() {
-        val catalog = _uiState.value.catalog ?: return
+        val state = _uiState.value
+        val catalog = state.catalog ?: return
+        val selectedSourceId = state.selectedSourceId
         val cards = try {
-            buildCards(catalog)
+            buildCards(catalog, selectedSourceId)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -772,7 +801,7 @@ internal class AsrPluginMarketViewModel(
             return
         }
         _uiState.update { current ->
-            if (current.catalog != catalog) {
+            if (current.catalog != catalog || current.selectedSourceId != selectedSourceId) {
                 current
             } else {
                 current.copy(items = cards)
@@ -780,7 +809,10 @@ internal class AsrPluginMarketViewModel(
         }
     }
 
-    private suspend fun buildCards(catalog: PluginMarketCatalog): List<PluginMarketCardItem> = withContext(Dispatchers.IO) {
+    private suspend fun buildCards(
+        catalog: PluginMarketCatalog,
+        selectedSourceId: String?
+    ): List<PluginMarketCardItem> = withContext(Dispatchers.IO) {
         val installed = try {
             loadInstalledInfo()
         } catch (cancelled: CancellationException) {
@@ -794,7 +826,7 @@ internal class AsrPluginMarketViewModel(
                 val info = installed[item.id]
                 PluginMarketCardItem(
                     item = item,
-                    status = computeCardStatus(item, info?.version),
+                    status = computeCardStatus(item, info, selectedSourceId),
                     installedVersion = info?.version,
                     installedState = info?.state ?: PluginMarketInstalledState.NOT_INSTALLED,
                     localModelSizeMb = info?.localModelSizeMb
@@ -820,7 +852,8 @@ internal class AsrPluginMarketViewModel(
         PluginMarketCardStatus.UPDATE -> 0
         PluginMarketCardStatus.INSTALL -> 1
         PluginMarketCardStatus.INSTALLED -> 2
-        PluginMarketCardStatus.REQUIRES_APP_UPDATE -> 3
+        PluginMarketCardStatus.SOURCE_CONFLICT -> 3
+        PluginMarketCardStatus.REQUIRES_APP_UPDATE -> 4
     }
 
     private fun loadInstalledInfo(): Map<ProviderId, PluginMarketInstalledInfo> {
@@ -838,6 +871,11 @@ internal class AsrPluginMarketViewModel(
                 entry.hasBuiltinBaseline -> PluginMarketInstalledState.USER_OVERRIDE_BUILTIN
                 else -> PluginMarketInstalledState.USER_PLUGIN
             }
+            val ownerMarketId = if (entry.source != ProviderSource.JS_USER) {
+                OFFICIAL_MARKET_ID
+            } else {
+                entry.effectiveMarketSourceId()
+            }
             val localSpec = entry.manifest.localSherpa
                 ?: AsrProviderRegistry.descriptorFor(entry.providerId)?.localSherpaSpec
             result[entry.providerId] = PluginMarketInstalledInfo(
@@ -845,7 +883,8 @@ internal class AsrPluginMarketViewModel(
                 state = state,
                 localModelSizeMb = localSpec?.let {
                     resolveLocalModelMeta(context, entry.providerId, it)
-                }?.sizeMb
+                }?.sizeMb,
+                ownerMarketId = ownerMarketId
             )
         }
         AsrProviderRegistry.descriptors.forEach { descriptor ->
@@ -858,7 +897,8 @@ internal class AsrPluginMarketViewModel(
                     state = PluginMarketInstalledState.BUILTIN,
                     localModelSizeMb = localSpec?.let {
                         resolveLocalModelMeta(context, descriptor.id, it)
-                    }?.sizeMb
+                    }?.sizeMb,
+                    ownerMarketId = OFFICIAL_MARKET_ID
                 )
             }
         }
@@ -911,8 +951,12 @@ internal class AsrPluginMarketViewModel(
 
     private fun computeCardStatus(
         item: PluginMarketItem,
-        installedVersion: String?
+        installedInfo: PluginMarketInstalledInfo?,
+        selectedSourceId: String?
     ): PluginMarketCardStatus {
+        if (installedInfo != null && installedInfo.ownerMarketId != selectedSourceId) {
+            return PluginMarketCardStatus.SOURCE_CONFLICT
+        }
         if (item.minApiVersion > ASR_PLUGIN_API_VERSION) {
             return PluginMarketCardStatus.REQUIRES_APP_UPDATE
         }
@@ -920,6 +964,7 @@ internal class AsrPluginMarketViewModel(
         if (requiredClass != null && !SherpaCapabilityProbe.isSherpaClassAvailable(requiredClass)) {
             return PluginMarketCardStatus.REQUIRES_APP_UPDATE
         }
+        val installedVersion = installedInfo?.version
         return when {
             installedVersion == null -> PluginMarketCardStatus.INSTALL
             isNewerPluginVersion(item.version, installedVersion) -> PluginMarketCardStatus.UPDATE

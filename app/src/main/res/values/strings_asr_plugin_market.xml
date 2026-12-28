@@ -93,4 +93,7 @@
     <string name="asr_plugin_market_restore_failed">Couldn’t restore the built-in version.</string>
     <string name="asr_plugin_market_deleting">Deleting plugin…</string>
     <string name="asr_plugin_market_restoring">Restoring built-in version…</string>
+    <string name="asr_plugin_market_status_source_conflict">Installed elsewhere</string>
+    <string name="asr_plugin_market_source_conflict_hint">This plugin ID is already installed from another source and cannot be overwritten from this market. To switch sources, remove the existing plugin in Provider Management first.</string>
+    <string name="asr_plugin_market_source_conflict_builtin_hint">This plugin ID belongs to an official built-in plugin and cannot be overwritten from a third-party market.</string>
 </resources>
