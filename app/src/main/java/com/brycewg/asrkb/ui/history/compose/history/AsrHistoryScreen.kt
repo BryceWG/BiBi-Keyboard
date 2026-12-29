@@ -1585,8 +1585,12 @@ private fun historyRerecognitionNoticeState(
     val canContinue = decision.canContinue
     val paragraphs = buildList {
         add(context.getString(R.string.history_rerecognition_current_engine, decision.currentEngineLabel))
-        add(historyRerecognitionFallbackLine(context, decision))
-        decision.noticeText?.takeIf { it.isNotBlank() }?.let(::add)
+        val fallbackLine = historyRerecognitionFallbackLine(context, decision)
+        add(fallbackLine)
+        decision.noticeText
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it != fallbackLine.trim() }
+            ?.let(::add)
         add(
             context.getString(
                 if (canContinue) {
