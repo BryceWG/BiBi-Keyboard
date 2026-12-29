@@ -6488,9 +6488,9 @@
     },
     {
       "id": "volc",
-      "version": "1.1.0",
+      "version": "1.2.2",
       "script": "scripts/volc.bibi-asr.js",
-      "sha256": "2d03b896c67245d3cdf03db6180c41584edd705ad944e8345de56f0331f6eecd",
+      "sha256": "8c9eb439984454095ec9c6d8d615c4d335860663dcf079b8b9c587c38097bc22",
       "manifest": {
         "allowedDomains": [
           "openspeech.bytedance.com"
@@ -6508,18 +6508,18 @@
             "defaultValue": false,
             "explainer": {
               "offDesc": {
-                "ar": "يستخدم مصادقة App Key / Access Key التقليدية.",
-                "default": "Uses the classic App Key / Access Key authentication.",
-                "ja": "従来の App Key / Access Key 認証を使用します。",
-                "zh-CN": "使用经典的 App Key / Access Key 鉴权方式。",
-                "zh-TW": "使用經典的 App Key / Access Key 鑑權方式。"
+                "ar": "يستخدم مصادقة App Key / Access Key التقليدية وبروتوكول البث الثنائي القديم.",
+                "default": "Uses the classic App Key / Access Key authentication and legacy streaming protocol.",
+                "ja": "従来の App Key / Access Key 認証と旧バイナリストリーミングプロトコルを使用します。",
+                "zh-CN": "使用经典的 App Key / Access Key 鉴权与旧版二进制流式协议。",
+                "zh-TW": "使用經典的 App Key / Access Key 鑑權與舊版二進位串流協定。"
               },
               "onDesc": {
-                "ar": "يستخدم مصادقة X-Api-Key الأحدث. اختر الطريقة التي تطابق بيانات اعتماد وحدة تحكم Volcano Engine.",
-                "default": "Uses the newer X-Api-Key authentication. Choose the method that matches your Volcano Engine console credentials.",
-                "ja": "新しい X-Api-Key 認証を使用します。Volcano Engine コンソールの認証情報に合う方式を選んでください。",
-                "zh-CN": "使用较新的 X-Api-Key 鉴权方式。请选择与火山引擎控制台凭证一致的方式。",
-                "zh-TW": "使用較新的 X-Api-Key 鑑權方式。請選擇與火山引擎控制台憑證一致的方式。"
+                "ar": "يستخدم مصادقة X-Api-Key ويفعّل بروتوكول JSON Realtime الجديد لنماذج البث 2.0 / 2.5.",
+                "default": "Uses X-Api-Key authentication and the new JSON Realtime protocol for 2.0 / 2.5 streaming models.",
+                "ja": "X-Api-Key 認証を使用し、2.0 / 2.5 ストリーミングモデルで新しい JSON Realtime プロトコルを有効にします。",
+                "zh-CN": "使用新版 X-Api-Key 鉴权，并对 2.0 / 2.5 流式模型启用新版 JSON Realtime 协议。",
+                "zh-TW": "使用新版 X-Api-Key 鑑權，並對 2.0 / 2.5 串流模型啟用新版 JSON Realtime 協定。"
               }
             },
             "key": "useNewAuth",
@@ -6600,6 +6600,16 @@
             "options": [
               {
                 "label": {
+                  "ar": "التعرّف الصوتي المتدفق من Doubao 2.5 (المصادقة الجديدة فقط)",
+                  "default": "Doubao streaming speech recognition 2.5 (New auth only)",
+                  "ja": "Doubaoストリーミング音声認識 2.5（新認証のみ）",
+                  "zh-CN": "豆包流式语音识别 2.5（仅新版鉴权）",
+                  "zh-TW": "豆包串流語音辨識 2.5（僅新版鑑權）"
+                },
+                "value": "doubao_streaming_v25"
+              },
+              {
+                "label": {
                   "ar": "التعرّف الصوتي المتدفق من Doubao 2.0",
                   "default": "Doubao streaming speech recognition 2.0",
                   "ja": "Doubaoストリーミング音声認識 2.0",
@@ -6654,6 +6664,275 @@
             "type": "select"
           },
           {
+            "defaultValue": "high",
+            "key": "delay",
+            "label": {
+              "ar": "مستوى التأخير",
+              "default": "Recognition delay tier",
+              "ja": "認識ディレイ設定",
+              "zh-CN": "识别档位",
+              "zh-TW": "辨識檔位"
+            },
+            "options": [
+              {
+                "label": {
+                  "ar": "high (أعلى دقة)",
+                  "default": "High (most accurate)",
+                  "ja": "high（精度重視）",
+                  "zh-CN": "high（侧重准确率）",
+                  "zh-TW": "high（側重準確率）"
+                },
+                "value": "high"
+              },
+              {
+                "label": {
+                  "ar": "medium (متوازن)",
+                  "default": "Medium (balanced)",
+                  "ja": "medium（バランス）",
+                  "zh-CN": "medium（兼顾延迟与准确率）",
+                  "zh-TW": "medium（兼顧延遲與準確率）"
+                },
+                "value": "medium"
+              },
+              {
+                "label": {
+                  "ar": "low (أقل زمن استجابة)",
+                  "default": "Low (lowest latency)",
+                  "ja": "low（低遅延重視）",
+                  "zh-CN": "low（侧重低延迟）",
+                  "zh-TW": "low（側重低延遲）"
+                },
+                "value": "low"
+              }
+            ],
+            "role": "runtime_option",
+            "type": "select",
+            "visibleWhen": [
+              {
+                "equals": true,
+                "field": "useNewAuth"
+              },
+              {
+                "field": "model",
+                "in": [
+                  "doubao_streaming_v25",
+                  "doubao_streaming_v2"
+                ]
+              }
+            ]
+          },
+          {
+            "defaultValue": "ime",
+            "key": "recognitionScenario",
+            "label": {
+              "ar": "سيناريو التعرّف",
+              "default": "Recognition scenario",
+              "ja": "認識シナリオ",
+              "zh-CN": "识别场景",
+              "zh-TW": "辨識場景"
+            },
+            "options": [
+              {
+                "label": {
+                  "ar": "أسلوب الإدخال",
+                  "default": "Input method",
+                  "ja": "入力メソッド",
+                  "zh-CN": "输入法",
+                  "zh-TW": "輸入法"
+                },
+                "value": "ime"
+              },
+              {
+                "label": {
+                  "ar": "إدخال صوتي اجتماعي",
+                  "default": "Social voice input",
+                  "ja": "ソーシャル音声入力",
+                  "zh-CN": "社交语音输入",
+                  "zh-TW": "社交語音輸入"
+                },
+                "value": "social_voice_input"
+              },
+              {
+                "label": {
+                  "ar": "إدخال صوتي مكتبي",
+                  "default": "Office voice input",
+                  "ja": "オフィス音声入力",
+                  "zh-CN": "办公语音输入",
+                  "zh-TW": "辦公語音輸入"
+                },
+                "value": "office_voice_input"
+              },
+              {
+                "label": {
+                  "ar": "عام",
+                  "default": "General",
+                  "ja": "汎用",
+                  "zh-CN": "通用场景",
+                  "zh-TW": "通用場景"
+                },
+                "value": "general"
+              },
+              {
+                "label": {
+                  "ar": "اجتماع",
+                  "default": "Meeting",
+                  "ja": "会議",
+                  "zh-CN": "会议记录",
+                  "zh-TW": "會議記錄"
+                },
+                "value": "meeting"
+              },
+              {
+                "label": {
+                  "ar": "مساعد صوتي",
+                  "default": "Voice assistant",
+                  "ja": "音声アシスタント",
+                  "zh-CN": "语音助手",
+                  "zh-TW": "語音助理"
+                },
+                "value": "voice_assistant"
+              }
+            ],
+            "role": "runtime_option",
+            "type": "select",
+            "visibleWhen": [
+              {
+                "equals": true,
+                "field": "useNewAuth"
+              },
+              {
+                "field": "model",
+                "in": [
+                  "doubao_streaming_v25",
+                  "doubao_streaming_v2"
+                ]
+              }
+            ]
+          },
+          {
+            "defaultValue": false,
+            "explainer": {
+              "offDesc": {
+                "ar": "وضع النسخ القياسي: يُخرج النص كما نُطق مباشرةً.",
+                "default": "Standard transcription mode: returns speech directly as text.",
+                "ja": "標準文字起こしモード：音声をそのままテキスト化します。",
+                "zh-CN": "标准转写模式：直接输出语音识别文本。",
+                "zh-TW": "標準轉寫模式：直接輸出語音辨識文字。"
+              },
+              "onDesc": {
+                "ar": "وضع تنقيح Smart: يطبق التعديلات والإضافات والحذف المنطوق داخل النافذة الحالية.",
+                "default": "Smart polish mode: edits spoken corrections, additions, and deletions in place within the current utterance window. Delay is clamped automatically.",
+                "ja": "Smart 補正モード：発話ウィンドウ内の修正・追加・削除意図を反映した編集テキストを返します。",
+                "zh-CN": "Smart 润色模式：在当前识别窗口内识别口语中的修改、补充或删除意图并返回润色稿；识别档位将按官方文档自动限制。",
+                "zh-TW": "Smart 潤色模式：在目前辨識視窗內識別口語修改、補充或刪除意圖並回傳潤色稿；辨識檔位將自動限制。"
+              }
+            },
+            "key": "smartMode",
+            "label": {
+              "ar": "تنقيح Smart",
+              "default": "Smart polish",
+              "ja": "Smart 補正",
+              "zh-CN": "Smart 润色",
+              "zh-TW": "Smart 潤色"
+            },
+            "role": "runtime_option",
+            "type": "switch",
+            "visibleWhen": [
+              {
+                "equals": true,
+                "field": "useNewAuth"
+              },
+              {
+                "equals": "doubao_streaming_v25",
+                "field": "model"
+              }
+            ]
+          },
+          {
+            "defaultValue": false,
+            "explainer": {
+              "offDesc": {
+                "ar": "يعالج الصوت المدخل مباشرةً دون كتم ضوضاء إضافي من الخادم.",
+                "default": "Sends input audio directly without extra server-side noise suppression.",
+                "ja": "サーバー側の追加ノイズ抑制を行わず、入力音声をそのまま処理します。",
+                "zh-CN": "不对输入音频做额外的服务端降噪处理。",
+                "zh-TW": "不對輸入音訊做額外的服務端降噪處理。"
+              },
+              "onDesc": {
+                "ar": "يفعّل كتم الضوضاء من جهة الخادم لتقليل تشويش الخلفية.",
+                "default": "Enables server-side noise suppression to reduce ambient background noise.",
+                "ja": "サーバー側のノイズ抑制を有効にし、周囲の雑音による認識への影響を抑えます。",
+                "zh-CN": "开启服务端降噪，减少环境背景噪音对识别结果的干扰。",
+                "zh-TW": "開啟服務端降噪，減少環境背景噪音對辨識結果的干擾。"
+              }
+            },
+            "key": "noiseSuppression",
+            "label": {
+              "ar": "كتم ضوضاء الخلفية",
+              "default": "Background noise suppression",
+              "ja": "背景ノイズ抑制",
+              "zh-CN": "背景降噪",
+              "zh-TW": "背景降噪"
+            },
+            "role": "runtime_option",
+            "type": "switch",
+            "visibleWhen": [
+              {
+                "equals": true,
+                "field": "useNewAuth"
+              },
+              {
+                "field": "model",
+                "in": [
+                  "doubao_streaming_v25",
+                  "doubao_streaming_v2"
+                ]
+              }
+            ]
+          },
+          {
+            "defaultValue": false,
+            "explainer": {
+              "offDesc": {
+                "ar": "يعيد نتائج التعرّف المتدفق بالوتيرة الافتراضية.",
+                "default": "Returns recognized text at the standard streaming pace.",
+                "ja": "既定のペースでストリーミング認識結果を返します。",
+                "zh-CN": "按默认节奏返回流式识别结果。",
+                "zh-TW": "依預設節奏回傳串流辨識結果。"
+              },
+              "onDesc": {
+                "ar": "يُخرج النص المؤقت بشكل أسرع لتقليل التأخير الملموس، مع احتمال زيادة التعديلات المؤقتة.",
+                "default": "Outputs partial text earlier for lower perceived latency; interim text may revise more frequently.",
+                "ja": "途中結果をより早く出力して体感遅延を下げますが、確定前の修正が増える場合があります。",
+                "zh-CN": "更快输出首字和中间结果以降低感知延迟，但中间文字的修正次数可能增加。",
+                "zh-TW": "更快輸出首字與中間結果以降低感知延遲，但中間文字修正次數可能增加。"
+              }
+            },
+            "key": "enableAccelerateText",
+            "label": {
+              "ar": "تسريع إخراج النص",
+              "default": "Accelerate text output",
+              "ja": "テキスト出力高速化",
+              "zh-CN": "加速出字",
+              "zh-TW": "加速出字"
+            },
+            "role": "runtime_option",
+            "type": "switch",
+            "visibleWhen": [
+              {
+                "equals": true,
+                "field": "useNewAuth"
+              },
+              {
+                "field": "model",
+                "in": [
+                  "doubao_streaming_v25",
+                  "doubao_streaming_v2"
+                ]
+              }
+            ]
+          },
+          {
             "defaultValue": true,
             "explainer": {
               "offDesc": {
@@ -6664,20 +6943,20 @@
                 "zh-TW": "輸出原始識別結果，不做額外處理。"
               },
               "onDesc": {
-                "ar": "يفعّل التنعيم الدلالي لتحسين التعبير والتنسيق تلقائياً. ميزة تجريبية.",
-                "default": "Enables semantic smoothing to automatically optimize expression and formatting of recognition results. Experimental feature.",
-                "ja": "意味スムージングを有効にして、認識結果の表現と書式設定を自動的に最適化します。実験的機能です。",
-                "zh-CN": "启用语义顺滑，自动优化识别结果的表达和格式。实验性功能。",
-                "zh-TW": "啟用語義順滑，自動最佳化識別結果的表達和格式。實驗性功能。"
+                "ar": "يفعّل التنعيم الدلالي لتحسين التعبير والتنسيق تلقائياً.",
+                "default": "Enables semantic smoothing to automatically optimize expression and formatting of recognition results.",
+                "ja": "意味スムージングを有効にして、認識結果の表現と書式設定を自動的に最適化します。",
+                "zh-CN": "启用语义顺滑，自动优化识别结果的表达和格式。",
+                "zh-TW": "啟用語義順滑，自動最佳化識別結果的表達和格式。"
               }
             },
             "key": "ddcEnabled",
             "label": {
-              "ar": "تفعيل التنعيم الدلالي (تجريبي)",
-              "default": "Enable semantic smoothing (experimental)",
-              "ja": "セマンティックスムージングを有効化（実験的）",
-              "zh-CN": "启用语义顺滑（实验性）",
-              "zh-TW": "啟用語義順滑（實驗性）"
+              "ar": "تفعيل التنعيم الدلالي",
+              "default": "Enable semantic smoothing",
+              "ja": "セマンティックスムージングを有効化",
+              "zh-CN": "启用语义顺滑",
+              "zh-TW": "啟用語義順滑"
             },
             "role": "runtime_option",
             "type": "switch"
@@ -6702,21 +6981,27 @@
             },
             "key": "nonstreamEnabled",
             "label": {
-              "ar": "تفعيل التعرّف بمرورتين (تجريبي)",
-              "default": "Enable two-pass recognition (experimental)",
-              "ja": "2パス認識を有効化（実験的）",
-              "zh-CN": "启用二遍识别（实验性）",
-              "zh-TW": "啟用二遍識別（實驗性）"
+              "ar": "تفعيل التعرّف بمرورتين",
+              "default": "Enable two-pass recognition",
+              "ja": "2パス認識を有効化",
+              "zh-CN": "启用二遍识别",
+              "zh-TW": "啟用二遍識別"
             },
             "role": "runtime_option",
             "type": "switch",
-            "visibleWhen": {
-              "field": "model",
-              "in": [
-                "doubao_streaming_v2",
-                "doubao_streaming_v1"
-              ]
-            }
+            "visibleWhen": [
+              {
+                "equals": false,
+                "field": "useNewAuth"
+              },
+              {
+                "field": "model",
+                "in": [
+                  "doubao_streaming_v2",
+                  "doubao_streaming_v1"
+                ]
+              }
+            ]
           },
           {
             "defaultValue": false,
@@ -6738,17 +7023,18 @@
             },
             "key": "vadEnabled",
             "label": {
-              "ar": "تفعيل تقسيم VAD (تجريبي)",
-              "default": "Enable VAD segmentation (experimental)",
-              "ja": "VADセグメンテーションを有効化（実験的）",
-              "zh-CN": "启用 VAD 分句（实验性）",
-              "zh-TW": "啟用 VAD 分句（實驗性）"
+              "ar": "تفعيل تقسيم VAD",
+              "default": "Enable VAD segmentation",
+              "ja": "VADセグメンテーションを有効化",
+              "zh-CN": "启用 VAD 分句",
+              "zh-TW": "啟用 VAD 分句"
             },
             "role": "runtime_option",
             "type": "switch",
             "visibleWhen": {
               "field": "model",
               "in": [
+                "doubao_streaming_v25",
                 "doubao_streaming_v2",
                 "doubao_streaming_v1"
               ]
@@ -6909,13 +7195,19 @@
             "required": true,
             "role": "language",
             "type": "select",
-            "visibleWhen": {
-              "field": "model",
-              "in": [
-                "doubao_streaming_v2",
-                "doubao_streaming_v1"
-              ]
-            }
+            "visibleWhen": [
+              {
+                "equals": false,
+                "field": "useNewAuth"
+              },
+              {
+                "field": "model",
+                "in": [
+                  "doubao_streaming_v2",
+                  "doubao_streaming_v1"
+                ]
+              }
+            ]
           },
           {
             "key": "volc_get_key_guide",
@@ -6936,11 +7228,11 @@
           }
         ],
         "description": {
-          "ar": "التعرّف على الكلام عبر Volcano Engine / Doubao (بث WebSocket، وإرسال/استعلام الملفات القياسي، وتعرّف الملفات السريع).",
-          "default": "Volcano Engine / Doubao speech recognition (streaming WebSocket, standard file submit/query, and turbo flash file recognition).",
-          "ja": "Volcano Engine / Doubao 音声認識（ストリーミング WebSocket、標準ファイルの送信/照会、高速ファイル認識）。",
-          "zh-CN": "火山引擎 / 豆包语音识别（流式 WebSocket、普通文件提交/查询与极速文件识别）。",
-          "zh-TW": "火山引擎 / 豆包語音辨識（串流 WebSocket、普通檔案提交/查詢與極速檔案辨識）。"
+          "ar": "التعرّف على الكلام عبر Volcano Engine / Doubao (بث Realtime 2.5/2.0 JSON WebSocket، وبث قديم، والملفات القياسية والسريعة).",
+          "default": "Volcano Engine / Doubao speech recognition (Realtime 2.5/2.0 JSON WebSocket, legacy streaming WebSocket, standard file submit/query, and turbo flash file recognition).",
+          "ja": "Volcano Engine / Doubao 音声認識（新 Realtime 2.5/2.0 JSON WebSocket、旧バイナリストリーミング WebSocket、標準ファイル、高速ファイル）。",
+          "zh-CN": "火山引擎 / 豆包语音识别（新版 Realtime 2.5/2.0 JSON WebSocket、旧版二进制流式 WebSocket、普通文件提交/查询与极速文件识别）。",
+          "zh-TW": "火山引擎 / 豆包語音辨識（新版 Realtime 2.5/2.0 JSON WebSocket、舊版二進位串流 WebSocket、普通檔案提交/查詢與極速檔案辨識）。"
         },
         "id": "volc",
         "logRedaction": {
@@ -6982,6 +7274,7 @@
                 "field": "model",
                 "in": [
                   "",
+                  "doubao_streaming_v25",
                   "doubao_streaming_v2"
                 ]
               }
@@ -7021,7 +7314,14 @@
             }
           ]
         },
-        "streamFrameMs": 200,
+        "releaseNotes": {
+          "ar": "تمت إضافة التعرّف المتدفق 2.5 ووضع تنقيح Smart. يتطلب الإصدار 2.5 تفعيل مصادقة X-Api-Key الجديدة، والتي تنقل 2.0 أيضاً إلى بروتوكول JSON Realtime الجديد. يُنصح بالترقية إلى مفتاح API الجديد.",
+          "default": "Added Doubao streaming ASR 2.5 (seed-asr-realtime-2.5-261225) with Smart polish mode. Note: 2.5 requires enabling the new X-Api-Key auth method, which also upgrades 2.0 streaming to the new JSON Realtime protocol (with delay tier, scenario, background noise suppression, and accelerated text options). Legacy App Key / Access Key users are encouraged to migrate to a new console API Key.",
+          "ja": "Doubaoストリーミング音声認識 2.5 と Smart 補正モードを追加しました。2.5 の利用には新しい X-Api-Key 認証の有効化が必要です。有効化すると 2.0 も新しい JSON Realtime プロトコルに切り替わり、ディレイ・シナリオ・背景ノイズ抑制・高速出力が利用できます。旧認証をご利用の方は新しいコンソール API Key への移行をおすすめします。",
+          "zh-CN": "新增豆包流式语音识别 2.5 与 Smart 润色模式。请注意：使用 2.5 必须启用新版 X-Api-Key 鉴权；开启后 2.0 流式识别也会自动切换至新版 JSON Realtime 协议，并开放识别档位、识别场景、背景降噪与加速出字等选项。建议现有用户尽量迁移至新版控制台 API Key。",
+          "zh-TW": "新增豆包串流語音辨識 2.5 與 Smart 潤色模式。請注意：使用 2.5 必須啟用新版 X-Api-Key 鑑權；開啟後 2.0 串流辨識也會自動切換至新版 JSON Realtime 協定，並開放辨識檔位、辨識場景、背景降噪與加速出字等選項。建議現有用戶儘量遷移至新版控制台 API Key。"
+        },
+        "streamFrameMs": 100,
         "streamSampleRate": 16000,
         "tags": [
           "online",
@@ -7031,7 +7331,7 @@
           "chinese_dialect",
           "accurate"
         ],
-        "version": "1.1.0"
+        "version": "1.2.2"
       },
       "bundledIcon": {
         "light": "icons/doubao.webp"

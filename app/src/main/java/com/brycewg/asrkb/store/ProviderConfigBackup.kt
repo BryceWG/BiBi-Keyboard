@@ -91,7 +91,14 @@ internal object ProviderConfigBackup {
         ProviderId.ELEVENLABS to legacyFieldKeys(LegacyProviderConfigFields.ElevenLabs.fields),
         ProviderId.TENCENT to legacyFieldKeys(LegacyProviderConfigFields.Tencent.fields),
         ProviderId.DASHSCOPE to legacyFieldKeys(LegacyProviderConfigFields.DashScope.fields),
-        ProviderId.VOLC to legacyFieldKeys(LegacyProviderConfigFields.Volc.fields),
+        ProviderId.VOLC to legacyFieldKeys(
+            LegacyProviderConfigFields.Volc.fields,
+            "delay",
+            "recognitionScenario",
+            "smartMode",
+            "noiseSuppression",
+            "enableAccelerateText"
+        ),
         ProviderId.SENSEVOICE to setOf(
             "variant",
             "language",
@@ -176,7 +183,14 @@ internal object ProviderConfigBackup {
         ProviderId.ELEVENLABS to fieldTypeMap(LegacyProviderConfigFields.ElevenLabs.fields),
         ProviderId.TENCENT to fieldTypeMap(LegacyProviderConfigFields.Tencent.fields),
         ProviderId.DASHSCOPE to fieldTypeMap(LegacyProviderConfigFields.DashScope.fields),
-        ProviderId.VOLC to fieldTypeMap(LegacyProviderConfigFields.Volc.fields),
+        ProviderId.VOLC to fieldTypeMap(
+            LegacyProviderConfigFields.Volc.fields,
+            "delay" to LegacyFieldType.STRING,
+            "recognitionScenario" to LegacyFieldType.STRING,
+            "smartMode" to LegacyFieldType.BOOLEAN,
+            "noiseSuppression" to LegacyFieldType.BOOLEAN,
+            "enableAccelerateText" to LegacyFieldType.BOOLEAN
+        ),
         ProviderId.SENSEVOICE to localPluginFieldTypes(
             "useItn",
             "preloadEnabled",
