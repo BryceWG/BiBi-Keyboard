@@ -22,6 +22,7 @@ internal object DashScopePrefsCompat {
     private const val HTTP_API_V1_PATH = "/api/v1"
     private val STREAMING_ASR_MODELS = setOf(
         Prefs.DASH_MODEL_FUN_ASR_REALTIME,
+        Prefs.DASH_MODEL_QWEN_AUDIO_4_REALTIME,
         Prefs.DASH_MODEL_QWEN_AUDIO_31_MESSAGE,
         Prefs.DASH_MODEL_QWEN_AUDIO_31_REALTIME,
         Prefs.DASH_MODEL_QWEN_AUDIO_REALTIME,

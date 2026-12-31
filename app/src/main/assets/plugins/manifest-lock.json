@@ -262,9 +262,9 @@
     },
     {
       "id": "dashscope",
-      "version": "1.3.0",
+      "version": "1.4.1",
       "script": "scripts/dashscope.bibi-asr.js",
-      "sha256": "f6ab463b4812a39c4ec46e516e8f28c3097f7115fd7caaf1fd60f0f933209ef2",
+      "sha256": "cad009cd7046215cc7c7df656555ccb28da8748ae6ac48814db26473ddf18f3a",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -306,6 +306,26 @@
               "zh-TW": "辨識模型"
             },
             "options": [
+              {
+                "label": {
+                  "ar": "Qwen-Audio-4-ASR-Streaming (بث)",
+                  "default": "Qwen-Audio-4-ASR-Streaming",
+                  "ja": "Qwen-Audio-4-ASR-Streaming（ストリーミング）",
+                  "zh-CN": "Qwen-Audio-4-ASR-Streaming（流式）",
+                  "zh-TW": "Qwen-Audio-4-ASR-Streaming（串流）"
+                },
+                "value": "qwen-audio-4-asr-streaming"
+              },
+              {
+                "label": {
+                  "ar": "Qwen-Audio-4-ASR (غير متدفق)",
+                  "default": "Qwen-Audio-4-ASR (non-streaming)",
+                  "ja": "Qwen-Audio-4-ASR（非ストリーミング）",
+                  "zh-CN": "Qwen-Audio-4-ASR（非流式）",
+                  "zh-TW": "Qwen-Audio-4-ASR（非串流）"
+                },
+                "value": "qwen-audio-4-asr"
+              },
               {
                 "label": {
                   "ar": "Qwen-Audio-3.1-ASR-Flash-Message (بث)",
@@ -447,6 +467,8 @@
               "when": {
                 "field": "model",
                 "in": [
+                  "qwen-audio-4-asr",
+                  "qwen-audio-4-asr-streaming",
                   "qwen-audio-3.1-asr-flash",
                   "qwen-audio-3.0-asr-flash",
                   "qwen-audio-3.1-asr-flash-streaming",
@@ -588,6 +610,8 @@
             "visibleWhen": {
               "field": "model",
               "in": [
+                "qwen-audio-4-asr-streaming",
+                "qwen-audio-4-asr",
                 "qwen-audio-3.1-asr-flash",
                 "qwen-audio-3.0-asr-flash",
                 "qwen3-asr-flash",
@@ -629,6 +653,8 @@
             "visibleWhen": {
               "field": "model",
               "in": [
+                "qwen-audio-4-asr-streaming",
+                "qwen-audio-4-asr",
                 "qwen-audio-3.1-asr-flash",
                 "qwen-audio-3.1-asr-flash-message",
                 "qwen-audio-3.1-asr-flash-streaming"
@@ -666,10 +692,126 @@
             "visibleWhen": {
               "field": "model",
               "in": [
+                "qwen-audio-4-asr-streaming",
+                "qwen-audio-4-asr",
                 "qwen-audio-3.1-asr-flash",
                 "qwen-audio-3.1-asr-flash-message"
               ]
             }
+          },
+          {
+            "defaultValue": "level_2",
+            "key": "polishMode",
+            "label": {
+              "ar": "مستوى التنميق",
+              "default": "Polish level",
+              "ja": "整形レベル",
+              "zh-CN": "润色强度",
+              "zh-TW": "潤色強度"
+            },
+            "options": [
+              {
+                "label": {
+                  "ar": "خفيف",
+                  "default": "Light",
+                  "ja": "軽度",
+                  "zh-CN": "轻度",
+                  "zh-TW": "輕度"
+                },
+                "value": "level_1"
+              },
+              {
+                "label": {
+                  "ar": "أساسي",
+                  "default": "Basic",
+                  "ja": "標準",
+                  "zh-CN": "基础",
+                  "zh-TW": "基礎"
+                },
+                "value": "level_2"
+              },
+              {
+                "label": {
+                  "ar": "ذكي",
+                  "default": "Smart",
+                  "ja": "スマート",
+                  "zh-CN": "智能",
+                  "zh-TW": "智慧"
+                },
+                "value": "level_3"
+              },
+              {
+                "label": {
+                  "ar": "عميق",
+                  "default": "Deep",
+                  "ja": "ディープ",
+                  "zh-CN": "深度",
+                  "zh-TW": "深度"
+                },
+                "value": "level_4"
+              },
+              {
+                "label": {
+                  "ar": "موجّه مخصص",
+                  "default": "Custom Prompt",
+                  "ja": "カスタムプロンプト",
+                  "zh-CN": "自定义 Prompt",
+                  "zh-TW": "自訂 Prompt"
+                },
+                "value": "custom"
+              }
+            ],
+            "role": "runtime_option",
+            "type": "select",
+            "visibleWhen": [
+              {
+                "field": "model",
+                "in": [
+                  "qwen-audio-4-asr-streaming"
+                ]
+              },
+              {
+                "equals": true,
+                "field": "autoPolish"
+              }
+            ]
+          },
+          {
+            "defaultValue": "",
+            "key": "smoothPrompt",
+            "label": {
+              "ar": "موجّه التنميق",
+              "default": "Polish Prompt",
+              "ja": "整形プロンプト",
+              "zh-CN": "润色 Prompt",
+              "zh-TW": "潤色 Prompt"
+            },
+            "multiline": true,
+            "placeholder": {
+              "ar": "صف التعديل المطلوب في جملة واحدة، مثل: إزالة التكرار والإبقاء على الأوقات والأرقام.",
+              "default": "Describe the desired rewrite in one sentence, e.g. remove repetitions and keep times and numbers.",
+              "ja": "希望する整形方針を一文で入力してください（例：重複を除き、時間や数字はそのまま残す）",
+              "zh-CN": "用一句话描述改写要求，例如：去除重复表达，保留原话中的时间和数字",
+              "zh-TW": "用一句話描述改寫要求，例如：去除重複表達，保留原話中的時間和數字"
+            },
+            "role": "prompt",
+            "type": "text",
+            "visibleWhen": [
+              {
+                "field": "model",
+                "in": [
+                  "qwen-audio-4-asr-streaming"
+                ]
+              },
+              {
+                "equals": true,
+                "field": "autoPolish"
+              },
+              {
+                "equals": "custom",
+                "field": "polishMode"
+              }
+            ]
           },
           {
             "defaultValue": "cn",
@@ -816,6 +958,28 @@
           "defaultMode": "unsupported",
           "rules": [
             {
+              "fallbackModel": "qwen-audio-4-asr",
+              "fallbackModelLabel": {
+                "ar": "Qwen-Audio-4-ASR (غير متدفق)",
+                "default": "Qwen-Audio-4-ASR (non-streaming)",
+                "ja": "Qwen-Audio-4-ASR（非ストリーミング）",
+                "zh-CN": "Qwen-Audio-4-ASR（非流式）",
+                "zh-TW": "Qwen-Audio-4-ASR（非串流）"
+              },
+              "mode": "mapped_fallback",
+              "notice": {
+                "ar": "الرجوع لإعادة التعرّف من التسجيل: مدعوم، وسيُستخدم “Qwen-Audio-4-ASR (غير متدفق)”",
+                "default": "Recording re-recognition fallback: supported. Will use “Qwen-Audio-4-ASR (non-streaming)”",
+                "ja": "録音の再認識フォールバック：対応済み。「Qwen-Audio-4-ASR（非ストリーミング）」を使用します",
+                "zh-CN": "录音重识别回退：支持，将使用“Qwen-Audio-4-ASR（非流式）”",
+                "zh-TW": "錄音重新辨識回退：支援，將使用「Qwen-Audio-4-ASR（非串流）」"
+              },
+              "when": {
+                "equals": "qwen-audio-4-asr-streaming",
+                "field": "model"
+              }
+            },
+            {
               "fallbackModel": "fun-asr-flash-2026-06-15",
               "fallbackModelLabel": {
                 "ar": "Fun-ASR-Flash (غير متدفق)",
@@ -915,6 +1079,7 @@
                 "field": "model",
                 "in": [
                   "",
+                  "qwen-audio-4-asr",
                   "qwen-audio-3.0-asr-flash",
                   "fun-asr-flash-2026-06-15",
                   "qwen-audio-3.1-asr-flash",
@@ -927,6 +1092,13 @@
             }
           ]
         },
+        "releaseNotes": {
+          "ar": "تمت إضافة نموذجي Qwen-Audio-4-ASR للبث وغير البث، مع دعم مستويات التنميق المتدرّجة وموجّه التنميق المخصّص لبث 4.0 ودعم السياق أثناء البث.",
+          "default": "Added Qwen-Audio-4-ASR streaming and non-streaming models, added tiered polish levels and custom polish prompts for 4.0 streaming, and added streaming context support.",
+          "ja": "Qwen-Audio-4-ASR のストリーミング／非ストリーミングモデルを追加。4.0 ストリーミングでの段階的整形・カスタム整形プロンプトと、ストリーミング文脈入力に対応しました。",
+          "zh-CN": "新增 Qwen-Audio-4-ASR 流式与非流式模型，支持 4.0 流式分级润色与自定义润色 Prompt，并补充流式上下文支持。",
+          "zh-TW": "新增 Qwen-Audio-4-ASR 串流與非串流模型，支援 4.0 串流分級潤色與自訂潤色 Prompt，並補充串流上下文支援。"
+        },
         "streamFrameMs": 100,
         "streamSampleRate": 16000,
         "tags": [
@@ -937,7 +1109,7 @@
           "chinese_dialect",
           "accurate"
         ],
-        "version": "1.3.0"
+        "version": "1.4.1"
       },
       "bundledIcon": {
         "light": "icons/qwen.webp"

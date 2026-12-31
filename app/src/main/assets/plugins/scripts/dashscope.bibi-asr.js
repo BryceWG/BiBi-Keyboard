@@ -3,6 +3,8 @@ var DEFAULT_MODEL = "qwen-audio-3.0-asr-flash";
 var LEGACY_QWEN3_REALTIME_MODEL = "qwen3-asr-flash-realtime-2026-02-10";
 var QWEN3_REALTIME_MODEL = "qwen3-asr-flash-realtime";
 var QWEN3_FLASH_MODEL = "qwen3-asr-flash";
+var QWEN_AUDIO_4_STREAMING_MODEL = "qwen-audio-4-asr-streaming";
+var QWEN_AUDIO_4_MODEL = "qwen-audio-4-asr";
 var QWEN_AUDIO_31_FLASH_MODEL = "qwen-audio-3.1-asr-flash";
 var QWEN_AUDIO_31_STREAMING_MODEL = "qwen-audio-3.1-asr-flash-streaming";
 var QWEN_AUDIO_31_MESSAGE_MODEL = "qwen-audio-3.1-asr-flash-message";
@@ -26,9 +28,14 @@ var BASE64_PLACEHOLDER = "{{base64}}";
 var SPEECH_BIASING_MODEL = "speech-biasing";
 var DEFAULT_VOCAB_PREFIX = "asrkb";
 var MAX_DASH_HOTWORDS = 2e3;
+var MAX_DASH_SUPER_HOTWORDS = 50;
+var SUPER_DASH_HOTWORD_WEIGHT = 50;
 var DEFAULT_DASH_HOTWORD_WEIGHT = 4;
 var MIN_DASH_HOTWORD_WEIGHT = 1;
 var MAX_DASH_HOTWORD_WEIGHT = 5;
+var MAX_CONTEXT_TURN_CHARS = 400;
+var DEFAULT_POLISH_MODE = "level_2";
+var DEFAULT_SMOOTH_LEVEL = 2;
 var VOCAB_STATUS_POLL_ATTEMPTS = 8;
 var VOCAB_STATUS_POLL_INTERVAL_MS = 500;
 var VOCAB_LIST_PAGE_SIZE = 10;
@@ -47,10 +54,13 @@ var DEFAULT_OMNI_PROMPTS = {
 };
 var GENERATION_MODELS = /* @__PURE__ */ new Set([
   FUN_ASR_FLASH_MODEL,
+  QWEN_AUDIO_4_MODEL,
   QWEN_AUDIO_31_FLASH_MODEL,
   QWEN_AUDIO_30_FLASH_MODEL
 ]);
 var QWEN_AUDIO_MODELS = /* @__PURE__ */ new Set([
+  QWEN_AUDIO_4_MODEL,
+  QWEN_AUDIO_4_STREAMING_MODEL,
   QWEN_AUDIO_31_FLASH_MODEL,
   QWEN_AUDIO_30_FLASH_MODEL,
   QWEN_AUDIO_31_STREAMING_MODEL,
@@ -63,11 +73,14 @@ var OMNI_MODELS = /* @__PURE__ */ new Set([
 ]);
 var RECOGNITION_STREAMING_MODELS = /* @__PURE__ */ new Set([
   FUN_ASR_REALTIME_MODEL,
+  QWEN_AUDIO_4_STREAMING_MODEL,
   QWEN_AUDIO_31_MESSAGE_MODEL,
   QWEN_AUDIO_31_STREAMING_MODEL,
   QWEN_AUDIO_30_STREAMING_MODEL
 ]);
 var LANGUAGE_MODELS = [
+  QWEN_AUDIO_4_STREAMING_MODEL,
+  QWEN_AUDIO_4_MODEL,
   QWEN_AUDIO_31_FLASH_MODEL,
   QWEN_AUDIO_30_FLASH_MODEL,
   QWEN3_FLASH_MODEL,
@@ -77,14 +90,22 @@ var LANGUAGE_MODELS = [
   QWEN3_REALTIME_MODEL
 ];
 var KEEP_DIALECT_MODELS = [
+  QWEN_AUDIO_4_STREAMING_MODEL,
+  QWEN_AUDIO_4_MODEL,
   QWEN_AUDIO_31_FLASH_MODEL,
   QWEN_AUDIO_31_MESSAGE_MODEL,
   QWEN_AUDIO_31_STREAMING_MODEL
 ];
 var AUTO_POLISH_MODELS = [
+  QWEN_AUDIO_4_STREAMING_MODEL,
+  QWEN_AUDIO_4_MODEL,
   QWEN_AUDIO_31_FLASH_MODEL,
   QWEN_AUDIO_31_MESSAGE_MODEL
 ];
+var DETAILED_POLISH_MODELS = [
+  QWEN_AUDIO_4_STREAMING_MODEL
+];
+var DETAILED_POLISH_MODEL_SET = new Set(DETAILED_POLISH_MODELS);
 var PROMPT_MODELS = [
   QWEN3_FLASH_MODEL,
   QWEN3_REALTIME_MODEL,
@@ -95,11 +116,24 @@ var PROMPT_MODELS = [
 var PRECOMPILED_HOTWORD_MODELS = /* @__PURE__ */ new Set([
   FUN_ASR_REALTIME_MODEL,
   FUN_ASR_FLASH_MODEL,
+  QWEN_AUDIO_4_STREAMING_MODEL,
+  QWEN_AUDIO_4_MODEL,
   QWEN_AUDIO_31_STREAMING_MODEL,
   QWEN_AUDIO_31_MESSAGE_MODEL,
   QWEN_AUDIO_31_FLASH_MODEL,
   QWEN_AUDIO_30_STREAMING_MODEL,
   QWEN_AUDIO_30_FLASH_MODEL
+]);
+var INLINE_HOTWORD_MODELS = /* @__PURE__ */ new Set([
+  QWEN_AUDIO_4_STREAMING_MODEL,
+  QWEN_AUDIO_4_MODEL
+]);
+var STREAM_CONTEXT_MODELS = /* @__PURE__ */ new Set([
+  QWEN_AUDIO_4_STREAMING_MODEL,
+  QWEN_AUDIO_31_STREAMING_MODEL,
+  QWEN_AUDIO_31_MESSAGE_MODEL,
+  QWEN_AUDIO_30_STREAMING_MODEL,
+  FUN_ASR_REALTIME_MODEL
 ]);
 function localized(en, zhCN, zhTW, ja, ar) {
   return {
@@ -166,6 +200,15 @@ function isGenerationModel(model) {
 }
 function isQwenAudioModel(model) {
   return QWEN_AUDIO_MODELS.has(modelKey(model));
+}
+function isQwenAudio4Model(model) {
+  return modelKey(model) === QWEN_AUDIO_4_MODEL;
+}
+function isQwenAudio4Streaming(model) {
+  return modelKey(model) === QWEN_AUDIO_4_STREAMING_MODEL;
+}
+function isDetailedPolishModel(model) {
+  return DETAILED_POLISH_MODEL_SET.has(modelKey(model));
 }
 function isQwenAudio31Flash(model) {
   return modelKey(model) === QWEN_AUDIO_31_FLASH_MODEL;
@@ -347,6 +390,98 @@ ${section}` : section;
 function supportsPrecompiledHotwords(model) {
   return PRECOMPILED_HOTWORD_MODELS.has(modelKey(model));
 }
+function supportsInlineHotwords(model) {
+  return INLINE_HOTWORD_MODELS.has(modelKey(model));
+}
+function supportsStreamContext(model) {
+  return STREAM_CONTEXT_MODELS.has(modelKey(model));
+}
+function buildStreamContextInput(ctx, model) {
+  if (!supportsStreamContext(model)) return {};
+  const raw = (ctx.contextPrompt ?? "").trim();
+  if (raw.length === 0) return {};
+  const text = raw.length > MAX_CONTEXT_TURN_CHARS ? raw.slice(0, MAX_CONTEXT_TURN_CHARS) : raw;
+  return {
+    context: [
+      {
+        role: "user",
+        content: [{ type: "input_text", text }]
+      }
+    ]
+  };
+}
+function buildInlineVocabulary(ctx, model) {
+  if (!supportsInlineHotwords(model)) return null;
+  const items = ctx.hotwords;
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const seen = /* @__PURE__ */ new Set();
+  const vocabulary = {};
+  let count = 0;
+  let superCount = 0;
+  for (const item of items) {
+    if (!isRecord(item)) continue;
+    const text = normalizeDashHotwordText(item.word);
+    if (!isLikelyDashscopeValidHotword(text)) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    let weight = DEFAULT_DASH_HOTWORD_WEIGHT;
+    const rawWeight = item.weight;
+    if (typeof rawWeight === "number" && Number.isFinite(rawWeight)) {
+      const truncated = Math.trunc(rawWeight);
+      if (truncated === SUPER_DASH_HOTWORD_WEIGHT && superCount < MAX_DASH_SUPER_HOTWORDS) {
+        weight = SUPER_DASH_HOTWORD_WEIGHT;
+        superCount += 1;
+      } else {
+        weight = Math.min(
+          MAX_DASH_HOTWORD_WEIGHT,
+          Math.max(MIN_DASH_HOTWORD_WEIGHT, truncated)
+        );
+      }
+    }
+    seen.add(key);
+    vocabulary[text] = weight;
+    count += 1;
+    if (count >= MAX_DASH_HOTWORDS) break;
+  }
+  return count > 0 ? vocabulary : null;
+}
+function resolvePolishMode(config) {
+  const mode = readDirectText(config.polishMode).trim().toLowerCase();
+  if (mode === "level_1" || mode === "level_2" || mode === "level_3" || mode === "level_4" || mode === "custom") {
+    return mode;
+  }
+  return DEFAULT_POLISH_MODE;
+}
+function resolveSmoothLevel(polishMode) {
+  switch (polishMode) {
+    case "level_1":
+      return 1;
+    case "level_3":
+      return 3;
+    case "level_4":
+      return 4;
+    default:
+      return DEFAULT_SMOOTH_LEVEL;
+  }
+}
+function applyPolishParameters(parameters, model, autoPolish, polishMode, smoothPrompt) {
+  if (isDetailedPolishModel(model)) {
+    parameters.disfluency_removal_enabled = autoPolish;
+    if (!autoPolish) return;
+    if (polishMode === "custom") {
+      const trimmedPrompt = smoothPrompt.trim();
+      if (trimmedPrompt.length > 0) {
+        parameters.smooth_prompt = trimmedPrompt;
+        return;
+      }
+    }
+    parameters.smooth_level = resolveSmoothLevel(polishMode);
+    return;
+  }
+  if (isQwenAudio4Model(model) || isQwenAudio31Flash(model) || isQwenAudio31Message(model)) {
+    parameters.disfluency_removal_enabled = autoPolish;
+  }
+}
 function getPrecompiledDashVocabularyId(ctx, model) {
   if (resolveApiKey(ctx).length === 0 || !supportsPrecompiledHotwords(model)) return null;
   const raw = ctx.precompiledHotwordId;
@@ -354,7 +489,7 @@ function getPrecompiledDashVocabularyId(ctx, model) {
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
-function buildGenerationRequestBody(ctx, model, base64Audio, upload, languages, keepDialect, disfluencyRemoval, vocabularyId) {
+function buildGenerationRequestBody(ctx, model, base64Audio, upload, languages, keepDialect, autoPolish, polishMode, smoothPrompt, vocabularyId, inlineVocabulary) {
   const parameters = {
     format: upload.format,
     sample_rate: String(SAMPLE_RATE)
@@ -362,20 +497,27 @@ function buildGenerationRequestBody(ctx, model, base64Audio, upload, languages, 
   if (isQwenAudioModel(model) && languages.length > 0) {
     parameters.language_hints = languages;
   }
-  if (isQwenAudio31Flash(model)) {
+  if (isQwenAudio4Model(model)) {
+    parameters.acoustic_scene = "near_field";
     parameters.keep_dialect = keepDialect;
-    parameters.disfluency_removal_enabled = disfluencyRemoval;
+    applyPolishParameters(parameters, model, autoPolish, polishMode, smoothPrompt);
+  } else if (isQwenAudio31Flash(model)) {
+    parameters.keep_dialect = keepDialect;
+    applyPolishParameters(parameters, model, autoPolish, polishMode, smoothPrompt);
   }
   if (supportsPrecompiledHotwords(model) && vocabularyId !== null && vocabularyId.length > 0) {
     parameters.vocabulary_id = vocabularyId;
+  } else if (inlineVocabulary !== null) {
+    parameters.vocabulary = inlineVocabulary;
   }
   const messages = [];
   if (modelKey(model) === FUN_ASR_FLASH_MODEL || isQwenAudioModel(model)) {
     const contextText = appendContextPrompt("", ctx).trim();
     if (contextText.length > 0) {
+      const clipped = contextText.length > MAX_CONTEXT_TURN_CHARS ? contextText.slice(0, MAX_CONTEXT_TURN_CHARS) : contextText;
       messages.push({
         role: "user",
-        content: [{ type: "input_text", text: contextText }]
+        content: [{ type: "input_text", text: clipped }]
       });
     }
   }
@@ -457,32 +599,43 @@ function appendSentence(existing, sentence) {
   const firstIsAscii = first >= 48 && first <= 57 || first >= 65 && first <= 90 || first >= 97 && first <= 122;
   return lastIsAscii && firstIsAscii ? `${current} ${next}` : current + next;
 }
-function buildRecognitionParameters(model, languages, keepDialect, autoPolish, taskId, vocabularyId) {
+function buildRecognitionParameters(model, languages, keepDialect, autoPolish, polishMode, smoothPrompt, taskId, vocabularyId, inlineVocabulary) {
   const parameters = {
     format: "pcm",
-    sample_rate: SAMPLE_RATE,
-    disfluency_removal_enabled: false
+    sample_rate: SAMPLE_RATE
   };
+  const isV4 = isQwenAudio4Streaming(model);
   const isMessage = isQwenAudio31Message(model);
   if (!isMessage) {
     const hints = isQwenAudioModel(model) ? languages : languages.slice(0, 1);
     if (hints.length > 0) parameters.language_hints = hints;
   }
-  if (isRecognitionStreamingModel(model)) {
+  if (isV4) {
     parameters.semantic_punctuation_enabled = true;
     parameters.heartbeat = true;
-  }
-  if (modelKey(model) === QWEN_AUDIO_31_STREAMING_MODEL || isMessage) {
-    parameters.keep_dialect = keepDialect;
-  }
-  if (isMessage) {
     parameters.intermediate_result_enabled = true;
-    parameters.disfluency_removal_enabled = autoPolish;
+    parameters.keep_dialect = keepDialect;
+    applyPolishParameters(parameters, model, autoPolish, polishMode, smoothPrompt);
+  } else {
+    parameters.disfluency_removal_enabled = false;
+    if (isRecognitionStreamingModel(model)) {
+      parameters.semantic_punctuation_enabled = true;
+      parameters.heartbeat = true;
+    }
+    if (modelKey(model) === QWEN_AUDIO_31_STREAMING_MODEL || isMessage) {
+      parameters.keep_dialect = keepDialect;
+    }
+    if (isMessage) {
+      parameters.intermediate_result_enabled = true;
+      applyPolishParameters(parameters, model, autoPolish, polishMode, smoothPrompt);
+    }
+    parameters.pre_task_id = taskId;
   }
   if (supportsPrecompiledHotwords(model) && vocabularyId !== null && vocabularyId.length > 0) {
     parameters.vocabulary_id = vocabularyId;
+  } else if (inlineVocabulary !== null) {
+    parameters.vocabulary = inlineVocabulary;
   }
-  parameters.pre_task_id = taskId;
   return parameters;
 }
 function buildRealtimeSessionConfig(ctx) {
@@ -570,7 +723,7 @@ function detectBusinessError(data, secrets) {
       };
     }
   }
-  if (hasOwn(data, "code") && !hasOwn(data, "output") && !hasOwn(data, "choices") && hasOwn(data, "message")) {
+  if (hasOwn(data, "code") && !hasOwn(data, "output") && !hasOwn(data, "choices") && !hasOwn(data, "text") && !hasOwn(data, "sentence") && hasOwn(data, "message")) {
     const rawCode = readDirectText(data.code).trim();
     const message = readDirectText(data.message).trim();
     if (rawCode.length > 0 && rawCode !== "0" && rawCode.toLowerCase() !== "200" && message.length > 0) {
@@ -617,19 +770,22 @@ function parseGenerationText(body) {
     const parsed = JSON.parse(body);
     if (!isRecord(parsed)) return "";
     const output = isRecord(parsed.output) ? parsed.output : null;
-    const candidates = [];
+    const topSentence = isRecord(parsed.sentence) ? parsed.sentence.text : parsed.sentence;
+    const outputSentence = output !== null ? isRecord(output.sentence) ? output.sentence.text : output.sentence : void 0;
+    const candidates = [
+      parsed.text,
+      topSentence
+    ];
     if (output !== null) {
       candidates.push(
         output.text,
-        output.sentence,
+        outputSentence,
         output.transcript,
         output.transcription,
         output.result
       );
     }
     candidates.push(
-      parsed.text,
-      parsed.sentence,
       parsed.transcript,
       parsed.transcription,
       parsed.result
@@ -849,9 +1005,12 @@ function createUnsupportedStreamSession(ctx, emitter, model) {
   };
 }
 function createRecognitionStreamSession(ctx, emitter, model) {
+  const config = configOf(ctx);
   const languages = resolveLanguages(ctx);
-  const keepDialect = readBool(configOf(ctx).keepDialect, false);
-  const autoPolish = readBool(configOf(ctx).autoPolish, true);
+  const keepDialect = readBool(config.keepDialect, false);
+  const autoPolish = readBool(config.autoPolish, true);
+  const polishMode = resolvePolishMode(config);
+  const smoothPrompt = readRawString(config.smoothPrompt);
   let ws = null;
   let connecting = false;
   let terminal = false;
@@ -919,7 +1078,7 @@ function createRecognitionStreamSession(ctx, emitter, model) {
   function handleSentence(sentence) {
     const sentenceText = readDirectText(sentence.text);
     if (sentenceText.trim().length === 0) return;
-    const isEnd = sentence.sentence_end === true || sentence.end_time !== void 0 && sentence.end_time !== null;
+    const isEnd = typeof sentence.sentence_end === "boolean" ? sentence.sentence_end : sentence.end_time !== void 0 && sentence.end_time !== null;
     if (isEnd) {
       currentTurnText = appendSentence(currentTurnText, sentenceText);
       currentTurnStash = "";
@@ -1125,14 +1284,17 @@ function createRecognitionStreamSession(ctx, emitter, model) {
           task_group: "audio",
           task: "asr",
           function: "recognition",
-          input: {},
+          input: buildStreamContextInput(ctx, model),
           parameters: buildRecognitionParameters(
             model,
             languages,
             keepDialect,
             autoPolish,
+            polishMode,
+            smoothPrompt,
             taskId,
-            getPrecompiledDashVocabularyId(ctx, model)
+            getPrecompiledDashVocabularyId(ctx, model),
+            buildInlineVocabulary(ctx, model)
           )
         }
       };
@@ -1485,6 +1647,26 @@ function createQwen3RealtimeStreamSession(ctx, emitter, model) {
   };
 }
 var MODEL_OPTIONS = [
+  {
+    value: QWEN_AUDIO_4_STREAMING_MODEL,
+    label: localized(
+      "Qwen-Audio-4-ASR-Streaming",
+      "Qwen-Audio-4-ASR-Streaming（流式）",
+      "Qwen-Audio-4-ASR-Streaming（串流）",
+      "Qwen-Audio-4-ASR-Streaming（ストリーミング）",
+      "Qwen-Audio-4-ASR-Streaming (بث)"
+    )
+  },
+  {
+    value: QWEN_AUDIO_4_MODEL,
+    label: localized(
+      "Qwen-Audio-4-ASR (non-streaming)",
+      "Qwen-Audio-4-ASR（非流式）",
+      "Qwen-Audio-4-ASR（非串流）",
+      "Qwen-Audio-4-ASR（非ストリーミング）",
+      "Qwen-Audio-4-ASR (غير متدفق)"
+    )
+  },
   {
     value: QWEN_AUDIO_31_MESSAGE_MODEL,
     label: localized(
@@ -1994,6 +2176,28 @@ async function syncDashscopeHotwords(ctx, bridge) {
     return dashApiFailureResult(mapDashSyncHostFailure(error));
   }
 }
+var POLISH_MODE_OPTIONS = [
+  {
+    value: "level_1",
+    label: localized("Light", "轻度", "輕度", "軽度", "خفيف")
+  },
+  {
+    value: "level_2",
+    label: localized("Basic", "基础", "基礎", "標準", "أساسي")
+  },
+  {
+    value: "level_3",
+    label: localized("Smart", "智能", "智慧", "スマート", "ذكي")
+  },
+  {
+    value: "level_4",
+    label: localized("Deep", "深度", "深度", "ディープ", "عميق")
+  },
+  {
+    value: "custom",
+    label: localized("Custom Prompt", "自定义 Prompt", "自訂 Prompt", "カスタムプロンプト", "موجّه مخصص")
+  }
+];
 var LANGUAGE_OPTIONS = [
   {
     value: "zh",
@@ -2061,7 +2265,14 @@ var plugin = {
       "Alibaba Qianwen（DashScope）音声認識（Fun-ASR / Qwen-Audio ファイル認識とリアルタイム WebSocket ストリーミング）。",
       "التعرّف على الكلام عبر Alibaba Qianwen (DashScope) (التعرّف على الملفات وبث WebSocket الفوري لنماذج Fun-ASR / Qwen-Audio)."
     ),
-    version: "1.3.0",
+    version: "1.4.1",
+    releaseNotes: localized(
+      "Added Qwen-Audio-4-ASR streaming and non-streaming models, added tiered polish levels and custom polish prompts for 4.0 streaming, and added streaming context support.",
+      "新增 Qwen-Audio-4-ASR 流式与非流式模型，支持 4.0 流式分级润色与自定义润色 Prompt，并补充流式上下文支持。",
+      "新增 Qwen-Audio-4-ASR 串流與非串流模型，支援 4.0 串流分級潤色與自訂潤色 Prompt，並補充串流上下文支援。",
+      "Qwen-Audio-4-ASR のストリーミング／非ストリーミングモデルを追加。4.0 ストリーミングでの段階的整形・カスタム整形プロンプトと、ストリーミング文脈入力に対応しました。",
+      "تمت إضافة نموذجي Qwen-Audio-4-ASR للبث وغير البث، مع دعم مستويات التنميق المتدرّجة وموجّه التنميق المخصّص لبث 4.0 ودعم السياق أثناء البث."
+    ),
     minApiVersion: 1,
     tags: ["online", "recommended", "streaming", "non_streaming", "chinese_dialect", "accurate"],
     capabilities: [
@@ -2082,6 +2293,25 @@ var plugin = {
     },
     recordedAudioReplay: {
       rules: [
+        {
+          when: { field: "model", equals: "qwen-audio-4-asr-streaming" },
+          mode: "mapped_fallback",
+          fallbackModel: "qwen-audio-4-asr",
+          fallbackModelLabel: localized(
+            "Qwen-Audio-4-ASR (non-streaming)",
+            "Qwen-Audio-4-ASR（非流式）",
+            "Qwen-Audio-4-ASR（非串流）",
+            "Qwen-Audio-4-ASR（非ストリーミング）",
+            "Qwen-Audio-4-ASR (غير متدفق)"
+          ),
+          notice: localized(
+            "Recording re-recognition fallback: supported. Will use “Qwen-Audio-4-ASR (non-streaming)”",
+            "录音重识别回退：支持，将使用“Qwen-Audio-4-ASR（非流式）”",
+            "錄音重新辨識回退：支援，將使用「Qwen-Audio-4-ASR（非串流）」",
+            "録音の再認識フォールバック：対応済み。「Qwen-Audio-4-ASR（非ストリーミング）」を使用します",
+            "الرجوع لإعادة التعرّف من التسجيل: مدعوم، وسيُستخدم “Qwen-Audio-4-ASR (غير متدفق)”"
+          )
+        },
         {
           when: { field: "model", equals: "fun-asr-realtime" },
           mode: "mapped_fallback",
@@ -2169,6 +2399,7 @@ var plugin = {
             field: "model",
             in: [
               "",
+              "qwen-audio-4-asr",
               "qwen-audio-3.0-asr-flash",
               "fun-asr-flash-2026-06-15",
               "qwen-audio-3.1-asr-flash",
@@ -2294,6 +2525,50 @@ var plugin = {
             "يزيل كلمات الحشو وتكرار التلعثم وينمّق التعبير الشفهي."
           )
         }
+      },
+      {
+        key: "polishMode",
+        type: "select",
+        role: "runtime_option",
+        defaultValue: DEFAULT_POLISH_MODE,
+        options: POLISH_MODE_OPTIONS,
+        visibleWhen: [
+          { field: "model", in: DETAILED_POLISH_MODELS },
+          { field: "autoPolish", equals: true }
+        ],
+        label: localized(
+          "Polish level",
+          "润色强度",
+          "潤色強度",
+          "整形レベル",
+          "مستوى التنميق"
+        )
+      },
+      {
+        key: "smoothPrompt",
+        type: "text",
+        role: "prompt",
+        multiline: true,
+        defaultValue: "",
+        visibleWhen: [
+          { field: "model", in: DETAILED_POLISH_MODELS },
+          { field: "autoPolish", equals: true },
+          { field: "polishMode", equals: "custom" }
+        ],
+        label: localized(
+          "Polish Prompt",
+          "润色 Prompt",
+          "潤色 Prompt",
+          "整形プロンプト",
+          "موجّه التنميق"
+        ),
+        placeholder: localized(
+          "Describe the desired rewrite in one sentence, e.g. remove repetitions and keep times and numbers.",
+          "用一句话描述改写要求，例如：去除重复表达，保留原话中的时间和数字",
+          "用一句話描述改寫要求，例如：去除重複表達，保留原話中的時間和數字",
+          "希望する整形方針を一文で入力してください（例：重複を除き、時間や数字はそのまま残す）",
+          "صف التعديل المطلوب في جملة واحدة، مثل: إزالة التكرار والإبقاء على الأوقات والأرقام."
+        )
       },
       {
         key: "region",
@@ -2437,6 +2712,7 @@ var plugin = {
       body = buildQwen3FlashRequestBody(model, base64Audio, upload, prompt, languages, ctx);
       requestStructure = "json object keys=model,input,parameters; messages=system?,user(audio); parameters=asr_options";
     } else {
+      const config = configOf(ctx);
       url = resolveGenerationEndpoint(ctx);
       headers["X-DashScope-SSE"] = "disable";
       body = buildGenerationRequestBody(
@@ -2445,11 +2721,14 @@ var plugin = {
         base64Audio,
         upload,
         languages,
-        readBool(configOf(ctx).keepDialect, false),
-        readBool(configOf(ctx).autoPolish, true),
-        getPrecompiledDashVocabularyId(ctx, model)
+        readBool(config.keepDialect, false),
+        readBool(config.autoPolish, true),
+        resolvePolishMode(config),
+        readRawString(config.smoothPrompt),
+        getPrecompiledDashVocabularyId(ctx, model),
+        buildInlineVocabulary(ctx, model)
       );
-      requestStructure = "json object keys=model,input,parameters; messages=input_text?,input_audio; parameters=format,sample_rate,language_hints?,vocabulary_id?,keep_dialect?,disfluency_removal_enabled?";
+      requestStructure = "json object keys=model,input,parameters; messages=input_text?,input_audio; parameters=format,sample_rate,acoustic_scene?,language_hints?,vocabulary_id?,vocabulary?,keep_dialect?,disfluency_removal_enabled?";
     }
     let response;
     try {

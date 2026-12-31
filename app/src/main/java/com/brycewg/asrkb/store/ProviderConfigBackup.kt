@@ -61,7 +61,7 @@ internal object ProviderConfigBackup {
         ProviderId.SILICONFLOW to setOf(LegacyProviderConfigFields.SiliconFlow.OMNI_PROMPT),
         ProviderId.ZHIPU to setOf(LegacyProviderConfigFields.Zhipu.PROMPT),
         ProviderId.MIMO to setOf(LegacyProviderConfigFields.MiMo.PROMPT),
-        ProviderId.DASHSCOPE to setOf(LegacyProviderConfigFields.DashScope.PROMPT),
+        ProviderId.DASHSCOPE to setOf(LegacyProviderConfigFields.DashScope.PROMPT, "smoothPrompt"),
         ProviderId.FUNASR_NANO to setOf("userPrompt")
     )
 
@@ -90,7 +90,11 @@ internal object ProviderConfigBackup {
         ProviderId.SONIOX to legacyFieldKeys(LegacyProviderConfigFields.Soniox.fields),
         ProviderId.ELEVENLABS to legacyFieldKeys(LegacyProviderConfigFields.ElevenLabs.fields),
         ProviderId.TENCENT to legacyFieldKeys(LegacyProviderConfigFields.Tencent.fields),
-        ProviderId.DASHSCOPE to legacyFieldKeys(LegacyProviderConfigFields.DashScope.fields),
+        ProviderId.DASHSCOPE to legacyFieldKeys(
+            LegacyProviderConfigFields.DashScope.fields,
+            "polishMode",
+            "smoothPrompt"
+        ),
         ProviderId.VOLC to legacyFieldKeys(
             LegacyProviderConfigFields.Volc.fields,
             "delay",
@@ -182,7 +186,11 @@ internal object ProviderConfigBackup {
         ProviderId.SONIOX to fieldTypeMap(LegacyProviderConfigFields.Soniox.fields),
         ProviderId.ELEVENLABS to fieldTypeMap(LegacyProviderConfigFields.ElevenLabs.fields),
         ProviderId.TENCENT to fieldTypeMap(LegacyProviderConfigFields.Tencent.fields),
-        ProviderId.DASHSCOPE to fieldTypeMap(LegacyProviderConfigFields.DashScope.fields),
+        ProviderId.DASHSCOPE to fieldTypeMap(
+            LegacyProviderConfigFields.DashScope.fields,
+            "polishMode" to LegacyFieldType.STRING,
+            "smoothPrompt" to LegacyFieldType.STRING
+        ),
         ProviderId.VOLC to fieldTypeMap(
             LegacyProviderConfigFields.Volc.fields,
             "delay" to LegacyFieldType.STRING,
