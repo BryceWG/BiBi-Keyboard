@@ -6,12 +6,15 @@
 package com.brycewg.asrkb.api
 
 import android.content.Context
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.brycewg.asrkb.R
 import com.brycewg.asrkb.analytics.AnalyticsManager
 import com.brycewg.asrkb.asr.*
+import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.asr.provider.ProviderRequestSource
 import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
@@ -88,6 +91,7 @@ private const val STATE_PROCESSING = ExternalSpeechSessionState.PROCESSING
 private const val STATE_ERROR = ExternalSpeechSessionState.ERROR
 private const val LOCAL_MODEL_READY_WAIT_MAX_MS = 60_000L
 private const val LOCAL_MODEL_READY_WAIT_CONSUMED = -1L
+private const val EXTERNAL_CATALOG_WAIT_MAX_MS = 3_000L
 
 private inline fun safe(block: () -> Unit) {
     try {
@@ -409,6 +413,7 @@ internal class ExternalSpeechSession(
         activeBackupRoute = null
         engine = null
         vendor = null
+        awaitPluginCatalogReadyIfNeeded(mode = "direct")
         // 完全跟随应用内当前设置：主/备供应商由明确 ProviderId 决定
         val route = resolvePrimaryAsrEntryRoute(prefs)
         val backupRoute = resolveBackupAsrEntryRoute(prefs)
@@ -508,6 +513,7 @@ internal class ExternalSpeechSession(
         activeBackupRoute = null
         engine = null
         vendor = null
+        awaitPluginCatalogReadyIfNeeded(mode = "push_pcm")
         val route = resolvePrimaryAsrEntryRoute(prefs)
         val backupRoute = resolveBackupAsrEntryRoute(prefs)
         activeRoute = route
@@ -593,6 +599,31 @@ internal class ExternalSpeechSession(
             )
         }
         return engine != null
+    }
+
+    private fun awaitPluginCatalogReadyIfNeeded(mode: String) {
+        if (!AsrProviderRegistry.isPluginCatalogInitializing()) return
+        // Never block the main thread; main-thread callers suspend before invoking prepare().
+        if (Looper.myLooper() == Looper.getMainLooper()) return
+        val startMs = SystemClock.uptimeMillis()
+        val ready = JsPluginProviderRegistrar.awaitInFlightRegistrationBlocking(
+            EXTERNAL_CATALOG_WAIT_MAX_MS
+        )
+        val waitedMs = (SystemClock.uptimeMillis() - startMs).coerceAtLeast(0L)
+        try {
+            DebugLogManager.logBase(
+                context = context,
+                category = "asr",
+                event = "external_catalog_wait",
+                data = mapOf(
+                    "mode" to mode,
+                    "waitedMs" to waitedMs,
+                    "ready" to ready
+                )
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to log external catalog wait", t)
+        }
     }
 
     private fun logEngineUnavailable(providerId: ProviderId, mode: String, reason: String? = null) {

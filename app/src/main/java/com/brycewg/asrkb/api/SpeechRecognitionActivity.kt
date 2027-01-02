@@ -32,7 +32,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
 import com.brycewg.asrkb.R
+import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.store.Prefs
 import com.brycewg.asrkb.ui.BibiViewThemes
 import com.brycewg.asrkb.ui.WindowInsetsHelper
@@ -43,6 +46,8 @@ import com.brycewg.asrkb.ui.settings.compose.core.BibiSettingsTheme
 import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.ProvideAppUiScale
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -53,6 +58,7 @@ internal class SpeechRecognitionActivity :
     private val prefs by lazy { Prefs(this) }
     private lateinit var ribbon: RecordingRibbonOverlayView
     private var session: ExternalSpeechSession? = null
+    private var pendingPrepareJob: Job? = null
     private var listening by mutableStateOf(false)
     private var preview by mutableStateOf("")
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -89,6 +95,25 @@ internal class SpeechRecognitionActivity :
     override fun onResume() {
         super.onResume()
         if (isFinishing || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        if (session != null || pendingPrepareJob != null) return
+        if (AsrProviderRegistry.isPluginCatalogInitializing()) {
+            val job = lifecycleScope.launch {
+                JsPluginProviderRegistrar.awaitInFlightRegistration(CATALOG_WAIT_MAX_MS)
+                pendingPrepareJob = null
+                if (!isFinishing && !isDestroyed && session == null) {
+                    startPreparedSession()
+                }
+            }
+            pendingPrepareJob = job
+            job.invokeOnCompletion {
+                if (pendingPrepareJob === job) pendingPrepareJob = null
+            }
+            return
+        }
+        startPreparedSession()
+    }
+
+    private fun startPreparedSession() {
         val active = ExternalSpeechSession(1, this, prefs, this, callerControlsStop = false)
         if (!active.prepare()) {
             Toast.makeText(this, R.string.history_fail_reason_unknown, Toast.LENGTH_SHORT).show()
@@ -101,11 +126,15 @@ internal class SpeechRecognitionActivity :
     }
 
     override fun onPause() {
+        pendingPrepareJob?.cancel()
+        pendingPrepareJob = null
         if (session != null) cancelRecognition()
         super.onPause()
     }
 
     private fun cancelRecognition() {
+        pendingPrepareJob?.cancel()
+        pendingPrepareJob = null
         val active = session
         session = null
         active?.cancel()
@@ -228,5 +257,9 @@ internal class SpeechRecognitionActivity :
 
             BibiUiMode.Miuix -> MiuixCard(modifier = card) { content() }
         }
+    }
+
+    companion object {
+        private const val CATALOG_WAIT_MAX_MS = 3_000L
     }
 }

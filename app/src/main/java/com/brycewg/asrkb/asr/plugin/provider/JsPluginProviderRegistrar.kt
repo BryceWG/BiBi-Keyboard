@@ -13,8 +13,11 @@ import com.brycewg.asrkb.asr.provider.ProviderId
 import com.brycewg.asrkb.asr.provider.ProviderSource
 import com.brycewg.asrkb.plugin.local.LocalSherpaAsrProvider
 import com.brycewg.asrkb.store.debug.DebugLogManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,8 +25,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "JsPluginProviderRegistrar"
+private const val DEFAULT_CATALOG_WAIT_MS = 3_000L
 
 /**
  * Single registration lifecycle for repository-backed JS providers.
@@ -42,7 +47,10 @@ internal object JsPluginProviderRegistrar {
     private val defaultEnvironment: JsPluginProviderEnvironment by lazy { JsPluginProviderEnvironment() }
     private val syncMutex = Mutex()
     private val loadingLock = Any()
-    private var activeLoads = 0
+    private var runningLoads = 0
+    private var preparationFailed = false
+    private var inFlightDeferred: CompletableDeferred<Boolean>? = null
+    private var inFlightLatch: CountDownLatch? = null
 
     fun register(snapshot: PluginScriptSnapshot): JsBatchProvider = register(snapshot, defaultEnvironment)
 
@@ -81,13 +89,45 @@ internal object JsPluginProviderRegistrar {
                 }
             }
             job.invokeOnCompletion {
-                if (!retainInitializing.get()) endLoad()
+                endLoad(
+                    markPreparationFailed = retainInitializing.get(),
+                    clearPreparationFailure = !retainInitializing.get()
+                )
             }
             return job
         } catch (t: Throwable) {
-            endLoad()
+            endLoad(markPreparationFailed = false, clearPreparationFailure = false)
             throw t
         }
+    }
+
+    /**
+     * Suspends until any currently in-flight startup or refresh registration finishes, up to
+     * [timeoutMs]. Returns immediately when no registration job is running (including when startup
+     * migration permanently failed).
+     */
+    suspend fun awaitInFlightRegistration(timeoutMs: Long = DEFAULT_CATALOG_WAIT_MS): Boolean {
+        val deferred = synchronized(loadingLock) { inFlightDeferred }
+            ?: return !AsrProviderRegistry.isPluginCatalogInitializing()
+        if (timeoutMs <= 0L) return !AsrProviderRegistry.isPluginCatalogInitializing()
+        return withTimeoutOrNull(timeoutMs) { deferred.await() }
+            ?: !AsrProviderRegistry.isPluginCatalogInitializing()
+    }
+
+    /**
+     * Blocking counterpart of [awaitInFlightRegistration] for non-main threads (e.g., AIDL Binder
+     * worker threads). Never blocks when no registration job is currently executing.
+     */
+    fun awaitInFlightRegistrationBlocking(timeoutMs: Long = DEFAULT_CATALOG_WAIT_MS): Boolean {
+        val latch = synchronized(loadingLock) { inFlightLatch }
+            ?: return !AsrProviderRegistry.isPluginCatalogInitializing()
+        if (timeoutMs <= 0L) return !AsrProviderRegistry.isPluginCatalogInitializing()
+        try {
+            latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        return !AsrProviderRegistry.isPluginCatalogInitializing()
     }
 
     /**
@@ -102,7 +142,7 @@ internal object JsPluginProviderRegistrar {
         try {
             reloadFromRepository(appContext)
         } finally {
-            endLoad()
+            endLoad(markPreparationFailed = false, clearPreparationFailure = false)
         }
     }
 
@@ -241,18 +281,46 @@ internal object JsPluginProviderRegistrar {
 
     private fun beginLoad() {
         synchronized(loadingLock) {
-            activeLoads += 1
+            runningLoads += 1
+            if (inFlightDeferred == null) {
+                inFlightDeferred = CompletableDeferred()
+            }
+            if (inFlightLatch == null) {
+                inFlightLatch = CountDownLatch(1)
+            }
             AsrProviderRegistry.setPluginCatalogInitializing(true)
         }
     }
 
-    private fun endLoad() {
+    private fun endLoad(
+        markPreparationFailed: Boolean,
+        clearPreparationFailure: Boolean
+    ) {
+        val deferredToComplete: CompletableDeferred<Boolean>?
+        val latchToRelease: CountDownLatch?
+        val ready: Boolean
         synchronized(loadingLock) {
-            activeLoads = (activeLoads - 1).coerceAtLeast(0)
-            if (activeLoads == 0) {
-                AsrProviderRegistry.setPluginCatalogInitializing(false)
+            if (markPreparationFailed) {
+                preparationFailed = true
+            } else if (clearPreparationFailure) {
+                preparationFailed = false
+            }
+            runningLoads = (runningLoads - 1).coerceAtLeast(0)
+            if (runningLoads == 0) {
+                AsrProviderRegistry.setPluginCatalogInitializing(preparationFailed)
+                deferredToComplete = inFlightDeferred
+                latchToRelease = inFlightLatch
+                inFlightDeferred = null
+                inFlightLatch = null
+                ready = !preparationFailed
+            } else {
+                deferredToComplete = null
+                latchToRelease = null
+                ready = false
             }
         }
+        latchToRelease?.countDown()
+        deferredToComplete?.complete(ready)
     }
 
     private fun logBaseSafe(context: Context, event: String, data: Map<String, Any?>) {

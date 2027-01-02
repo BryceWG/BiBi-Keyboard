@@ -19,7 +19,9 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.brycewg.asrkb.asr.*
+import com.brycewg.asrkb.asr.plugin.provider.JsPluginProviderRegistrar
 import com.brycewg.asrkb.asr.provider.AsrEntryRoute
+import com.brycewg.asrkb.asr.provider.AsrProviderRegistry
 import com.brycewg.asrkb.asr.provider.ProviderRequestSource
 import com.brycewg.asrkb.asr.provider.buildProviderEngineRequest
 import com.brycewg.asrkb.asr.provider.isAsrEntryRouteConfigured
@@ -59,6 +61,7 @@ class AsrRecognitionService : RecognitionService() {
         private const val TAG = "AsrRecognitionSvc"
         private const val EXTRA_USED_BACKUP_ASR = "com.brycewg.asrkb.extra.USED_BACKUP_ASR"
         private const val LOCAL_MODEL_READY_WAIT_CONSUMED = -1L
+        private const val CATALOG_WAIT_MAX_MS = 3_000L
     }
 
     private val prefs by lazy { Prefs(this) }
@@ -66,12 +69,15 @@ class AsrRecognitionService : RecognitionService() {
     private val parallelEngineFactory = AsrParallelEngineFactory()
     private val directMicrophoneEngineFactory = AsrDirectMicrophoneEngineFactory()
 
-    // 当前活动会话
+    // 当前活动会话与冷启等待任务
     private var currentSession: RecognitionSession? = null
+    private var pendingStartJob: Job? = null
 
     override fun onDestroy() {
         super.onDestroy()
         try {
+            pendingStartJob?.cancel()
+            pendingStartJob = null
             currentSession?.cancel()
             currentSession = null
             serviceScope.cancel()
@@ -108,12 +114,42 @@ class AsrRecognitionService : RecognitionService() {
         // 检查是否有活动会话
         // 根据 SpeechRecognizer 文档，在上一次会话触发 onResults/onError 之前
         // 再次调用 startListening 应当直接返回 ERROR_RECOGNIZER_BUSY
-        if (currentSession != null) {
+        if (currentSession != null || pendingStartJob != null) {
             Log.w(TAG, "Recognizer busy - session already running")
             callback.error(SpeechRecognizer.ERROR_RECOGNIZER_BUSY)
             return
         }
 
+        // 冷启动时等待后台插件目录加载完成，避免直接因 INITIALIZING 报错
+        if (AsrProviderRegistry.isPluginCatalogInitializing()) {
+            val startMs = SystemClock.uptimeMillis()
+            val waitJob = serviceScope.launch {
+                val ready = JsPluginProviderRegistrar.awaitInFlightRegistration(CATALOG_WAIT_MAX_MS)
+                val waitedMs = (SystemClock.uptimeMillis() - startMs).coerceAtLeast(0L)
+                try {
+                    DebugLogManager.logBase(
+                        this@AsrRecognitionService,
+                        "asr",
+                        "speech_recognizer_catalog_wait",
+                        mapOf("waitedMs" to waitedMs, "ready" to ready)
+                    )
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Failed to log speech recognizer catalog wait", t)
+                }
+                pendingStartJob = null
+                startListeningWithCatalogReady(intent, callback)
+            }
+            pendingStartJob = waitJob
+            waitJob.invokeOnCompletion {
+                if (pendingStartJob === waitJob) pendingStartJob = null
+            }
+            return
+        }
+
+        startListeningWithCatalogReady(intent, callback)
+    }
+
+    private fun startListeningWithCatalogReady(intent: Intent, callback: Callback) {
         // 解析 RecognizerIntent 参数
         val config = parseRecognizerIntent(intent)
         Log.d(
@@ -170,11 +206,23 @@ class AsrRecognitionService : RecognitionService() {
 
     override fun onStopListening(callback: Callback) {
         Log.d(TAG, "onStopListening called")
+        if (currentSession == null && pendingStartJob != null) {
+            pendingStartJob?.cancel()
+            pendingStartJob = null
+            try {
+                callback.error(SpeechRecognizer.ERROR_NO_MATCH)
+            } catch (t: Throwable) {
+                Log.w(TAG, "stopListening error callback failed during catalog wait", t)
+            }
+            return
+        }
         currentSession?.stop()
     }
 
     override fun onCancel(callback: Callback) {
         Log.d(TAG, "onCancel called")
+        pendingStartJob?.cancel()
+        pendingStartJob = null
         currentSession?.cancel()
         currentSession = null
     }
