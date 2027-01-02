@@ -54,4 +54,14 @@
     <string name="asr_plugin_editor_trial_failed">تعذّر إكمال التجربة.</string>
     <string name="asr_plugin_editor_trial_record_failed">تعذّر تسجيل الصوت. حاول مرة أخرى.</string>
     <string name="asr_plugin_editor_trial_mic_permission">يلزم إذن الميكروفون لتسجيل جملة.</string>
+    <string name="asr_plugin_editor_action_find">بحث</string>
+    <string name="asr_plugin_editor_action_wrap_on">تفعيل التفاف الكلمات</string>
+    <string name="asr_plugin_editor_action_wrap_off">تعطيل التفاف الكلمات</string>
+    <string name="asr_plugin_editor_find_hint">البحث في البرنامج النصي…</string>
+    <string name="asr_plugin_editor_find_match_count">%1$d/%2$d</string>
+    <string name="asr_plugin_editor_find_no_matches">0/0</string>
+    <string name="asr_plugin_editor_find_prev">التطابق السابق</string>
+    <string name="asr_plugin_editor_find_next">التطابق التالي</string>
+    <string name="asr_plugin_editor_find_case_sensitive">مطابقة حالة الأحرف</string>
+    <string name="asr_plugin_editor_find_close">إغلاق شريط البحث</string>
 </resources>

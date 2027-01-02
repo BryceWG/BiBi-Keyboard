@@ -197,15 +197,22 @@ internal class AsrPluginEditorViewModel(
         }
     }
 
-    fun onSourceChange(source: String) {
+    fun markSourceDirty() {
         val state = _uiState.value
         if (state.loading || state.busy != null || state.pendingInstall != null) return
-        if (source == state.source) return
+        val hasStaleState = state.check != null ||
+            state.candidateInfo != null ||
+            pendingCandidate != null ||
+            state.trial.running ||
+            state.trial.recording ||
+            state.trial.result != null ||
+            state.trial.events.isNotEmpty() ||
+            state.trial.cancelled
+        if (!hasStaleState) return
         cancelActiveTrialAndRecording()
         pendingCandidate = null
         _uiState.update {
             it.copy(
-                source = source,
                 check = null,
                 candidateInfo = null,
                 pendingInstall = null,
@@ -214,7 +221,13 @@ internal class AsrPluginEditorViewModel(
         }
     }
 
-    fun validateSource() {
+    fun syncDraft(source: String) {
+        val state = _uiState.value
+        if (state.loading || state.source == source) return
+        _uiState.update { it.copy(source = source) }
+    }
+
+    fun validateSource(currentSource: String = _uiState.value.source) {
         val state = _uiState.value
         if (
             state.loading ||
@@ -225,10 +238,9 @@ internal class AsrPluginEditorViewModel(
         ) {
             return
         }
-        val source = state.source
-        if (!startBusy(AsrPluginEditorBusy.VALIDATING)) return
+        if (!startBusy(AsrPluginEditorBusy.VALIDATING, currentSource)) return
         viewModelScope.launch {
-            val outcome = validateSourceInternal(source)
+            val outcome = validateSourceInternal(currentSource)
             when (outcome) {
                 is ValidationOutcome.Valid -> {
                     pendingCandidate = outcome.candidate
@@ -260,7 +272,7 @@ internal class AsrPluginEditorViewModel(
         }
     }
 
-    fun requestSave() {
+    fun requestSave(currentSource: String = _uiState.value.source) {
         val state = _uiState.value
         if (
             state.loading ||
@@ -271,10 +283,9 @@ internal class AsrPluginEditorViewModel(
         ) {
             return
         }
-        val source = state.source
-        if (!startBusy(AsrPluginEditorBusy.VALIDATING)) return
+        if (!startBusy(AsrPluginEditorBusy.VALIDATING, currentSource)) return
         viewModelScope.launch {
-            val outcome = validateSourceInternal(source)
+            val outcome = validateSourceInternal(currentSource)
             when (outcome) {
                 is ValidationOutcome.Valid -> {
                     pendingCandidate = outcome.candidate
@@ -557,7 +568,10 @@ internal class AsrPluginEditorViewModel(
         _uiState.update { it.copy(trial = AsrPluginEditorTrialState()) }
     }
 
-    fun onLeaveEditor() {
+    fun onLeaveEditor(currentSource: String? = null) {
+        if (currentSource != null) {
+            syncDraft(currentSource)
+        }
         cancelActiveTrialAndRecording()
         _uiState.update { it.copy(trial = AsrPluginEditorTrialState()) }
     }
@@ -671,10 +685,11 @@ internal class AsrPluginEditorViewModel(
         )
     }
 
-    private fun startBusy(operation: AsrPluginEditorBusy): Boolean {
+    private fun startBusy(operation: AsrPluginEditorBusy, currentSource: String): Boolean {
         if (_uiState.value.busy != null || _uiState.value.loading) return false
         _uiState.update {
             it.copy(
+                source = currentSource,
                 busy = operation,
                 pendingInstall = null,
                 savedNotice = null

@@ -54,4 +54,14 @@
     <string name="asr_plugin_editor_trial_failed">无法完成试跑。</string>
     <string name="asr_plugin_editor_trial_record_failed">无法录制音频，请重试。</string>
     <string name="asr_plugin_editor_trial_mic_permission">需要麦克风权限才能录制一句。</string>
+    <string name="asr_plugin_editor_action_find">查找</string>
+    <string name="asr_plugin_editor_action_wrap_on">开启自动换行</string>
+    <string name="asr_plugin_editor_action_wrap_off">关闭自动换行</string>
+    <string name="asr_plugin_editor_find_hint">在脚本中查找…</string>
+    <string name="asr_plugin_editor_find_match_count">%1$d/%2$d</string>
+    <string name="asr_plugin_editor_find_no_matches">0/0</string>
+    <string name="asr_plugin_editor_find_prev">上一个匹配</string>
+    <string name="asr_plugin_editor_find_next">下一个匹配</string>
+    <string name="asr_plugin_editor_find_case_sensitive">区分大小写</string>
+    <string name="asr_plugin_editor_find_close">关闭查找栏</string>
 </resources>

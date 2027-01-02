@@ -54,4 +54,14 @@
     <string name="asr_plugin_editor_trial_failed">Trial run could not be completed.</string>
     <string name="asr_plugin_editor_trial_record_failed">Could not record audio. Try again.</string>
     <string name="asr_plugin_editor_trial_mic_permission">Microphone permission is required to record a sentence.</string>
+    <string name="asr_plugin_editor_action_find">Find</string>
+    <string name="asr_plugin_editor_action_wrap_on">Enable word wrap</string>
+    <string name="asr_plugin_editor_action_wrap_off">Disable word wrap</string>
+    <string name="asr_plugin_editor_find_hint">Find in script…</string>
+    <string name="asr_plugin_editor_find_match_count">%1$d/%2$d</string>
+    <string name="asr_plugin_editor_find_no_matches">0/0</string>
+    <string name="asr_plugin_editor_find_prev">Previous match</string>
+    <string name="asr_plugin_editor_find_next">Next match</string>
+    <string name="asr_plugin_editor_find_case_sensitive">Match case</string>
+    <string name="asr_plugin_editor_find_close">Close find bar</string>
 </resources>

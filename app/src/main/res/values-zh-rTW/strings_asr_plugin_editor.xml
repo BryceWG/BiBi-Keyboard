@@ -54,4 +54,14 @@
     <string name="asr_plugin_editor_trial_failed">無法完成試跑。</string>
     <string name="asr_plugin_editor_trial_record_failed">無法錄製音訊，請重試。</string>
     <string name="asr_plugin_editor_trial_mic_permission">需要麥克風權限才能錄製一句。</string>
+    <string name="asr_plugin_editor_action_find">尋找</string>
+    <string name="asr_plugin_editor_action_wrap_on">開啟自動換行</string>
+    <string name="asr_plugin_editor_action_wrap_off">關閉自動換行</string>
+    <string name="asr_plugin_editor_find_hint">在指令碼中尋找…</string>
+    <string name="asr_plugin_editor_find_match_count">%1$d/%2$d</string>
+    <string name="asr_plugin_editor_find_no_matches">0/0</string>
+    <string name="asr_plugin_editor_find_prev">上一個符合項目</string>
+    <string name="asr_plugin_editor_find_next">下一個符合項目</string>
+    <string name="asr_plugin_editor_find_case_sensitive">區分大小寫</string>
+    <string name="asr_plugin_editor_find_close">關閉尋找列</string>
 </resources>

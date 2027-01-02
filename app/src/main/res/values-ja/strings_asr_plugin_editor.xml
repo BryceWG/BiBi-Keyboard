@@ -54,4 +54,14 @@
     <string name="asr_plugin_editor_trial_failed">試走を完了できませんでした。</string>
     <string name="asr_plugin_editor_trial_record_failed">音声を録音できませんでした。もう一度お試しください。</string>
     <string name="asr_plugin_editor_trial_mic_permission">1 文を録音するにはマイク権限が必要です。</string>
+    <string name="asr_plugin_editor_action_find">検索</string>
+    <string name="asr_plugin_editor_action_wrap_on">折り返しを有効にする</string>
+    <string name="asr_plugin_editor_action_wrap_off">折り返しを無効にする</string>
+    <string name="asr_plugin_editor_find_hint">スクリプト内を検索…</string>
+    <string name="asr_plugin_editor_find_match_count">%1$d/%2$d</string>
+    <string name="asr_plugin_editor_find_no_matches">0/0</string>
+    <string name="asr_plugin_editor_find_prev">前の候補</string>
+    <string name="asr_plugin_editor_find_next">次の候補</string>
+    <string name="asr_plugin_editor_find_case_sensitive">大文字と小文字を区別</string>
+    <string name="asr_plugin_editor_find_close">検索バーを閉じる</string>
 </resources>

@@ -10,12 +10,12 @@ package com.brycewg.asrkb.ui.settings.compose.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,19 +27,31 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.WrapText
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text as MaterialText
@@ -48,42 +60,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -99,15 +102,12 @@ import com.brycewg.asrkb.ui.settings.compose.core.BibiUiMode
 import com.brycewg.asrkb.ui.settings.compose.core.LocalBibiSettingsDark
 import com.brycewg.asrkb.ui.settings.compose.core.LocalSettingsHapticTap
 import com.brycewg.asrkb.ui.settings.compose.core.SettingsLayoutMetrics
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-private const val EDITOR_GUTTER_DIGITS_MIN = 3
-private const val EDITOR_GUTTER_DIGITS_MAX = 5
 
 @Composable
 internal fun AsrPluginEditorScreen(
@@ -122,10 +122,15 @@ internal fun AsrPluginEditorScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val hapticTap = LocalSettingsHapticTap.current
 
-    var editorValue by remember(requestId) { mutableStateOf(TextFieldValue("")) }
-    var syncedLoadRevision by remember(requestId) { mutableStateOf(0L) }
-    var trialSheetRequestId by remember(requestId) { mutableStateOf(0L) }
+    val editorController = remember(requestId) { PluginCodeEditorController() }
+    val findStatus by editorController.findStatus.collectAsStateWithLifecycle()
+    var syncedLoadRevision by remember(requestId) { mutableLongStateOf(0L) }
+    var trialSheetRequestId by remember(requestId) { mutableLongStateOf(0L) }
     var micPermissionDenied by remember(requestId) { mutableStateOf(false) }
+    var wordWrap by rememberSaveable(requestId) { mutableStateOf(false) }
+    var findBarVisible by rememberSaveable(requestId) { mutableStateOf(false) }
+    var findQuery by rememberSaveable(requestId) { mutableStateOf("") }
+    var findCaseSensitive by rememberSaveable(requestId) { mutableStateOf(false) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -134,9 +139,9 @@ internal fun AsrPluginEditorScreen(
         if (granted && trialSheetRequestId != 0L) viewModel.startTrialRecording()
     }
 
-    DisposableEffect(viewModel) {
+    DisposableEffect(viewModel, editorController) {
         onDispose {
-            viewModel.onLeaveEditor()
+            viewModel.onLeaveEditor(editorController.getSource())
         }
     }
     LaunchedEffect(requestId) {
@@ -149,15 +154,24 @@ internal fun AsrPluginEditorScreen(
     LaunchedEffect(state.loadRevision) {
         if (state.loadRevision > 0L && state.loadRevision != syncedLoadRevision) {
             syncedLoadRevision = state.loadRevision
-            editorValue = TextFieldValue(state.source)
+            editorController.setSource(state.source)
         }
     }
     LaunchedEffect(state.check, state.loadRevision) {
         val failed = state.check as? AsrPluginEditorCheck.Failed ?: return@LaunchedEffect
         val line = failed.line ?: return@LaunchedEffect
-        if (editorValue.text != state.source) return@LaunchedEffect
-        val offset = sourceLineStartOffset(state.source, line) ?: return@LaunchedEffect
-        editorValue = editorValue.copy(selection = TextRange(offset))
+        editorController.scrollToLine(line)
+    }
+    LaunchedEffect(findBarVisible, findQuery, findCaseSensitive) {
+        if (findBarVisible && findQuery.isNotEmpty()) {
+            editorController.updateSearch(
+                query = findQuery,
+                caseSensitive = findCaseSensitive,
+                jumpToNearest = true
+            )
+        } else {
+            editorController.clearSearch()
+        }
     }
 
     val loadFailureRes = state.loadFailureRes
@@ -177,6 +191,28 @@ internal fun AsrPluginEditorScreen(
         uiMode = uiMode,
         titleRes = R.string.asr_plugin_editor_title,
         onBack = onBack,
+        actions = {
+            if (loaded) {
+                ProviderEditorTopActions(
+                    uiMode = uiMode,
+                    findBarVisible = findBarVisible,
+                    wordWrap = wordWrap,
+                    onToggleFind = {
+                        hapticTap()
+                        val next = !findBarVisible
+                        findBarVisible = next
+                        if (!next) {
+                            findQuery = ""
+                            editorController.clearSearch()
+                        }
+                    },
+                    onToggleWrap = {
+                        hapticTap()
+                        wordWrap = !wordWrap
+                    }
+                )
+            }
+        },
         bottomBar = {
             ProviderEditorBottomBar(
                 uiMode = uiMode,
@@ -189,8 +225,8 @@ internal fun AsrPluginEditorScreen(
                     micPermissionDenied = false
                     trialSheetRequestId += 1
                 },
-                onValidate = viewModel::validateSource,
-                onSave = viewModel::requestSave
+                onValidate = { viewModel.validateSource(editorController.getSource()) },
+                onSave = { viewModel.requestSave(editorController.getSource()) }
             )
         }
     ) { innerPadding, _ ->
@@ -225,7 +261,7 @@ internal fun AsrPluginEditorScreen(
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
                     .padding(horizontal = SettingsLayoutMetrics.PageHorizontalPadding)
-                    .padding(top = 12.dp, bottom = SettingsLayoutMetrics.PageVerticalPadding),
+                    .padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(SettingsLayoutMetrics.ComponentSpacing)
             ) {
                 ProviderEditorContextCard(
@@ -242,21 +278,50 @@ internal fun AsrPluginEditorScreen(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    PluginCodeEditor(
-                        uiMode = uiMode,
-                        value = editorValue,
-                        onValueChange = { next ->
-                            if (next.text != editorValue.text) {
-                                editorValue = next
-                                viewModel.onSourceChange(next.text)
-                            } else {
-                                editorValue = next
-                            }
-                        },
-                        errorLine = errorLine,
-                        enabled = editorEnabled,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        AnimatedVisibility(
+                            visible = findBarVisible,
+                            enter = expandVertically(),
+                            exit = shrinkVertically()
+                        ) {
+                            PluginEditorFindBar(
+                                uiMode = uiMode,
+                                query = findQuery,
+                                caseSensitive = findCaseSensitive,
+                                findStatus = findStatus,
+                                onQueryChange = { findQuery = it },
+                                onToggleCaseSensitive = {
+                                    hapticTap()
+                                    findCaseSensitive = !findCaseSensitive
+                                },
+                                onPrevious = {
+                                    hapticTap()
+                                    editorController.findPrevious()
+                                },
+                                onNext = {
+                                    hapticTap()
+                                    editorController.findNext()
+                                },
+                                onClose = {
+                                    hapticTap()
+                                    findBarVisible = false
+                                    findQuery = ""
+                                    editorController.clearSearch()
+                                }
+                            )
+                        }
+                        PluginCodeEditor(
+                            uiMode = uiMode,
+                            controller = editorController,
+                            wordWrap = wordWrap,
+                            errorLine = errorLine,
+                            enabled = editorEnabled,
+                            onUserTextChanged = viewModel::markSourceDirty,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -805,47 +870,314 @@ private fun ProviderEditorLoadFailed(
 }
 
 @Composable
-private fun pluginSyntaxPalette(keywordColor: Color, commentColor: Color): PluginSyntaxStyles {
-    val dark = LocalBibiSettingsDark.current
-    val stringColor = colorResource(
-        if (dark) R.color.asr_plugin_syntax_string_dark else R.color.asr_plugin_syntax_string_light
+private fun ProviderEditorTopActions(
+    uiMode: BibiUiMode,
+    findBarVisible: Boolean,
+    wordWrap: Boolean,
+    onToggleFind: () -> Unit,
+    onToggleWrap: () -> Unit
+) {
+    val findLabel = stringResource(R.string.asr_plugin_editor_action_find)
+    val wrapLabel = stringResource(
+        if (wordWrap) {
+            R.string.asr_plugin_editor_action_wrap_off
+        } else {
+            R.string.asr_plugin_editor_action_wrap_on
+        }
     )
-    val literalColor = colorResource(
-        if (dark) R.color.asr_plugin_syntax_literal_dark else R.color.asr_plugin_syntax_literal_light
-    )
-    val propertyColor = colorResource(
-        if (dark) R.color.asr_plugin_syntax_property_dark else R.color.asr_plugin_syntax_property_light
-    )
-    val functionColor = colorResource(
-        if (dark) R.color.asr_plugin_syntax_function_dark else R.color.asr_plugin_syntax_function_light
-    )
-    return PluginSyntaxStyles(
-        keyword = SpanStyle(color = keywordColor, fontWeight = FontWeight.Medium),
-        literal = SpanStyle(color = literalColor),
-        string = SpanStyle(color = stringColor),
-        comment = SpanStyle(color = commentColor),
-        property = SpanStyle(color = propertyColor),
-        function = SpanStyle(color = functionColor),
-        host = SpanStyle(color = functionColor, fontWeight = FontWeight.SemiBold)
-    )
+    when (uiMode) {
+        BibiUiMode.Material -> {
+            val activeTint = MaterialTheme.colorScheme.primary
+            val normalTint = MaterialTheme.colorScheme.onSurfaceVariant
+            IconButton(onClick = onToggleFind) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = findLabel,
+                    tint = if (findBarVisible) activeTint else normalTint
+                )
+            }
+            IconButton(onClick = onToggleWrap) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.WrapText,
+                    contentDescription = wrapLabel,
+                    tint = if (wordWrap) activeTint else normalTint
+                )
+            }
+        }
+
+        BibiUiMode.Miuix -> {
+            val activeTint = MiuixTheme.colorScheme.primary
+            val normalTint = MiuixTheme.colorScheme.onBackground
+            MiuixIconButton(onClick = onToggleFind) {
+                MiuixIcon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = findLabel,
+                    tint = if (findBarVisible) activeTint else normalTint
+                )
+            }
+            MiuixIconButton(onClick = onToggleWrap) {
+                MiuixIcon(
+                    imageVector = Icons.AutoMirrored.Rounded.WrapText,
+                    contentDescription = wrapLabel,
+                    tint = if (wordWrap) activeTint else normalTint
+                )
+            }
+        }
+    }
 }
 
 @Composable
-private fun PluginCodeEditor(
+private fun PluginEditorFindBar(
     uiMode: BibiUiMode,
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    errorLine: Int?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
+    query: String,
+    caseSensitive: Boolean,
+    findStatus: PluginEditorFindStatus,
+    onQueryChange: (String) -> Unit,
+    onToggleCaseSensitive: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit
 ) {
+    val focusRequester = remember { FocusRequester() }
+    val textFieldState = rememberTextFieldState(initialText = query)
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { current ->
+            if (current != query) onQueryChange(current)
+        }
+    }
     val textColor = when (uiMode) {
         BibiUiMode.Material -> MaterialTheme.colorScheme.onSurface
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurface
     }
+    val hintColor = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.onSurfaceVariant
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
+    val primaryColor = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.primary
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.primary
+    }
+    val inputBg = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.secondaryVariant
+    }
+    val dividerColor = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.dividerLine
+    }
+    val hasMatches = findStatus.matchCount > 0
+    val countText = when {
+        query.isEmpty() -> ""
+        hasMatches -> stringResource(
+            R.string.asr_plugin_editor_find_match_count,
+            (findStatus.currentIndex + 1).coerceIn(1, findStatus.matchCount),
+            findStatus.matchCount
+        )
+
+        else -> stringResource(R.string.asr_plugin_editor_find_no_matches)
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(inputBg)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                BasicTextField(
+                    state = textFieldState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                    textStyle = TextStyle(
+                        color = textColor,
+                        fontSize = 13.sp
+                    ),
+                    cursorBrush = SolidColor(primaryColor),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = { onNext() },
+                    decorator = { innerTextField ->
+                        if (textFieldState.text.isEmpty()) {
+                            val hint = stringResource(R.string.asr_plugin_editor_find_hint)
+                            when (uiMode) {
+                                BibiUiMode.Material -> MaterialText(
+                                    text = hint,
+                                    color = hintColor,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                BibiUiMode.Miuix -> MiuixText(
+                                    text = hint,
+                                    color = hintColor,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        innerTextField()
+                    }
+                )
+            }
+            if (countText.isNotEmpty()) {
+                val errorColor = when (uiMode) {
+                    BibiUiMode.Material -> MaterialTheme.colorScheme.error
+                    BibiUiMode.Miuix -> MiuixTheme.colorScheme.error
+                }
+                val countColor = if (hasMatches) hintColor else errorColor
+                when (uiMode) {
+                    BibiUiMode.Material -> MaterialText(
+                        text = countText,
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                        color = countColor,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+
+                    BibiUiMode.Miuix -> MiuixText(
+                        text = countText,
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                        color = countColor,
+                        style = MiuixTheme.textStyles.footnote1,
+                        maxLines = 1
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (caseSensitive) primaryColor.copy(alpha = 0.16f) else inputBg)
+                    .clickable(
+                        role = Role.Switch,
+                        onClickLabel = stringResource(R.string.asr_plugin_editor_find_case_sensitive),
+                        onClick = onToggleCaseSensitive
+                    )
+                    .padding(horizontal = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val caseColor = if (caseSensitive) primaryColor else hintColor
+                when (uiMode) {
+                    BibiUiMode.Material -> MaterialText(
+                        text = "Aa",
+                        color = caseColor,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+
+                    BibiUiMode.Miuix -> MiuixText(
+                        text = "Aa",
+                        color = caseColor,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MiuixTheme.textStyles.footnote1
+                    )
+                }
+            }
+            FindBarIconAction(
+                enabled = hasMatches,
+                tint = if (hasMatches) textColor else hintColor.copy(alpha = 0.38f),
+                contentDescription = stringResource(R.string.asr_plugin_editor_find_prev),
+                onClick = onPrevious
+            ) { tint, desc ->
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = desc,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            FindBarIconAction(
+                enabled = hasMatches,
+                tint = if (hasMatches) textColor else hintColor.copy(alpha = 0.38f),
+                contentDescription = stringResource(R.string.asr_plugin_editor_find_next),
+                onClick = onNext
+            ) { tint, desc ->
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = desc,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            FindBarIconAction(
+                enabled = true,
+                tint = hintColor,
+                contentDescription = stringResource(R.string.asr_plugin_editor_find_close),
+                onClick = onClose
+            ) { tint, desc ->
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = desc,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+    }
+}
+
+@Composable
+private fun FindBarIconAction(
+    enabled: Boolean,
+    tint: Color,
+    contentDescription: String,
+    onClick: () -> Unit,
+    icon: @Composable (Color, String) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        icon(tint, contentDescription)
+    }
+}
+
+@Composable
+private fun rememberPluginEditorColors(uiMode: BibiUiMode): PluginCodeEditorColors {
+    val dark = LocalBibiSettingsDark.current
+    val textColor = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.onSurface
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurface
+    }
+    val cardBg = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.surfaceColorAtElevation(
+            SettingsLayoutMetrics.MaterialSectionElevation
+        )
+
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.surfaceContainer
+    }
     val gutterColor = when (uiMode) {
         BibiUiMode.Material -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.78f)
+    }
+    val gutterDivider = when (uiMode) {
+        BibiUiMode.Material -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        BibiUiMode.Miuix -> MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.75f)
     }
     val errorColor = when (uiMode) {
         BibiUiMode.Material -> MaterialTheme.colorScheme.error
@@ -859,146 +1191,80 @@ private fun PluginCodeEditor(
         BibiUiMode.Material -> MaterialTheme.colorScheme.onSurfaceVariant
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.onSurfaceVariantSummary
     }
-    val highlightColor = when (uiMode) {
+    val errorLineBg = when (uiMode) {
         BibiUiMode.Material -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
         BibiUiMode.Miuix -> MiuixTheme.colorScheme.error.copy(alpha = 0.14f)
     }
+    val stringColor = colorResource(
+        if (dark) R.color.asr_plugin_syntax_string_dark else R.color.asr_plugin_syntax_string_light
+    )
+    val literalColor = colorResource(
+        if (dark) R.color.asr_plugin_syntax_literal_dark else R.color.asr_plugin_syntax_literal_light
+    )
+    val propertyColor = colorResource(
+        if (dark) R.color.asr_plugin_syntax_property_dark else R.color.asr_plugin_syntax_property_light
+    )
+    val functionColor = colorResource(
+        if (dark) R.color.asr_plugin_syntax_function_dark else R.color.asr_plugin_syntax_function_light
+    )
+    return PluginCodeEditorColors(
+        text = textColor.toArgb(),
+        gutterBackground = cardBg.toArgb(),
+        gutterText = gutterColor.toArgb(),
+        gutterDivider = gutterDivider.toArgb(),
+        activeLineBg = textColor.copy(alpha = if (dark) 0.05f else 0.035f).toArgb(),
+        errorLineBg = errorLineBg.toArgb(),
+        errorGutterText = errorColor.toArgb(),
+        searchMatchBg = cursorColor.copy(alpha = if (dark) 0.24f else 0.16f).toArgb(),
+        searchCurrentMatchBg = cursorColor.copy(alpha = if (dark) 0.46f else 0.34f).toArgb(),
+        cursor = cursorColor.toArgb(),
+        selectionHighlight = cursorColor.copy(alpha = 0.28f).toArgb(),
+        keyword = cursorColor.toArgb(),
+        literal = literalColor.toArgb(),
+        string = stringColor.toArgb(),
+        comment = commentColor.toArgb(),
+        property = propertyColor.toArgb(),
+        function = functionColor.toArgb(),
+        host = functionColor.toArgb()
+    )
+}
 
-    val density = LocalDensity.current
-    val scrollState = rememberScrollState()
-    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    var viewportHeightPx by remember { mutableIntStateOf(0) }
-    val gutterPaint = remember {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.MONOSPACE
-            textAlign = Paint.Align.RIGHT
-        }
-    }
-
-    val horizontalPadding = 14.dp
-    val verticalPadding = 12.dp
-    val gutterTrailingPadding = 6.dp
-    val logicalLineCount = remember(value.text) {
-        value.text.count { it == '\n' } + 1
-    }
-    val gutterDigits = logicalLineCount.toString().length
-        .coerceIn(EDITOR_GUTTER_DIGITS_MIN, EDITOR_GUTTER_DIGITS_MAX)
-    val gutterWidth = (10 + gutterDigits * 7).dp
-    val errorRange = remember(value.text, errorLine) {
-        errorLine?.let { line -> sourceLineRange(value.text, line) }
-    }
-    val source = value.text
-    val syntaxPalette = pluginSyntaxPalette(cursorColor, commentColor)
-    val syntax by produceState<Pair<String, List<AnnotatedString.Range<SpanStyle>>>?>(
-        initialValue = null,
-        source,
-        syntaxPalette
-    ) {
-        this.value = source to withContext(Dispatchers.Default) {
-            highlightPluginCode(source, syntaxPalette)
-        }
-    }
-    val syntaxStyles = syntax?.takeIf { it.first == value.text }?.second.orEmpty()
-    val visualTransformation = remember(value.text, syntaxStyles, errorRange, highlightColor) {
-        if (syntaxStyles.isEmpty() && errorRange == null) {
-            VisualTransformation.None
-        } else {
-            VisualTransformation { annotatedText ->
-                val transformed = buildAnnotatedString {
-                    append(annotatedText)
-                    if (annotatedText.text == value.text) {
-                        syntaxStyles.forEach { span -> addStyle(span.item, span.start, span.end) }
-                        errorRange?.let { addStyle(SpanStyle(background = highlightColor), it.first, it.last + 1) }
-                    }
-                }
-                TransformedText(transformed, OffsetMapping.Identity)
+@Composable
+private fun PluginCodeEditor(
+    uiMode: BibiUiMode,
+    controller: PluginCodeEditorController,
+    wordWrap: Boolean,
+    errorLine: Int?,
+    enabled: Boolean,
+    onUserTextChanged: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val editorColors = rememberPluginEditorColors(uiMode)
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            PluginCodeEditText(context).apply {
+                setOnUserTextChangedListener(onUserTextChanged)
+                applyColors(editorColors)
+                setWordWrap(wordWrap)
+                setErrorLine(errorLine)
+                isEnabled = enabled
+                controller.bind(this)
             }
+        },
+        update = { view ->
+            view.setOnUserTextChangedListener(onUserTextChanged)
+            view.applyColors(editorColors)
+            view.setWordWrap(wordWrap)
+            view.setErrorLine(errorLine)
+            view.isEnabled = enabled
+            controller.bind(view)
+        },
+        onRelease = { view ->
+            view.setOnUserTextChangedListener(null)
+            controller.unbind(view)
         }
-    }
-    LaunchedEffect(errorLine, textLayout, value.text) {
-        val layout = textLayout ?: return@LaunchedEffect
-        val targetLine = errorLine ?: return@LaunchedEffect
-        var logicalLine = 0
-        for (lineIndex in 0 until layout.lineCount) {
-            val lineStart = layout.getLineStart(lineIndex)
-            val startsLogicalLine = lineIndex == 0 ||
-                (lineStart > 0 && value.text.getOrNull(lineStart - 1) == '\n')
-            if (startsLogicalLine) logicalLine += 1
-            if (startsLogicalLine && logicalLine == targetLine) {
-                val target = (layout.getLineTop(lineIndex).toInt() - viewportHeightPx / 3)
-                    .coerceAtLeast(0)
-                scrollState.animateScrollTo(target)
-                break
-            }
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .onSizeChanged { viewportHeightPx = it.height }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-        ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = gutterWidth + horizontalPadding,
-                            end = horizontalPadding,
-                            top = verticalPadding,
-                            bottom = verticalPadding
-                        ),
-                    textStyle = TextStyle(
-                        color = textColor,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.None),
-                    visualTransformation = visualTransformation,
-                    onTextLayout = { textLayout = it },
-                    cursorBrush = SolidColor(cursorColor)
-                )
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val layout = textLayout ?: return@Canvas
-                    val topOffsetPx = with(density) { verticalPadding.toPx() }
-                    val gutterWidthPx = with(density) { gutterWidth.toPx() }
-                    val gutterTrailingPx = with(density) { gutterTrailingPadding.toPx() }
-                    gutterPaint.textSize = with(density) { 11.sp.toPx() }
-                    val visibleTop = scrollState.value.toFloat() - 32f
-                    val visibleBottom = scrollState.value + viewportHeightPx + 32f
-                    var logicalLine = 0
-                    for (lineIndex in 0 until layout.lineCount) {
-                        val lineStart = layout.getLineStart(lineIndex)
-                        val startsLogicalLine = lineIndex == 0 ||
-                            (lineStart > 0 && value.text.getOrNull(lineStart - 1) == '\n')
-                        if (startsLogicalLine) logicalLine += 1
-                        if (!startsLogicalLine) continue
-                        val baseline = topOffsetPx + layout.getLineBaseline(lineIndex)
-                        if (baseline < visibleTop || baseline > visibleBottom) continue
-                        gutterPaint.color = if (logicalLine == errorLine) {
-                            errorColor.toArgb()
-                        } else {
-                            gutterColor.toArgb()
-                        }
-                        drawContext.canvas.nativeCanvas.drawText(
-                            logicalLine.toString(),
-                            gutterWidthPx - gutterTrailingPx,
-                            baseline,
-                            gutterPaint
-                        )
-                    }
-                }
-            }
-        }
-    }
+    )
 }
 
 @StringRes
