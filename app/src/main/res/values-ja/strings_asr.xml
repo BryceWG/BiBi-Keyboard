@@ -26,4 +26,7 @@
     <string name="asr_vendor_group_unconfigured">未設定</string>
     <string name="asr_provider_not_installed">未インストール：%1$s</string>
     <string name="asr_provider_unavailable_message">このプロバイダーはインストールされていないか、利用できません。別のプロバイダーを選択してください。</string>
+    <string name="label_asr_input_context_enabled">入力欄のコンテキストで認識を補助</string>
+    <string name="feature_asr_input_context_off_desc">オフにすると、音声認識は入力欄のコンテキストを読み取ったり送信したりせず、音声とホットワード、グローバルな場面設定のみを使用します。</string>
+    <string name="feature_asr_input_context_on_desc">オンにすると、現在のモデルがコンテキストに対応している場合、メインキーボード、フローティングボール、連携済みの入力方法、またはリモート音声サービスから録音を開始するときに、カーソル周辺のテキスト（または選択テキスト）を音声認識エンジンへ送信し、誤りの補正とつながりを支援します。</string>
 </resources>

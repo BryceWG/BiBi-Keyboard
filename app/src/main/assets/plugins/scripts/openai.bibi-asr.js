@@ -223,15 +223,57 @@ function dedupeHotwordTerms(ctx) {
   }
   return terms;
 }
+var MAX_PROMPT_CONTEXT_CHARS = 200;
+function resolveContextForPrompt(ctx, allowAfterCursor) {
+  const segments = ctx.contextSegments;
+  if (Array.isArray(segments) && segments.length > 0) {
+    if (allowAfterCursor) {
+      const parts = [];
+      for (const seg of segments) {
+        if (!seg || typeof seg !== "object") continue;
+        const text = typeof seg.text === "string" ? seg.text.trim() : "";
+        if (!text) continue;
+        if (seg.kind === "selected") parts.push(`选中:${text}`);
+        else if (seg.kind === "before_cursor") parts.push(`前文:${text}`);
+        else if (seg.kind === "after_cursor") parts.push(`后文:${text}`);
+        else parts.push(text);
+      }
+      if (parts.length > 0) return parts.join("\n");
+      return "";
+    }
+    let beforeText = "";
+    let selectedText = "";
+    let globalText = "";
+    for (const seg of segments) {
+      if (!seg || typeof seg !== "object") continue;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (!text) continue;
+      if (seg.kind === "before_cursor" && !beforeText) beforeText = text;
+      else if (seg.kind === "selected" && !selectedText) selectedText = text;
+      else if (seg.kind === "global_prompt" && !globalText) globalText = text;
+    }
+    if (beforeText) {
+      return beforeText.length > MAX_PROMPT_CONTEXT_CHARS ? beforeText.slice(-MAX_PROMPT_CONTEXT_CHARS).trim() : beforeText;
+    }
+    const chosen = selectedText || globalText;
+    if (chosen) {
+      return chosen.length > MAX_PROMPT_CONTEXT_CHARS ? chosen.slice(0, MAX_PROMPT_CONTEXT_CHARS).trim() : chosen;
+    }
+    return "";
+  }
+  const fallback = (ctx.contextPrompt ?? "").trim();
+  if (!fallback) return "";
+  return fallback.length > MAX_PROMPT_CONTEXT_CHARS ? fallback.slice(0, MAX_PROMPT_CONTEXT_CHARS) : fallback;
+}
 function buildPromptWithContext(basePrompt, ctx) {
-  const contextText = (ctx.contextPrompt ?? "").trim();
+  const allowAfterCursor = resolveUseCompletions(ctx);
+  const contextText = resolveContextForPrompt(ctx, allowAfterCursor);
   const terms = dedupeHotwordTerms(ctx);
   const parts = [];
   const trimmedBase = basePrompt.trim();
   if (trimmedBase.length > 0) parts.push(trimmedBase);
   if (contextText.length > 0) {
-    const truncated = contextText.length > 200 ? `${contextText.slice(0, 200)}...` : contextText;
-    parts.push(`上下文:${truncated}`);
+    parts.push(`上下文:${contextText}`);
   }
   if (terms.length > 0) {
     parts.push(`热词:${terms.slice(0, 10).join("、")}`);
@@ -438,10 +480,23 @@ var plugin = {
       "OpenAI 音声認識（文字起こし、Chat Completions、Realtime ストリーミング）。",
       "التعرّف على الكلام عبر OpenAI (النسخ النصي وChat Completions والبث الفوري Realtime)."
     ),
-    version: "1.1.0",
+    version: "1.1.1",
+    releaseNotes: localized(
+      "Added structured recognition context support (filtering after-cursor text for transcription/Realtime prompts) and explicit hotword/context manifest declarations.",
+      "支持结构化识别上下文（转写与 Realtime 模式自动过滤光标后文）及热词/上下文能力声明。",
+      "支援結構化辨識上下文（轉寫與 Realtime 模式自動過濾游標後文）及熱詞/上下文能力宣告。",
+      "構造化された認識コンテキスト（文字起こし／Realtime でのカーソル後文除外）と、ホットワード・文脈能力宣言に対応しました。",
+      "تم دعم سياق التعرّف المهيكل (مع استبعاد النص بعد المؤشر في النسخ والبث الفوري) وإعلانات الكلمات الساخنة والسياق."
+    ),
     minApiVersion: 1,
     tags: ["online", "streaming", "non_streaming", "custom"],
     capabilities: ["batch", "streaming", "backup_candidate", "multi_profile", "hotwords", "context_prompt"],
+    hotwords: {
+      maxWords: 10
+    },
+    contextInput: {
+      maxChars: MAX_PROMPT_CONTEXT_CHARS
+    },
     allowedDomains: ["api.openai.com"],
     allowUserConfiguredEndpointHost: true,
     batchAudioFormat: "wav_16k_mono",

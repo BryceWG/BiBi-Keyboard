@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -91,6 +92,8 @@ internal class LazyLocalBackupAsrEngine(
     private val providerLanguage: String? = null,
     private val providerSessionId: String? = null,
     private val providerHotwords: List<ProviderHotword> = emptyList(),
+    private val providerInputContext: LlmPostProcessor.InputFieldContext? = null,
+    private val providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null,
     hooks: LazyLocalBackupAsrEngineHooks? = null
 ) : BackupAwareAsrEngine,
     ExternalPcmConsumer,
@@ -1023,7 +1026,9 @@ internal class LazyLocalBackupAsrEngine(
                     isBackup = false,
                     externalPcm = true,
                     applyAudioPreprocess = true,
-                    forceBatch = forceProviderBatch
+                    forceBatch = forceProviderBatch,
+                    inputContext = providerInputContext,
+                    deferredInputContext = providerDeferredInputContext
                 )
                 try {
                     pushPcmFactory.createOrNull(request, provider)
@@ -1074,7 +1079,9 @@ internal class LazyLocalBackupAsrEngine(
                     isBackup = true,
                     externalPcm = true,
                     applyAudioPreprocess = false,
-                    forceBatch = true
+                    forceBatch = true,
+                    inputContext = providerInputContext,
+                    deferredInputContext = providerDeferredInputContext
                 )
                 try {
                     pushPcmFactory.createOrNull(request, provider)

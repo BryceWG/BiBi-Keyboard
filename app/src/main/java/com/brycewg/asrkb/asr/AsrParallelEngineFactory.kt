@@ -10,6 +10,7 @@ import com.brycewg.asrkb.asr.provider.resolveAsrEntryRoute
 import com.brycewg.asrkb.asr.provider.supportsBackupJsExecution
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 
 internal data class AsrParallelEnginePlan(
     val decision: AsrParallelEngineDecision,
@@ -73,7 +74,9 @@ internal class AsrParallelEngineFactory(
         providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
         providerLanguage: String? = null,
         providerSessionId: String? = null,
-        providerHotwords: List<ProviderHotword> = emptyList()
+        providerHotwords: List<ProviderHotword> = emptyList(),
+        providerInputContext: LlmPostProcessor.InputFieldContext? = null,
+        providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
     ): StreamingAsrEngine? {
         val plan = resolvePlan(
             context = context,
@@ -95,7 +98,9 @@ internal class AsrParallelEngineFactory(
             providerRequestSource = providerRequestSource,
             providerLanguage = providerLanguage,
             providerSessionId = providerSessionId,
-            providerHotwords = providerHotwords
+            providerHotwords = providerHotwords,
+            providerInputContext = providerInputContext,
+            providerDeferredInputContext = providerDeferredInputContext
         )
     }
 
@@ -114,7 +119,9 @@ internal class AsrParallelEngineFactory(
         providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
         providerLanguage: String? = null,
         providerSessionId: String? = null,
-        providerHotwords: List<ProviderHotword> = emptyList()
+        providerHotwords: List<ProviderHotword> = emptyList(),
+        providerInputContext: LlmPostProcessor.InputFieldContext? = null,
+        providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
     ): StreamingAsrEngine? {
         val plan = resolvePlan(
             context = context,
@@ -136,7 +143,9 @@ internal class AsrParallelEngineFactory(
             providerRequestSource = providerRequestSource,
             providerLanguage = providerLanguage,
             providerSessionId = providerSessionId,
-            providerHotwords = providerHotwords
+            providerHotwords = providerHotwords,
+            providerInputContext = providerInputContext,
+            providerDeferredInputContext = providerDeferredInputContext
         )
     }
 
@@ -155,7 +164,9 @@ internal class AsrParallelEngineFactory(
         providerLanguage: String? = null,
         providerSessionId: String? = null,
         providerHotwords: List<ProviderHotword> = emptyList(),
-        forceBatch: Boolean = false
+        forceBatch: Boolean = false,
+        providerInputContext: LlmPostProcessor.InputFieldContext? = null,
+        providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
     ): StreamingAsrEngine? {
         if (!plan.shouldUseBackupWrapper) return null
         return createWithPlan(
@@ -172,7 +183,9 @@ internal class AsrParallelEngineFactory(
             providerLanguage = providerLanguage,
             providerSessionId = providerSessionId,
             providerHotwords = providerHotwords,
-            forceBatch = forceBatch
+            forceBatch = forceBatch,
+            providerInputContext = providerInputContext,
+            providerDeferredInputContext = providerDeferredInputContext
         )
     }
 
@@ -253,7 +266,9 @@ internal class AsrParallelEngineFactory(
         providerLanguage: String? = null,
         providerSessionId: String? = null,
         providerHotwords: List<ProviderHotword> = emptyList(),
-        forceBatch: Boolean = false
+        forceBatch: Boolean = false,
+        providerInputContext: LlmPostProcessor.InputFieldContext? = null,
+        providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
     ): StreamingAsrEngine? = createPlanned(plan) {
         val primaryLeg = plan.primaryLeg ?: legacyParallelLeg(
             plan.primaryVendor ?: error("Missing primary ASR leg"),
@@ -277,7 +292,9 @@ internal class AsrParallelEngineFactory(
                 providerRequestSource = providerRequestSource,
                 providerLanguage = providerLanguage,
                 providerSessionId = providerSessionId,
-                providerHotwords = providerHotwords
+                providerHotwords = providerHotwords,
+                providerInputContext = providerInputContext,
+                providerDeferredInputContext = providerDeferredInputContext
             ).also {
                 it.modePreferencesOverride = modePreferences
                 it.modelOverride = modelOverride
@@ -301,7 +318,9 @@ internal class AsrParallelEngineFactory(
                     providerRequestSource = providerRequestSource,
                     providerLanguage = providerLanguage,
                     providerSessionId = providerSessionId,
-                    providerHotwords = providerHotwords
+                    providerHotwords = providerHotwords,
+                    providerInputContext = providerInputContext,
+                    providerDeferredInputContext = providerDeferredInputContext
                 ).also {
                     it.forceProviderBatch = forceBatch
                 }

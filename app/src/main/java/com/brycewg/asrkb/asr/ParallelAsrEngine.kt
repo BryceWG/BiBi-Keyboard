@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -54,6 +55,8 @@ class ParallelAsrEngine(
     private var providerLanguage: String? = null
     private var providerSessionId: String = UUID.randomUUID().toString()
     private var providerHotwords: List<ProviderHotword> = emptyList()
+    private var providerInputContext: LlmPostProcessor.InputFieldContext? = null
+    private var providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
 
     internal constructor(
         context: Context,
@@ -68,7 +71,9 @@ class ParallelAsrEngine(
         providerRequestSource: ProviderRequestSource = ProviderRequestSource.APP,
         providerLanguage: String? = null,
         providerSessionId: String? = null,
-        providerHotwords: List<ProviderHotword> = emptyList()
+        providerHotwords: List<ProviderHotword> = emptyList(),
+        providerInputContext: LlmPostProcessor.InputFieldContext? = null,
+        providerDeferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
     ) : this(
         context = context,
         scope = scope,
@@ -86,6 +91,8 @@ class ParallelAsrEngine(
         this.providerLanguage = providerLanguage
         if (providerSessionId != null) this.providerSessionId = providerSessionId
         this.providerHotwords = providerHotwords
+        this.providerInputContext = providerInputContext
+        this.providerDeferredInputContext = providerDeferredInputContext
     }
 
     override val primaryProviderId: String
@@ -931,7 +938,9 @@ class ParallelAsrEngine(
                 isBackup = invocationMode == AsrEngineInvocationMode.ParallelBackup,
                 externalPcm = true,
                 applyAudioPreprocess = applyAudioPreprocess,
-                forceBatch = forceProviderBatch
+                forceBatch = forceProviderBatch,
+                inputContext = providerInputContext,
+                deferredInputContext = providerDeferredInputContext
             )
             return try {
                 pushPcmEngineFactory.createOrNull(request, provider)

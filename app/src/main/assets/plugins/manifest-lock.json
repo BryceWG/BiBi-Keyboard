@@ -262,9 +262,9 @@
     },
     {
       "id": "dashscope",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "script": "scripts/dashscope.bibi-asr.js",
-      "sha256": "cad009cd7046215cc7c7df656555ccb28da8748ae6ac48814db26473ddf18f3a",
+      "sha256": "766517f92219dd463b45793b2dda18f66a7a58f42743512f1616c8201c3bd2bb",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -924,6 +924,9 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 400
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر Alibaba Qianwen (DashScope) (التعرّف على الملفات وبث WebSocket الفوري لنماذج Fun-ASR / Qwen-Audio).",
           "default": "Alibaba Qianwen (DashScope) speech recognition (Fun-ASR / Qwen-Audio file recognition and realtime WebSocket streaming).",
@@ -938,7 +941,31 @@
             "region",
             "customEndpoint",
             "model"
-          ]
+          ],
+          "when": {
+            "field": "model",
+            "in": [
+              "fun-asr-realtime",
+              "fun-asr-flash-2026-06-15",
+              "qwen-audio-4-asr-streaming",
+              "qwen-audio-4-asr",
+              "qwen-audio-3.1-asr-flash-streaming",
+              "qwen-audio-3.1-asr-flash-message",
+              "qwen-audio-3.1-asr-flash",
+              "qwen-audio-3.0-asr-flash-streaming",
+              "qwen-audio-3.0-asr-flash"
+            ]
+          }
+        },
+        "hotwords": {
+          "maxWords": 2000,
+          "when": {
+            "field": "model",
+            "in": [
+              "qwen-audio-4-asr-streaming",
+              "qwen-audio-4-asr"
+            ]
+          }
         },
         "id": "dashscope",
         "logRedaction": {
@@ -1093,11 +1120,11 @@
           ]
         },
         "releaseNotes": {
-          "ar": "تمت إضافة نموذجي Qwen-Audio-4-ASR للبث وغير البث، مع دعم مستويات التنميق المتدرّجة وموجّه التنميق المخصّص لبث 4.0 ودعم السياق أثناء البث.",
-          "default": "Added Qwen-Audio-4-ASR streaming and non-streaming models, added tiered polish levels and custom polish prompts for 4.0 streaming, and added streaming context support.",
-          "ja": "Qwen-Audio-4-ASR のストリーミング／非ストリーミングモデルを追加。4.0 ストリーミングでの段階的整形・カスタム整形プロンプトと、ストリーミング文脈入力に対応しました。",
-          "zh-CN": "新增 Qwen-Audio-4-ASR 流式与非流式模型，支持 4.0 流式分级润色与自定义润色 Prompt，并补充流式上下文支持。",
-          "zh-TW": "新增 Qwen-Audio-4-ASR 串流與非串流模型，支援 4.0 串流分級潤色與自訂潤色 Prompt，並補充串流上下文支援。"
+          "ar": "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الشرطية حسب النموذج.",
+          "default": "Added structured recognition context segments and conditional hotword/context declarations for better input-field context awareness.",
+          "ja": "構造化された認識コンテキストセグメント（カーソル前後／選択テキスト／全体プロンプト）およびモデル別のホットワード・文脈宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文分段（光标前后/选中/全局场景）及按模型条件声明热词与上下文能力。",
+          "zh-TW": "支援結構化辨識上下文分段（游標前後/選取/全域場景）及按模型條件宣告熱詞與上下文能力。"
         },
         "streamFrameMs": 100,
         "streamSampleRate": 16000,
@@ -1109,7 +1136,7 @@
           "chinese_dialect",
           "accurate"
         ],
-        "version": "1.4.1"
+        "version": "1.4.2"
       },
       "bundledIcon": {
         "light": "icons/qwen.webp"
@@ -1195,9 +1222,9 @@
     },
     {
       "id": "elevenlabs",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/elevenlabs.bibi-asr.js",
-      "sha256": "95daad431d6711f725c4da92330d48b73ed2c13fd1a2f47f0e6a2adfe4595b1d",
+      "sha256": "34f85d8199be4e98cfb40abb4daf3f219095a262037fa41eed77896bb57101ea",
       "manifest": {
         "allowedDomains": [
           "api.elevenlabs.io"
@@ -1407,12 +1434,22 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 200,
+          "when": {
+            "equals": true,
+            "field": "streamingEnabled"
+          }
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر ElevenLabs (معالجة دفعة وبث فوري).",
           "default": "ElevenLabs speech recognition (batch and realtime streaming).",
           "ja": "ElevenLabs 音声認識（バッチとリアルタイムストリーミング）。",
           "zh-CN": "ElevenLabs 语音识别（批处理与实时流式）。",
           "zh-TW": "ElevenLabs 語音辨識（批次與即時串流）。"
+        },
+        "hotwords": {
+          "maxWords": 1000
         },
         "id": "elevenlabs",
         "logRedaction": {
@@ -1428,6 +1465,13 @@
           "zh-CN": "ElevenLabs",
           "zh-TW": "ElevenLabs"
         },
+        "releaseNotes": {
+          "ar": "تم تحسين استخراج سياق previous_text للبث (مع استبعاد النص بعد المؤشر) وإضافة إعلانات الكلمات الساخنة والسياق.",
+          "default": "Added structured recognition context handling for streaming previous_text (excluding after-cursor text) and explicit hotword/context manifest declarations.",
+          "ja": "ストリーミングの previous_text 向け文脈抽出（カーソル後文を除外）およびホットワード・文脈条件宣言に対応しました。",
+          "zh-CN": "优化流式 previous_text 上下文提取（自动过滤光标后文）并补充热词与上下文条件声明。",
+          "zh-TW": "最佳化串流 previous_text 上下文擷取（自動過濾游標後文）並補充熱詞與上下文條件宣告。"
+        },
         "streamFrameMs": 200,
         "streamSampleRate": 16000,
         "tags": [
@@ -1435,7 +1479,7 @@
           "streaming",
           "non_streaming"
         ],
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/elevenlabs-light.webp",
@@ -2146,9 +2190,9 @@
     },
     {
       "id": "gemini",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/gemini.bibi-asr.js",
-      "sha256": "41caa78f7c857e517381e0c0bee8d26c4683744a54e292e7978cc19e90d6104d",
+      "sha256": "afe9fa526a09a76cd32c6296dd94e5e23c87e83409969c547fe3d7857764ba3f",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -2590,12 +2634,22 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 1000,
+          "when": {
+            "equals": "gemini",
+            "field": "asrMode"
+          }
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر Google Gemini (generateContent متعدد الوسائط الأصلي، وTranscribe Interactions API، وبث Live عبر WebSocket).",
           "default": "Google Gemini speech recognition (native multimodal generateContent, Transcribe Interactions API, and Live WebSocket streaming).",
           "ja": "Google Gemini 音声認識（ネイティブマルチモーダル generateContent、Transcribe Interactions API、Live WebSocket ストリーミング）。",
           "zh-CN": "Google Gemini 语音识别（原生多模态 generateContent、Transcribe Interactions API 与 Live WebSocket 流式）。",
           "zh-TW": "Google Gemini 語音辨識（原生多模態 generateContent、Transcribe Interactions API 與 Live WebSocket 串流）。"
+        },
+        "hotwords": {
+          "maxWords": 1000
         },
         "id": "gemini",
         "logRedaction": {
@@ -2657,6 +2711,13 @@
             }
           ]
         },
+        "releaseNotes": {
+          "ar": "تم دعم مقاطع سياق التعرّف المهيكلة لوضع Gemini متعدد الوسائط وإعلانات الكلمات الساخنة والسياق الشرطية.",
+          "default": "Added structured recognition context segments for Gemini multimodal mode and explicit hotword/context manifest declarations.",
+          "ja": "Gemini マルチモーダルモード向けの構造化認識コンテキストと、ホットワード・文脈条件宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文分段注入（Gemini 多模态模式）及热词/上下文条件声明。",
+          "zh-TW": "支援結構化辨識上下文分段注入（Gemini 多模態模式）及熱詞/上下文條件宣告。"
+        },
         "streamFrameMs": 100,
         "streamSampleRate": 16000,
         "tags": [
@@ -2665,7 +2726,7 @@
           "non_streaming",
           "custom"
         ],
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/gemini.webp"
@@ -3005,9 +3066,9 @@
     },
     {
       "id": "mimo",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/mimo.bibi-asr.js",
-      "sha256": "a588660acc19c2cec8e52905fe806ab43537f0c0a14062b767f12700855a556d",
+      "sha256": "b15a7117658b648d9add0c70a6f1eda5d541fb4c4f566789db436e8515d89089",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -3332,12 +3393,26 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 1000,
+          "when": {
+            "field": "model",
+            "notEquals": "mimo-v2.5-asr"
+          }
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر Xiaomi MiMo (MiMo ASR).",
           "default": "Xiaomi MiMo speech recognition (MiMo ASR).",
           "ja": "小米 MiMo 音声認識（MiMo ASR）。",
           "zh-CN": "小米 MiMo 语音识别（MiMo ASR）。",
           "zh-TW": "小米 MiMo 語音辨識（MiMo ASR）。"
+        },
+        "hotwords": {
+          "maxWords": 200,
+          "when": {
+            "field": "model",
+            "notEquals": "mimo-v2.5-asr"
+          }
         },
         "id": "mimo",
         "legacyIds": [
@@ -3356,12 +3431,19 @@
           "zh-CN": "小米 MiMo",
           "zh-TW": "小米 MiMo"
         },
+        "releaseNotes": {
+          "ar": "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الشرطية لنموذج MiMo v2.5.",
+          "default": "Added structured recognition context segments and model-conditional hotword/context declarations for MiMo v2.5 audio understanding.",
+          "ja": "構造化された認識コンテキストセグメントと、MiMo v2.5 音声理解モデル向けの条件付きホットワード・文脈宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文分段注入，并为 MiMo v2.5 音频理解模型补充条件热词与上下文声明。",
+          "zh-TW": "支援結構化辨識上下文分段注入，並為 MiMo v2.5 音訊理解模型補充條件熱詞與上下文宣告。"
+        },
         "tags": [
           "online",
           "non_streaming",
           "custom"
         ],
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/mimo-light.webp",
@@ -3370,9 +3452,9 @@
     },
     {
       "id": "openai",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/openai.bibi-asr.js",
-      "sha256": "e2f3d266472a32479dfa9540cc430ca406380973fa941ee44d6a547b3aec06a3",
+      "sha256": "fcd555c83e8a9965d58c055a91f50bcfc596bdbc5c618de5754f17d53ef2b555",
       "manifest": {
         "allowUserConfiguredEndpointHost": true,
         "allowedDomains": [
@@ -3708,12 +3790,18 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 200
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر OpenAI (النسخ النصي وChat Completions والبث الفوري Realtime).",
           "default": "OpenAI speech recognition (transcriptions, Chat Completions, and Realtime streaming).",
           "ja": "OpenAI 音声認識（文字起こし、Chat Completions、Realtime ストリーミング）。",
           "zh-CN": "OpenAI 语音识别（转写、Chat Completions 与 Realtime 流式）。",
           "zh-TW": "OpenAI 語音辨識（轉寫、Chat Completions 與 Realtime 串流）。"
+        },
+        "hotwords": {
+          "maxWords": 10
         },
         "id": "openai",
         "logRedaction": {
@@ -3755,6 +3843,13 @@
             }
           ]
         },
+        "releaseNotes": {
+          "ar": "تم دعم سياق التعرّف المهيكل (مع استبعاد النص بعد المؤشر في النسخ والبث الفوري) وإعلانات الكلمات الساخنة والسياق.",
+          "default": "Added structured recognition context support (filtering after-cursor text for transcription/Realtime prompts) and explicit hotword/context manifest declarations.",
+          "ja": "構造化された認識コンテキスト（文字起こし／Realtime でのカーソル後文除外）と、ホットワード・文脈能力宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文（转写与 Realtime 模式自动过滤光标后文）及热词/上下文能力声明。",
+          "zh-TW": "支援結構化辨識上下文（轉寫與 Realtime 模式自動過濾游標後文）及熱詞/上下文能力宣告。"
+        },
         "streamFrameMs": 100,
         "streamSampleRate": 16000,
         "tags": [
@@ -3763,7 +3858,7 @@
           "non_streaming",
           "custom"
         ],
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/openai-light.webp",
@@ -5235,9 +5330,9 @@
     },
     {
       "id": "siliconflow",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/siliconflow.bibi-asr.js",
-      "sha256": "9a6bafce22ea8f53d446ddacd850e9da13232734f7f7cb53972723f13de88d35",
+      "sha256": "158ce2b368b803bf044be4e70568a043123269c242973273a34f597bb62dc258",
       "manifest": {
         "allowedDomains": [
           "api.siliconflow.cn"
@@ -5346,12 +5441,32 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 1000,
+          "when": {
+            "field": "model",
+            "in": [
+              "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+              "Qwen/Qwen3-Omni-30B-A3B-Thinking"
+            ]
+          }
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر SiliconFlow باستخدام مفتاح API خاص بك.",
           "default": "SiliconFlow speech recognition with your own API key.",
           "ja": "SiliconFlow 音声認識（独自のAPIキーを使用）。",
           "zh-CN": "SiliconFlow 语音识别（自有 API Key）。",
           "zh-TW": "SiliconFlow 語音辨識（自有 API Key）。"
+        },
+        "hotwords": {
+          "maxWords": 200,
+          "when": {
+            "field": "model",
+            "in": [
+              "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+              "Qwen/Qwen3-Omni-30B-A3B-Thinking"
+            ]
+          }
         },
         "id": "siliconflow",
         "logRedaction": {
@@ -5367,12 +5482,19 @@
           "zh-CN": "SiliconFlow",
           "zh-TW": "SiliconFlow"
         },
+        "releaseNotes": {
+          "ar": "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الشرطية لنماذج Omni.",
+          "default": "Added structured recognition context segments and Omni-model conditional hotword/context declarations.",
+          "ja": "構造化された認識コンテキストセグメントと、Omni モデル向けの条件付きホットワード・文脈宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文分段注入，并为 Omni 模型补充条件热词与上下文声明。",
+          "zh-TW": "支援結構化辨識上下文分段注入，並為 Omni 模型補充條件熱詞與上下文宣告。"
+        },
         "tags": [
           "online",
           "non_streaming",
           "custom"
         ],
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/siliconflow.webp"
@@ -5380,9 +5502,9 @@
     },
     {
       "id": "soniox",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "script": "scripts/soniox.bibi-asr.js",
-      "sha256": "4a1190f7b96b8777a7bb73487e2fb9be8fd409caf85adaf0a5996d6fb86accda",
+      "sha256": "ffcb1a74de45ac1eec9237ca9cf427a7c3c7c2892fc10b3cf841cd00928d1757",
       "manifest": {
         "allowedDomains": [
           "api.soniox.com",
@@ -5691,12 +5813,18 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 1000
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر Soniox (دفعة غير متزامنة وبث فوري).",
           "default": "Soniox speech recognition (async batch and realtime streaming).",
           "ja": "Soniox 音声認識（非同期バッチとリアルタイムストリーミング）。",
           "zh-CN": "Soniox 语音识别（异步批处理与实时流式）。",
           "zh-TW": "Soniox 語音辨識（非同步批次與即時串流）。"
+        },
+        "hotwords": {
+          "maxWords": 500
         },
         "id": "soniox",
         "logRedaction": {
@@ -5712,6 +5840,13 @@
           "zh-CN": "Soniox",
           "zh-TW": "Soniox"
         },
+        "releaseNotes": {
+          "ar": "تم دعم تنسيق مقاطع سياق التعرّف المهيكلة لحقل context.text وإعلانات الكلمات الساخنة والسياق.",
+          "default": "Added structured recognition context segment formatting for context.text and explicit hotword/context manifest declarations.",
+          "ja": "context.text 向けの構造化認識コンテキスト整形と、ホットワード・文脈能力宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文分段注入 context.text，并补充热词与上下文能力声明。",
+          "zh-TW": "支援結構化辨識上下文分段注入 context.text，並補充熱詞與上下文能力宣告。"
+        },
         "streamFrameMs": 200,
         "streamSampleRate": 16000,
         "tags": [
@@ -5720,7 +5855,7 @@
           "non_streaming",
           "accurate"
         ],
-        "version": "1.1.0"
+        "version": "1.1.1"
       },
       "bundledIcon": {
         "light": "icons/soniox.webp"
@@ -6660,9 +6795,9 @@
     },
     {
       "id": "volc",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "script": "scripts/volc.bibi-asr.js",
-      "sha256": "8c9eb439984454095ec9c6d8d615c4d335860663dcf079b8b9c587c38097bc22",
+      "sha256": "6addd7b1ee106fc920c56e48590d94c51c9e62a9ceb5fc8e925d2489cb198652",
       "manifest": {
         "allowedDomains": [
           "openspeech.bytedance.com"
@@ -7399,12 +7534,18 @@
             }
           }
         ],
+        "contextInput": {
+          "maxChars": 600
+        },
         "description": {
           "ar": "التعرّف على الكلام عبر Volcano Engine / Doubao (بث Realtime 2.5/2.0 JSON WebSocket، وبث قديم، والملفات القياسية والسريعة).",
           "default": "Volcano Engine / Doubao speech recognition (Realtime 2.5/2.0 JSON WebSocket, legacy streaming WebSocket, standard file submit/query, and turbo flash file recognition).",
           "ja": "Volcano Engine / Doubao 音声認識（新 Realtime 2.5/2.0 JSON WebSocket、旧バイナリストリーミング WebSocket、標準ファイル、高速ファイル）。",
           "zh-CN": "火山引擎 / 豆包语音识别（新版 Realtime 2.5/2.0 JSON WebSocket、旧版二进制流式 WebSocket、普通文件提交/查询与极速文件识别）。",
           "zh-TW": "火山引擎 / 豆包語音辨識（新版 Realtime 2.5/2.0 JSON WebSocket、舊版二進位串流 WebSocket、普通檔案提交/查詢與極速檔案辨識）。"
+        },
+        "hotwords": {
+          "maxWords": 1000
         },
         "id": "volc",
         "logRedaction": {
@@ -7487,11 +7628,11 @@
           ]
         },
         "releaseNotes": {
-          "ar": "تمت إضافة التعرّف المتدفق 2.5 ووضع تنقيح Smart. يتطلب الإصدار 2.5 تفعيل مصادقة X-Api-Key الجديدة، والتي تنقل 2.0 أيضاً إلى بروتوكول JSON Realtime الجديد. يُنصح بالترقية إلى مفتاح API الجديد.",
-          "default": "Added Doubao streaming ASR 2.5 (seed-asr-realtime-2.5-261225) with Smart polish mode. Note: 2.5 requires enabling the new X-Api-Key auth method, which also upgrades 2.0 streaming to the new JSON Realtime protocol (with delay tier, scenario, background noise suppression, and accelerated text options). Legacy App Key / Access Key users are encouraged to migrate to a new console API Key.",
-          "ja": "Doubaoストリーミング音声認識 2.5 と Smart 補正モードを追加しました。2.5 の利用には新しい X-Api-Key 認証の有効化が必要です。有効化すると 2.0 も新しい JSON Realtime プロトコルに切り替わり、ディレイ・シナリオ・背景ノイズ抑制・高速出力が利用できます。旧認証をご利用の方は新しいコンソール API Key への移行をおすすめします。",
-          "zh-CN": "新增豆包流式语音识别 2.5 与 Smart 润色模式。请注意：使用 2.5 必须启用新版 X-Api-Key 鉴权；开启后 2.0 流式识别也会自动切换至新版 JSON Realtime 协议，并开放识别档位、识别场景、背景降噪与加速出字等选项。建议现有用户尽量迁移至新版控制台 API Key。",
-          "zh-TW": "新增豆包串流語音辨識 2.5 與 Smart 潤色模式。請注意：使用 2.5 必須啟用新版 X-Api-Key 鑑權；開啟後 2.0 串流辨識也會自動切換至新版 JSON Realtime 協定，並開放辨識檔位、辨識場景、背景降噪與加速出字等選項。建議現有用戶儘量遷移至新版控制台 API Key。"
+          "ar": "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الصريحة.",
+          "default": "Added structured recognition context segments (1-2 turns for Realtime 2.5 and dialog_ctx) and explicit hotword/context manifest declarations.",
+          "ja": "構造化された認識コンテキストセグメント（Realtime 2.5 および dialog_ctx の複数ターン）と、ホットワード・文脈能力宣言に対応しました。",
+          "zh-CN": "支持结构化识别上下文分段（Realtime 2.5 与 dialog_ctx 多轮输入）及热词/上下文能力声明。",
+          "zh-TW": "支援結構化辨識上下文分段（Realtime 2.5 與 dialog_ctx 多輪輸入）及熱詞/上下文能力宣告。"
         },
         "streamFrameMs": 100,
         "streamSampleRate": 16000,
@@ -7503,7 +7644,7 @@
           "chinese_dialect",
           "accurate"
         ],
-        "version": "1.2.2"
+        "version": "1.2.3"
       },
       "bundledIcon": {
         "light": "icons/doubao.webp"

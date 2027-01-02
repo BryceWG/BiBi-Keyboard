@@ -371,6 +371,31 @@ object SettingsSearchIndex {
                 )
             )
         }
+        add(
+            DeclarativeEntry(
+                titleRes = R.string.label_asr_input_context_enabled,
+                screenTitleRes = screen,
+                route = route,
+                sectionTitleRes = R.string.label_asr_vendor,
+                keywords = listOf(
+                    "input context",
+                    "context",
+                    "recognition context",
+                    "asr context",
+                    "输入框上下文",
+                    "辅助识别",
+                    "识别上下文",
+                    "輸入框上下文",
+                    "輔助辨識",
+                    "辨識上下文",
+                    "入力欄のコンテキスト",
+                    "認識を補助",
+                    "認識コンテキスト",
+                    "سياق حقل الإدخال",
+                    "دعم التعرّف"
+                )
+            )
+        )
         item(R.string.label_recording_auto_stop_mode, R.string.section_silence_autostop, "auto stop", "判停")
         item(R.string.label_auto_stop_silence, R.string.label_auto_stop_silence)
         item(R.string.label_silence_window_ms, R.string.label_auto_stop_silence)
@@ -465,11 +490,17 @@ object SettingsSearchIndex {
                 keywords = listOf(
                     "input context",
                     "context",
+                    "polishing",
                     "输入框上下文",
-                    "输入框上下文辅助",
+                    "辅助润色",
+                    "润色",
                     "輸入框上下文",
+                    "輔助潤飾",
                     "入力欄のコンテキスト",
-                    "سياق حقل الإدخال"
+                    "推敲を補助",
+                    "整形",
+                    "سياق حقل الإدخال",
+                    "دعم التنميق"
                 ),
                 targetEntryId = "postproc_input_context"
             )

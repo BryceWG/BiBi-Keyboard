@@ -43,8 +43,35 @@ function dedupeHotwordTerms(ctx) {
   }
   return terms;
 }
+function formatStructuredContext(ctx) {
+  const segments = ctx.contextSegments;
+  if (Array.isArray(segments) && segments.length > 0) {
+    const cleaned = [];
+    for (const seg of segments) {
+      if (!seg || typeof seg !== "object") continue;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (!text) continue;
+      cleaned.push({ kind: String(seg.kind ?? ""), text });
+    }
+    if (cleaned.length > 0) {
+      if (cleaned.length === 1 && cleaned[0].kind === "global_prompt") {
+        return cleaned[0].text;
+      }
+      return cleaned.map((seg) => {
+        if (seg.kind === "selected") return `当前选中文本：
+${seg.text}`;
+        if (seg.kind === "before_cursor") return `光标前文：
+${seg.text}`;
+        if (seg.kind === "after_cursor") return `光标后文：
+${seg.text}`;
+        return seg.text;
+      }).join("\n\n");
+    }
+  }
+  return (ctx.contextPrompt ?? "").trim();
+}
 function buildPromptWithContext(basePrompt, ctx) {
-  const contextText = (ctx.contextPrompt ?? "").trim();
+  const contextText = formatStructuredContext(ctx);
   const terms = dedupeHotwordTerms(ctx);
   if (contextText.length === 0 && terms.length === 0) return basePrompt;
   let result = basePrompt;
@@ -135,12 +162,27 @@ var plugin = {
       ja: "SiliconFlow 音声認識（独自のAPIキーを使用）。",
       ar: "التعرّف على الكلام عبر SiliconFlow باستخدام مفتاح API خاص بك."
     },
-    version: "1.1.0",
+    version: "1.1.1",
+    releaseNotes: {
+      default: "Added structured recognition context segments and Omni-model conditional hotword/context declarations.",
+      "zh-CN": "支持结构化识别上下文分段注入，并为 Omni 模型补充条件热词与上下文声明。",
+      "zh-TW": "支援結構化辨識上下文分段注入，並為 Omni 模型補充條件熱詞與上下文宣告。",
+      ja: "構造化された認識コンテキストセグメントと、Omni モデル向けの条件付きホットワード・文脈宣言に対応しました。",
+      ar: "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الشرطية لنماذج Omni."
+    },
     minApiVersion: 1,
     tags: ["online", "non_streaming", "custom"],
     // hotwords/context_prompt are supported by the Omni chat-completions models only;
     // the OpenAI-compatible /v1/audio/transcriptions endpoint accepts only model and file.
     capabilities: ["batch", "backup_candidate", "hotwords", "context_prompt"],
+    hotwords: {
+      when: { field: "model", in: [OMNI_MODEL_INSTRUCT, OMNI_MODEL_THINKING] },
+      maxWords: 200
+    },
+    contextInput: {
+      when: { field: "model", in: [OMNI_MODEL_INSTRUCT, OMNI_MODEL_THINKING] },
+      maxChars: 1e3
+    },
     allowedDomains: ["api.siliconflow.cn"],
     batchAudioFormat: "wav_16k_mono",
     logRedaction: {

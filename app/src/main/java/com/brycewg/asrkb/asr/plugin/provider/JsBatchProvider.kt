@@ -270,5 +270,7 @@ internal fun AsrPluginManifest.toJsProviderDescriptor(
     audioPreference = audioEncodingSpec,
     nativeVoiceEdit = nativeVoiceEdit,
     recordedAudioReplay = recordedAudioReplay,
-    hotwordSync = hotwordSync
+    hotwordSync = hotwordSync,
+    hotwords = hotwords,
+    contextInput = contextInput
 )

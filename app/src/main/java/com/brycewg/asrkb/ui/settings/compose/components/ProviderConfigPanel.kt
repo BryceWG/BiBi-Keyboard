@@ -34,6 +34,7 @@ import com.brycewg.asrkb.R
 import com.brycewg.asrkb.asr.AsrLocalVendorLifecycles
 import com.brycewg.asrkb.asr.AsrLocalVendorPreloadRequest
 import com.brycewg.asrkb.asr.TencentAsrModelCatalog
+import com.brycewg.asrkb.asr.provider.AsrContextPromptResolver
 import com.brycewg.asrkb.asr.provider.ConfigFieldRole
 import com.brycewg.asrkb.asr.provider.ConfigFieldSpec
 import com.brycewg.asrkb.asr.provider.ConfigValue
@@ -86,6 +87,7 @@ internal fun ProviderConfigPanel(
     }
     val context = LocalContext.current
     val appContext = context.applicationContext ?: context
+    val prefs = remember(appContext) { Prefs(appContext) }
     val scope = rememberCoroutineScope()
     val defaultStore = remember(appContext) { ProviderConfigStore(appContext) }
     val configStore = store ?: defaultStore
@@ -153,6 +155,15 @@ internal fun ProviderConfigPanel(
     }
     var messageDialog by remember(descriptor.id) {
         mutableStateOf<SettingsMessageDialogState?>(null)
+    }
+    var asrInputContextEnabled by remember(descriptor.id) {
+        mutableStateOf(prefs.asrInputContextEnabled)
+    }
+    var asrInputContextExplainer by remember(descriptor.id) {
+        mutableStateOf<SettingsFeatureExplainerDialogState?>(null)
+    }
+    LaunchedEffect(descriptor.id) {
+        asrInputContextEnabled = prefs.asrInputContextEnabled
     }
 
     val error = state.error
@@ -307,6 +318,10 @@ internal fun ProviderConfigPanel(
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
+                val showAsrInputContext = AsrContextPromptResolver.isContextInputActive(
+                    descriptor = descriptor,
+                    effectiveValues = state.values
+                )
                 SchemaConfigForm(
                     uiMode = uiMode,
                     fields = formFields,
@@ -316,7 +331,39 @@ internal fun ProviderConfigPanel(
                     onOpenUrl = onOpenUrl,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !state.busy,
-                    stateKey = formStateKey
+                    stateKey = formStateKey,
+                    trailingRowCount = if (showAsrInputContext) 1 else 0,
+                    trailingContent = if (showAsrInputContext) {
+                        { startIndex: Int, totalCount: Int ->
+                            SettingsPreference(
+                                entry = SettingsEntry.Switch(
+                                    id = "asr_input_context_enabled",
+                                    titleRes = R.string.label_asr_input_context_enabled,
+                                    checked = asrInputContextEnabled,
+                                    enabled = !state.busy,
+                                    onCheckedChange = { next ->
+                                        asrInputContextExplainer =
+                                            settingsFeatureExplainerDialogState(
+                                                context = context,
+                                                titleRes = R.string.label_asr_input_context_enabled,
+                                                offDescRes = R.string.feature_asr_input_context_off_desc,
+                                                onDescRes = R.string.feature_asr_input_context_on_desc,
+                                                currentState = asrInputContextEnabled,
+                                                preferenceKey = "asr_input_context_enabled_explained",
+                                                onConfirm = {
+                                                    prefs.asrInputContextEnabled = next
+                                                    asrInputContextEnabled = next
+                                                }
+                                            )
+                                    }
+                                ),
+                                index = startIndex,
+                                count = totalCount
+                            )
+                        }
+                    } else {
+                        null
+                    }
                 )
             }
         }
@@ -367,6 +414,11 @@ internal fun ProviderConfigPanel(
             state = messageDialog,
             uiMode = uiMode,
             onDismiss = { messageDialog = null }
+        )
+        SettingsFeatureExplainerDialog(
+            state = asrInputContextExplainer,
+            uiMode = uiMode,
+            onDismiss = { asrInputContextExplainer = null }
         )
     }
 }

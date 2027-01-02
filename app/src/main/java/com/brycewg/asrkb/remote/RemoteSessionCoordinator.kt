@@ -103,7 +103,31 @@ internal class RemoteSessionCoordinator(private val context: Context, private va
                 return RemoteSessionAcquireResult.Unavailable(CODE_UNAVAILABLE, "canceled")
             }
 
-            val prepared = withContext(Dispatchers.Main) { created.preparePushPcm() }
+            val asrInputEnabled = try {
+                prefs.asrInputContextEnabled
+            } catch (_: Throwable) {
+                true
+            }
+            val postprocInputEnabled = try {
+                prefs.postprocInputContextEnabled
+            } catch (_: Throwable) {
+                false
+            }
+            val rawInputContext = if (asrInputEnabled || postprocInputEnabled) {
+                request.context?.text?.let { text ->
+                    LlmPostProcessor.InputFieldContext(
+                        beforeCursor = text.before.orEmpty(),
+                        afterCursor = text.after.orEmpty(),
+                        selectedText = text.selected.orEmpty()
+                    ).takeIf { it.hasText() }
+                }
+            } else {
+                null
+            }
+
+            val prepared = withContext(Dispatchers.Main) {
+                created.preparePushPcm(rawInputContext.takeIf { asrInputEnabled })
+            }
             if (!prepared) {
                 logDiag(
                     "session_unavailable",
@@ -124,15 +148,7 @@ internal class RemoteSessionCoordinator(private val context: Context, private va
             RemoteAsrServerRuntime.setActiveProtocol(protocol)
             withContext(Dispatchers.Main) { created.start() }
             request.context?.let { contextInput ->
-                contextInput.text?.let { text ->
-                    created.setPostprocessInputContext(
-                        LlmPostProcessor.InputFieldContext(
-                            beforeCursor = text.before.orEmpty(),
-                            afterCursor = text.after.orEmpty(),
-                            selectedText = text.selected.orEmpty()
-                        )
-                    )
-                }
+                rawInputContext?.takeIf { postprocInputEnabled }?.let { created.setPostprocessInputContext(it) }
                 contextInput.app?.let { app ->
                     created.setRemoteAppContext(app.id, app.name)
                 }

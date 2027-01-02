@@ -179,11 +179,13 @@ internal class JsBatchProviderRecognizer(
                 throw IllegalArgumentException("Plugin snapshot does not match its registered metadata")
             }
             val rawValues = inputs.profile.rawValues
+            val resolvedSession = request.resolveSession()
+            if (pending.canceled) throw CancellationException("Plugin session closed")
             val sessionContext = buildAsrSessionContext(
                 manifest = snapshot.manifest,
                 savedConfigValues = rawValues,
                 modelOverride = request.modelOverride,
-                session = request.session,
+                session = resolvedSession,
                 voiceEditSourceText = request.nativeVoiceEditSourceText
             )
             val createdAudio = AsrPluginAudioSession(context, sessionContext.sessionId)

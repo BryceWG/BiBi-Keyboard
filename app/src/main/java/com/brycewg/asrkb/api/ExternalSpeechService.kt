@@ -100,7 +100,8 @@ class ExternalSpeechService : Service() {
                         sid,
                         this@ExternalSpeechService,
                         prefs,
-                        ExternalAidlCallbacks(cb, ::onSessionDone)
+                        ExternalAidlCallbacks(cb, ::onSessionDone),
+                        expectsAsyncInputContext = isAsrInputContextEnabled()
                     )
                     if (!s.prepare()) {
                         reply?.apply {
@@ -192,7 +193,8 @@ class ExternalSpeechService : Service() {
                         sid,
                         this@ExternalSpeechService,
                         prefs,
-                        ExternalAidlCallbacks(cb, ::onSessionDone)
+                        ExternalAidlCallbacks(cb, ::onSessionDone),
+                        expectsAsyncInputContext = isAsrInputContextEnabled()
                     )
                     if (!s.preparePushPcm()) {
                         reply?.apply {
@@ -498,11 +500,20 @@ class ExternalSpeechService : Service() {
         }
     }
 
+    private fun isAsrInputContextEnabled(): Boolean = try {
+        prefs.externalAidlEnabled && prefs.asrInputContextEnabled
+    } catch (t: Throwable) {
+        Log.w(TAG, "Failed to read AIDL ASR input-context settings", t)
+        false
+    }
+
     private fun isAiInputContextEnabled(): Boolean = try {
-        prefs.externalAidlEnabled &&
-            prefs.postprocInputContextEnabled &&
-            prefs.postProcessEnabled &&
-            prefs.hasLlmKeys()
+        if (!prefs.externalAidlEnabled) {
+            false
+        } else {
+            prefs.asrInputContextEnabled ||
+                (prefs.postprocInputContextEnabled && prefs.postProcessEnabled && prefs.hasLlmKeys())
+        }
     } catch (t: Throwable) {
         Log.w(TAG, "Failed to read AIDL input-context settings", t)
         false

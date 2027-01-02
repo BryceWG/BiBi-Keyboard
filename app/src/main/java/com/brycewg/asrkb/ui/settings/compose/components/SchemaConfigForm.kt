@@ -61,6 +61,8 @@ internal fun SchemaConfigForm(
     stateKey: Any? = null,
     headerRowCount: Int = 0,
     headerContent: (@Composable (startIndex: Int, totalCount: Int) -> Unit)? = null,
+    trailingRowCount: Int = 0,
+    trailingContent: (@Composable (startIndex: Int, totalCount: Int) -> Unit)? = null,
     footerContent: (@Composable () -> Unit)? = null
 ) {
     key(stateKey) {
@@ -97,12 +99,17 @@ internal fun SchemaConfigForm(
         }
 
         Column(modifier = modifier) {
-            if (headerContent != null || renderEntries.isNotEmpty() || footerContent != null) {
+            if (headerContent != null ||
+                renderEntries.isNotEmpty() ||
+                trailingContent != null ||
+                footerContent != null
+            ) {
                 SettingsSectionContainer(uiMode = uiMode) {
-                    val count = headerRowCount + renderEntries.size
-                    headerContent?.invoke(0, count)
-                    renderEntries.forEachIndexed { index, entry ->
-                        val rowIndex = headerRowCount + index
+                    val count = headerRowCount + renderEntries.size + trailingRowCount
+                    val actionLinkStart = renderEntries.indexOfLast {
+                        it.spec.type != ConfigFieldType.ACTION_LINK
+                    } + 1
+                    val renderEntry: @Composable (Int, SchemaRenderEntry) -> Unit = { rowIndex, entry ->
                         key(entry.key) {
                             if (entry.customInput) {
                                 if (entry.spec.type == ConfigFieldType.MULTI_SELECT) {
@@ -153,6 +160,17 @@ internal fun SchemaConfigForm(
                                 )
                             }
                         }
+                    }
+                    headerContent?.invoke(0, count)
+                    for (index in 0 until actionLinkStart) {
+                        renderEntry(headerRowCount + index, renderEntries[index])
+                    }
+                    trailingContent?.invoke(headerRowCount + actionLinkStart, count)
+                    for (index in actionLinkStart until renderEntries.size) {
+                        renderEntry(
+                            headerRowCount + index + trailingRowCount,
+                            renderEntries[index]
+                        )
                     }
                     footerContent?.invoke()
                 }

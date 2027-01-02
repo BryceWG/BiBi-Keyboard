@@ -378,8 +378,70 @@ function resolveUploadFormat(audio) {
 function buildAudioDataUri(base64Audio, mimeType) {
   return `data:${mimeType};base64,${base64Audio}`;
 }
+function extractContextSegments(ctx) {
+  const rawSegments = ctx.contextSegments;
+  if (Array.isArray(rawSegments) && rawSegments.length > 0) {
+    const cleaned = [];
+    for (const seg of rawSegments) {
+      if (!isRecord(seg)) continue;
+      const kind = seg.kind;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (text.length > 0 && (kind === "selected" || kind === "before_cursor" || kind === "after_cursor" || kind === "global_prompt")) {
+        cleaned.push({ kind, text });
+      }
+    }
+    if (cleaned.length > 0) return cleaned;
+  }
+  const fallback = (ctx.contextPrompt ?? "").trim();
+  return fallback.length > 0 ? [{ kind: "global_prompt", text: fallback }] : [];
+}
+function clipSegmentText(seg, maxChars) {
+  if (seg.text.length <= maxChars) return seg.text;
+  return seg.kind === "before_cursor" ? seg.text.slice(-maxChars).trim() : seg.text.slice(0, maxChars).trim();
+}
+function formatStructuredContext(ctx) {
+  const segments = extractContextSegments(ctx);
+  if (segments.length === 0) return "";
+  if (segments.length === 1 && segments[0].kind === "global_prompt") {
+    return segments[0].text;
+  }
+  const parts = [];
+  for (const seg of segments) {
+    switch (seg.kind) {
+      case "selected":
+        parts.push(`当前选中文本：
+${seg.text}`);
+        break;
+      case "before_cursor":
+        parts.push(`光标前文：
+${seg.text}`);
+        break;
+      case "after_cursor":
+        parts.push(`光标后文：
+${seg.text}`);
+        break;
+      default:
+        parts.push(seg.text);
+        break;
+    }
+  }
+  return parts.join("\n\n");
+}
+function buildMultiTurnContextMessages(ctx) {
+  const segments = extractContextSegments(ctx);
+  const messages = [];
+  for (const seg of segments) {
+    const text = clipSegmentText(seg, MAX_CONTEXT_TURN_CHARS);
+    if (text.length === 0) continue;
+    messages.push({
+      role: "user",
+      content: [{ type: "input_text", text }]
+    });
+  }
+  return messages;
+}
 function appendContextPrompt(basePrompt, ctx) {
-  const contextText = (ctx.contextPrompt ?? "").trim();
+  const contextText = formatStructuredContext(ctx);
   if (contextText.length === 0) return basePrompt;
   const section = `## 场景/上下文信息
 ${contextText}`;
@@ -398,17 +460,9 @@ function supportsStreamContext(model) {
 }
 function buildStreamContextInput(ctx, model) {
   if (!supportsStreamContext(model)) return {};
-  const raw = (ctx.contextPrompt ?? "").trim();
-  if (raw.length === 0) return {};
-  const text = raw.length > MAX_CONTEXT_TURN_CHARS ? raw.slice(0, MAX_CONTEXT_TURN_CHARS) : raw;
-  return {
-    context: [
-      {
-        role: "user",
-        content: [{ type: "input_text", text }]
-      }
-    ]
-  };
+  const messages = buildMultiTurnContextMessages(ctx);
+  if (messages.length === 0) return {};
+  return { context: messages };
 }
 function buildInlineVocabulary(ctx, model) {
   if (!supportsInlineHotwords(model)) return null;
@@ -512,13 +566,9 @@ function buildGenerationRequestBody(ctx, model, base64Audio, upload, languages, 
   }
   const messages = [];
   if (modelKey(model) === FUN_ASR_FLASH_MODEL || isQwenAudioModel(model)) {
-    const contextText = appendContextPrompt("", ctx).trim();
-    if (contextText.length > 0) {
-      const clipped = contextText.length > MAX_CONTEXT_TURN_CHARS ? contextText.slice(0, MAX_CONTEXT_TURN_CHARS) : contextText;
-      messages.push({
-        role: "user",
-        content: [{ type: "input_text", text: clipped }]
-      });
+    const contextMessages = buildMultiTurnContextMessages(ctx);
+    for (const msg of contextMessages) {
+      messages.push(msg);
     }
   }
   messages.push({
@@ -2265,13 +2315,13 @@ var plugin = {
       "Alibaba Qianwen（DashScope）音声認識（Fun-ASR / Qwen-Audio ファイル認識とリアルタイム WebSocket ストリーミング）。",
       "التعرّف على الكلام عبر Alibaba Qianwen (DashScope) (التعرّف على الملفات وبث WebSocket الفوري لنماذج Fun-ASR / Qwen-Audio)."
     ),
-    version: "1.4.1",
+    version: "1.4.2",
     releaseNotes: localized(
-      "Added Qwen-Audio-4-ASR streaming and non-streaming models, added tiered polish levels and custom polish prompts for 4.0 streaming, and added streaming context support.",
-      "新增 Qwen-Audio-4-ASR 流式与非流式模型，支持 4.0 流式分级润色与自定义润色 Prompt，并补充流式上下文支持。",
-      "新增 Qwen-Audio-4-ASR 串流與非串流模型，支援 4.0 串流分級潤色與自訂潤色 Prompt，並補充串流上下文支援。",
-      "Qwen-Audio-4-ASR のストリーミング／非ストリーミングモデルを追加。4.0 ストリーミングでの段階的整形・カスタム整形プロンプトと、ストリーミング文脈入力に対応しました。",
-      "تمت إضافة نموذجي Qwen-Audio-4-ASR للبث وغير البث، مع دعم مستويات التنميق المتدرّجة وموجّه التنميق المخصّص لبث 4.0 ودعم السياق أثناء البث."
+      "Added structured recognition context segments and conditional hotword/context declarations for better input-field context awareness.",
+      "支持结构化识别上下文分段（光标前后/选中/全局场景）及按模型条件声明热词与上下文能力。",
+      "支援結構化辨識上下文分段（游標前後/選取/全域場景）及按模型條件宣告熱詞與上下文能力。",
+      "構造化された認識コンテキストセグメント（カーソル前後／選択テキスト／全体プロンプト）およびモデル別のホットワード・文脈宣言に対応しました。",
+      "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الشرطية حسب النموذج."
     ),
     minApiVersion: 1,
     tags: ["online", "recommended", "streaming", "non_streaming", "chinese_dialect", "accurate"],
@@ -2415,8 +2465,16 @@ var plugin = {
       defaultMode: "unsupported"
     },
     hotwordSync: {
+      when: { field: "model", in: Array.from(PRECOMPILED_HOTWORD_MODELS) },
       scopeConfigKeys: ["apiKey", "region", "customEndpoint", "model"],
       maxWords: 2e3
+    },
+    hotwords: {
+      when: { field: "model", in: Array.from(INLINE_HOTWORD_MODELS) },
+      maxWords: 2e3
+    },
+    contextInput: {
+      maxChars: MAX_CONTEXT_TURN_CHARS
     },
     configSchema: [
       {

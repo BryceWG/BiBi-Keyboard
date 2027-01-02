@@ -48,5 +48,7 @@ internal data class ProviderDescriptor(
     val audioPreference: AudioEncodingSpec = AudioEncodingSpec.WAV_16K_MONO,
     val nativeVoiceEdit: NativeVoiceEditSpec? = null,
     val recordedAudioReplay: RecordedAudioReplaySpec? = null,
-    val hotwordSync: HotwordSyncSpec? = null
+    val hotwordSync: HotwordSyncSpec? = null,
+    val hotwords: HotwordsSpec? = null,
+    val contextInput: ContextInputSpec? = null
 )

@@ -17,6 +17,18 @@ internal data class ProviderHotword(
     val weight: Int? = null
 )
 
+internal enum class AsrContextSegmentKind(val wireName: String) {
+    SELECTED("selected"),
+    BEFORE_CURSOR("before_cursor"),
+    AFTER_CURSOR("after_cursor"),
+    GLOBAL_PROMPT("global_prompt")
+}
+
+internal data class AsrContextSegment(
+    val kind: AsrContextSegmentKind,
+    val text: String
+)
+
 internal data class ProviderSessionContext(
     val sessionId: String = "",
     val isBackup: Boolean = false,
@@ -24,6 +36,7 @@ internal data class ProviderSessionContext(
     val hotwords: List<ProviderHotword> = emptyList(),
     val precompiledHotwordId: String? = null,
     val contextPrompt: String? = null,
+    val contextSegments: List<AsrContextSegment> = emptyList(),
     val appLocale: String = "default"
 )
 
@@ -47,8 +60,12 @@ internal data class ProviderEngineRequest(
     val externalPcm: Boolean = false,
     val applyAudioPreprocess: Boolean = true,
     /** History/file re-recognition forces batch when the resolved replay mode requires file input. */
-    val forceBatch: Boolean = false
-)
+    val forceBatch: Boolean = false,
+    /** Optional async session resolver for entry points whose input context arrives shortly after start. */
+    val deferredSessionResolver: (suspend () -> ProviderSessionContext)? = null
+) {
+    suspend fun resolveSession(): ProviderSessionContext = deferredSessionResolver?.invoke() ?: session
+}
 
 internal interface AsrProvider {
     val descriptor: ProviderDescriptor

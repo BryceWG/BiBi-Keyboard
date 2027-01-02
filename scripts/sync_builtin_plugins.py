@@ -589,6 +589,36 @@ def _validate_hotword_sync(
         _validate_condition_branches(value["when"], f"{path}.when", config_keys)
 
 
+def _validate_hotwords_spec(
+    value: Any, path: str, config_keys: set[str], capabilities: set[str]
+) -> None:
+    if not _is_plain_dict(value):
+        _fail(path, "must be a JSON object")
+    if "hotwords" not in capabilities:
+        _fail(path, 'requires capability "hotwords"')
+    if "when" in value:
+        _validate_condition_branches(value["when"], f"{path}.when", config_keys)
+    if "maxWords" in value:
+        max_words = _expect_int(value["maxWords"], f"{path}.maxWords")
+        if max_words <= 0:
+            _fail(f"{path}.maxWords", "must be greater than 0")
+
+
+def _validate_context_input_spec(
+    value: Any, path: str, config_keys: set[str], capabilities: set[str]
+) -> None:
+    if not _is_plain_dict(value):
+        _fail(path, "must be a JSON object")
+    if "context_prompt" not in capabilities:
+        _fail(path, 'requires capability "context_prompt"')
+    if "when" in value:
+        _validate_condition_branches(value["when"], f"{path}.when", config_keys)
+    if "maxChars" in value:
+        max_chars = _expect_int(value["maxChars"], f"{path}.maxChars")
+        if max_chars <= 0:
+            _fail(f"{path}.maxChars", "must be greater than 0")
+
+
 def _validate_recorded_audio_replay(
     value: Any, path: str, config_keys: set[str], capabilities: set[str]
 ) -> None:
@@ -845,6 +875,20 @@ def validate_manifest(manifest: Any, label: str = "manifest") -> tuple[str, str]
             keys,
             capability_set,
             runtime,
+        )
+    if "hotwords" in manifest:
+        _validate_hotwords_spec(
+            manifest["hotwords"],
+            f"{root}.hotwords",
+            keys,
+            capability_set,
+        )
+    if "contextInput" in manifest:
+        _validate_context_input_spec(
+            manifest["contextInput"],
+            f"{root}.contextInput",
+            keys,
+            capability_set,
         )
     if "localSherpa" in manifest:
         if runtime != "local_sherpa":

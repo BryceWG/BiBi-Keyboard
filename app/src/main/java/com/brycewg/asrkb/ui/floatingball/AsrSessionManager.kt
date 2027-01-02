@@ -53,12 +53,13 @@ import com.brycewg.asrkb.util.TypewriterTextAnimator
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal fun floatingBallLocalAsrMissingModelErrorRes(vendor: AsrVendor): Int? = AsrLocalModelCatalog.missingModelErrorRes(vendor)
 
@@ -97,7 +98,10 @@ class AsrSessionManager(
 
     // 会话上下文
     private var focusContext: FocusContext? = null
+
+    @Volatile
     private var postprocessInputContext: LlmPostProcessor.InputFieldContext? = null
+
     private var lastPartialForPreview: String? = null
 
     @Volatile
@@ -105,6 +109,8 @@ class AsrSessionManager(
 
     private var useA11yCompatibilityForSession = false
     private var a11yPreviewFailed = false
+
+    @Volatile
     private var lastWrittenA11yPreview: String? = null
 
     @Volatile
@@ -437,6 +443,7 @@ class AsrSessionManager(
         imeBridgeSessionId = null
         useImeBridgeComposingPreviewForSession = bridgeStatus?.let(::prepareImeBridgeSession) ?: false
 
+        var engineInputContextDeferred: CompletableDeferred<LlmPostProcessor.InputFieldContext?>? = null
         postprocessInputContext = null
         if (editTarget == null && shouldCapturePostprocessInputContext()) {
             if (useImeBridge) {
@@ -444,10 +451,12 @@ class AsrSessionManager(
                 if (bridgeContext != null) {
                     postprocessInputContext = bridgeContext
                 } else {
-                    captureAccessibilityPostprocessInputContext(sessionToken)
+                    engineInputContextDeferred = CompletableDeferred()
+                    captureAccessibilityPostprocessInputContext(sessionToken, engineInputContextDeferred)
                 }
             } else {
-                captureAccessibilityPostprocessInputContext(sessionToken)
+                engineInputContextDeferred = CompletableDeferred()
+                captureAccessibilityPostprocessInputContext(sessionToken, engineInputContextDeferred)
             }
         }
         focusContext = if (editTarget == null && !useImeBridge && !useA11yCompatibility) {
@@ -457,11 +466,33 @@ class AsrSessionManager(
         }
 
         // 构建引擎
+        val asrInputContextEnabled = try {
+            prefs.asrInputContextEnabled
+        } catch (_: Throwable) {
+            true
+        }
+        val engineInputContext = postprocessInputContext?.takeIf { it.hasText() }
+            .takeIf { asrInputContextEnabled }
+        val engineDeferredInputContext = engineInputContextDeferred.takeIf { asrInputContextEnabled }
         asrEngine = if (route is AsrEntryRoute.Legacy) {
-            buildEngineForCurrentMode(sessionToken, nativeVoiceEditSourceText, route, backupRoute)
+            buildEngineForCurrentMode(
+                sessionToken,
+                nativeVoiceEditSourceText,
+                route,
+                backupRoute,
+                engineInputContext,
+                engineDeferredInputContext
+            )
         } else {
             try {
-                buildEngineForCurrentMode(sessionToken, nativeVoiceEditSourceText, route, backupRoute)
+                buildEngineForCurrentMode(
+                    sessionToken,
+                    nativeVoiceEditSourceText,
+                    route,
+                    backupRoute,
+                    engineInputContext,
+                    engineDeferredInputContext
+                )
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed to build non-legacy ASR engine", t)
                 null
@@ -1367,7 +1398,9 @@ class AsrSessionManager(
         sessionToken: Long,
         nativeVoiceEditSourceText: String? = null,
         route: AsrEntryRoute,
-        backupRoute: AsrEntryRoute
+        backupRoute: AsrEntryRoute,
+        inputContext: LlmPostProcessor.InputFieldContext? = null,
+        deferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
     ): StreamingAsrEngine? {
         val engineListener = createEngineListener(sessionToken)
         val requestDurationCallback: (Long) -> Unit = { ms -> onRequestDuration(sessionToken, ms) }
@@ -1390,7 +1423,9 @@ class AsrSessionManager(
                         onPrimaryRequestDuration = requestDurationCallback,
                         onBackupRequestDuration = requestDurationCallback,
                         providerRequestSource = ProviderRequestSource.APP,
-                        providerSessionId = providerSessionId
+                        providerSessionId = providerSessionId,
+                        providerInputContext = inputContext,
+                        providerDeferredInputContext = deferredInputContext
                     )
                 } else {
                     null
@@ -1428,7 +1463,9 @@ class AsrSessionManager(
                         onPrimaryRequestDuration = requestDurationCallback,
                         onBackupRequestDuration = requestDurationCallback,
                         providerRequestSource = ProviderRequestSource.APP,
-                        providerSessionId = providerSessionId
+                        providerSessionId = providerSessionId,
+                        providerInputContext = inputContext,
+                        providerDeferredInputContext = deferredInputContext
                     )
                 } else {
                     null
@@ -1443,7 +1480,9 @@ class AsrSessionManager(
                         source = ProviderRequestSource.APP,
                         sessionId = providerSessionId,
                         onRequestDuration = requestDurationCallback,
-                        nativeVoiceEditSourceText = nativeVoiceEditSourceText
+                        nativeVoiceEditSourceText = nativeVoiceEditSourceText,
+                        inputContext = inputContext,
+                        deferredInputContext = deferredInputContext
                     ),
                     provider
                 )
@@ -1820,35 +1859,59 @@ class AsrSessionManager(
     }
 
     private fun shouldCapturePostprocessInputContext(): Boolean = try {
-        prefs.postprocInputContextEnabled && prefs.postProcessEnabled && prefs.hasLlmKeys()
+        prefs.asrInputContextEnabled ||
+            (prefs.postprocInputContextEnabled && prefs.postProcessEnabled && prefs.hasLlmKeys())
     } catch (t: Throwable) {
         Log.w(TAG, "Failed to read postprocess input context preferences", t)
         false
     }
 
-    private fun captureAccessibilityPostprocessInputContext(sessionToken: Long) {
-        serviceScope.launch {
-            val snapshot = withContext(Dispatchers.IO) { AsrAccessibilityService.readCurrentEditorText() }
-                ?: return@launch
-            val selection = snapshot.selection ?: return@launch
-            // 预览可能已修改正文，取文晚于预览时不作为本次润色参考。
-            if (!isSessionActive(sessionToken) || lastWrittenA11yPreview != null) return@launch
-            val text = snapshot.text
-            val beforeCursor = text.substring(
-                (selection.first - POSTPROCESS_INPUT_CONTEXT_CHARS).coerceAtLeast(0),
-                selection.first
-            )
-            val afterCursor = text.substring(
-                selection.last,
-                (selection.last + POSTPROCESS_INPUT_CONTEXT_CHARS).coerceAtMost(text.length)
-            )
-            val selectedText = text.substring(selection.first, selection.last)
-                .take(POSTPROCESS_INPUT_CONTEXT_CHARS)
-            postprocessInputContext = LlmPostProcessor.InputFieldContext(
-                beforeCursor = beforeCursor,
-                afterCursor = afterCursor,
-                selectedText = selectedText
-            ).takeIf { it.hasText() }
+    private fun captureAccessibilityPostprocessInputContext(
+        sessionToken: Long,
+        deferred: CompletableDeferred<LlmPostProcessor.InputFieldContext?>? = null
+    ) {
+        serviceScope.launch(Dispatchers.IO) {
+            var captured: LlmPostProcessor.InputFieldContext? = null
+            try {
+                val snapshot = AsrAccessibilityService.readCurrentEditorText(POSTPROCESS_INPUT_CONTEXT_CHARS)
+                    ?: return@launch
+                // 预览可能已修改正文，取文晚于预览时不作为本次参考。
+                if (!isSessionActive(sessionToken) || lastWrittenA11yPreview != null) return@launch
+                val text = snapshot.text
+                val selection = snapshot.selection ?: (text.length..text.length)
+                val beforeCursor = text.substring(
+                    (selection.first - POSTPROCESS_INPUT_CONTEXT_CHARS).coerceAtLeast(0),
+                    selection.first
+                )
+                val afterCursor = text.substring(
+                    selection.last,
+                    (selection.last + POSTPROCESS_INPUT_CONTEXT_CHARS).coerceAtMost(text.length)
+                )
+                val selectedText = text.substring(selection.first, selection.last)
+                    .take(POSTPROCESS_INPUT_CONTEXT_CHARS)
+                captured = LlmPostProcessor.InputFieldContext(
+                    beforeCursor = beforeCursor,
+                    afterCursor = afterCursor,
+                    selectedText = selectedText
+                ).takeIf { it.hasText() }
+                if (isSessionActive(sessionToken) && lastWrittenA11yPreview == null) {
+                    postprocessInputContext = captured
+                } else {
+                    captured = null
+                }
+            } finally {
+                DebugLogManager.log(
+                    "float",
+                    "input_context_captured",
+                    mapOf(
+                        "hasText" to (captured != null),
+                        "beforeLen" to (captured?.beforeCursor?.length ?: 0),
+                        "afterLen" to (captured?.afterCursor?.length ?: 0),
+                        "selectedLen" to (captured?.selectedText?.length ?: 0)
+                    )
+                )
+                deferred?.complete(captured)
+            }
         }
     }
 

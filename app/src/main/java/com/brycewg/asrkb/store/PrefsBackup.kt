@@ -136,6 +136,7 @@ internal object PrefsBackup {
         o.put(KEY_TRANSLATION_TARGET, translationTargetLanguage)
         o.put(KEY_POSTPROC_ENABLED, postProcessEnabled)
         o.put(KEY_POSTPROC_INPUT_CONTEXT_ENABLED, postprocInputContextEnabled)
+        o.put(KEY_ASR_INPUT_CONTEXT_ENABLED, asrInputContextEnabled)
         o.put(KEY_POSTPROC_TYPEWRITER_ENABLED, postprocTypewriterEnabled)
         o.put(KEY_AI_EDIT_DEFAULT_TO_LAST_ASR, aiEditDefaultToLastAsr)
         o.put(KEY_AI_EDIT_NATIVE_ENABLED, aiEditNativeEnabled)
@@ -528,6 +529,7 @@ internal object PrefsBackup {
         optString(KEY_TRANSLATION_TARGET)?.let { translationTargetLanguage = it }
         optBool(KEY_POSTPROC_ENABLED)?.let { postProcessEnabled = it }
         optBool(KEY_POSTPROC_INPUT_CONTEXT_ENABLED)?.let { postprocInputContextEnabled = it }
+        optBool(KEY_ASR_INPUT_CONTEXT_ENABLED)?.let { asrInputContextEnabled = it }
         optBool(KEY_POSTPROC_TYPEWRITER_ENABLED)?.let { postprocTypewriterEnabled = it }
         optBool(KEY_HEADSET_MIC_PRIORITY_ENABLED)?.let { headsetMicPriorityEnabled = it }
         // SiliconFlow 免费/付费 LLM 配置

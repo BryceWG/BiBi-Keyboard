@@ -136,10 +136,37 @@ function defaultPrompt(appLocale) {
   if (locale.startsWith("ar")) return DEFAULT_PROMPTS.ar;
   return DEFAULT_PROMPTS.en;
 }
+function formatStructuredContext(ctx) {
+  const segments = ctx.contextSegments;
+  if (Array.isArray(segments) && segments.length > 0) {
+    const cleaned = [];
+    for (const seg of segments) {
+      if (!seg || typeof seg !== "object") continue;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (!text) continue;
+      cleaned.push({ kind: String(seg.kind ?? ""), text });
+    }
+    if (cleaned.length > 0) {
+      if (cleaned.length === 1 && cleaned[0].kind === "global_prompt") {
+        return cleaned[0].text;
+      }
+      return cleaned.map((seg) => {
+        if (seg.kind === "selected") return `当前选中文本：
+${seg.text}`;
+        if (seg.kind === "before_cursor") return `光标前文：
+${seg.text}`;
+        if (seg.kind === "after_cursor") return `光标后文：
+${seg.text}`;
+        return seg.text;
+      }).join("\n\n");
+    }
+  }
+  return (ctx.contextPrompt ?? "").trim();
+}
 function resolveGeminiPrompt(ctx) {
   const raw = typeof ctx.config.prompt === "string" ? ctx.config.prompt : "";
   const prompt = raw.trim().length > 0 ? raw : defaultPrompt(ctx.appLocale);
-  const contextText = (ctx.contextPrompt ?? "").trim();
+  const contextText = formatStructuredContext(ctx);
   const terms = hotwordTerms(ctx);
   if (contextText.length === 0 && terms.length === 0) return prompt;
   let result = prompt;
@@ -487,10 +514,24 @@ var plugin = {
       "Google Gemini 音声認識（ネイティブマルチモーダル generateContent、Transcribe Interactions API、Live WebSocket ストリーミング）。",
       "التعرّف على الكلام عبر Google Gemini (generateContent متعدد الوسائط الأصلي، وTranscribe Interactions API، وبث Live عبر WebSocket)."
     ),
-    version: "1.1.0",
+    version: "1.1.1",
+    releaseNotes: localized(
+      "Added structured recognition context segments for Gemini multimodal mode and explicit hotword/context manifest declarations.",
+      "支持结构化识别上下文分段注入（Gemini 多模态模式）及热词/上下文条件声明。",
+      "支援結構化辨識上下文分段注入（Gemini 多模態模式）及熱詞/上下文條件宣告。",
+      "Gemini マルチモーダルモード向けの構造化認識コンテキストと、ホットワード・文脈条件宣言に対応しました。",
+      "تم دعم مقاطع سياق التعرّف المهيكلة لوضع Gemini متعدد الوسائط وإعلانات الكلمات الساخنة والسياق الشرطية."
+    ),
     minApiVersion: 1,
     tags: ["online", "streaming", "non_streaming", "custom"],
     capabilities: ["batch", "streaming", "backup_candidate", "voice_edit_native", "hotwords", "context_prompt"],
+    hotwords: {
+      maxWords: 1e3
+    },
+    contextInput: {
+      when: { field: "asrMode", equals: "gemini" },
+      maxChars: 1e3
+    },
     allowedDomains: ["generativelanguage.googleapis.com"],
     allowUserConfiguredEndpointHost: true,
     batchAudioFormat: "wav_16k_mono",

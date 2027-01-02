@@ -1325,7 +1325,7 @@ class KeyboardActionHandler(
     }
 
     private fun capturePostprocessInputContext(): LlmPostProcessor.InputFieldContext? {
-        if (!prefs.postprocInputContextEnabled) return null
+        if (!prefs.asrInputContextEnabled && !prefs.postprocInputContextEnabled) return null
         val editorInfo = getCurrentEditorInfo() ?: return null
         if (!ExternalEditorPrivacy.isEligible(editorInfo.inputType, editorInfo.imeOptions)) return null
         val ic = getCurrentInputConnection() ?: return null

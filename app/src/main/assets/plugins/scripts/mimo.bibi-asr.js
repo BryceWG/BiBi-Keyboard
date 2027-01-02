@@ -43,8 +43,35 @@ function dedupeHotwordTerms(ctx) {
   }
   return terms;
 }
+function formatStructuredContext(ctx) {
+  const segments = ctx.contextSegments;
+  if (Array.isArray(segments) && segments.length > 0) {
+    const cleaned = [];
+    for (const seg of segments) {
+      if (!seg || typeof seg !== "object") continue;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (!text) continue;
+      cleaned.push({ kind: String(seg.kind ?? ""), text });
+    }
+    if (cleaned.length > 0) {
+      if (cleaned.length === 1 && cleaned[0].kind === "global_prompt") {
+        return cleaned[0].text;
+      }
+      return cleaned.map((seg) => {
+        if (seg.kind === "selected") return `当前选中文本：
+${seg.text}`;
+        if (seg.kind === "before_cursor") return `光标前文：
+${seg.text}`;
+        if (seg.kind === "after_cursor") return `光标后文：
+${seg.text}`;
+        return seg.text;
+      }).join("\n\n");
+    }
+  }
+  return (ctx.contextPrompt ?? "").trim();
+}
 function buildPromptWithContext(basePrompt, ctx) {
-  const contextText = (ctx.contextPrompt ?? "").trim();
+  const contextText = formatStructuredContext(ctx);
   const terms = dedupeHotwordTerms(ctx);
   if (contextText.length === 0 && terms.length === 0) return basePrompt;
   let result = basePrompt;
@@ -106,12 +133,27 @@ var plugin = {
       ja: "小米 MiMo 音声認識（MiMo ASR）。",
       ar: "التعرّف على الكلام عبر Xiaomi MiMo (MiMo ASR)."
     },
-    version: "1.1.0",
+    version: "1.1.1",
+    releaseNotes: {
+      default: "Added structured recognition context segments and model-conditional hotword/context declarations for MiMo v2.5 audio understanding.",
+      "zh-CN": "支持结构化识别上下文分段注入，并为 MiMo v2.5 音频理解模型补充条件热词与上下文声明。",
+      "zh-TW": "支援結構化辨識上下文分段注入，並為 MiMo v2.5 音訊理解模型補充條件熱詞與上下文宣告。",
+      ja: "構造化された認識コンテキストセグメントと、MiMo v2.5 音声理解モデル向けの条件付きホットワード・文脈宣言に対応しました。",
+      ar: "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الشرطية لنموذج MiMo v2.5."
+    },
     minApiVersion: 1,
     tags: ["online", "non_streaming", "custom"],
     // hotwords/context_prompt are consumed only by the mimo-v2.5 audio-understanding path.
     // The default mimo-v2.5-asr endpoint supports only input_audio messages + asr_options.language.
     capabilities: ["batch", "backup_candidate", "hotwords", "context_prompt"],
+    hotwords: {
+      when: { field: "model", notEquals: MODEL_ASR },
+      maxWords: 200
+    },
+    contextInput: {
+      when: { field: "model", notEquals: MODEL_ASR },
+      maxChars: 1e3
+    },
     allowedDomains: [
       "api.xiaomimimo.com",
       "token-plan-cn.xiaomimimo.com",

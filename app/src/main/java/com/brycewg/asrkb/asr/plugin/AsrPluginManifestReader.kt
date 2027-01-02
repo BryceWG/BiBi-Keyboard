@@ -8,8 +8,10 @@ import com.brycewg.asrkb.asr.provider.ConfigFieldSpec
 import com.brycewg.asrkb.asr.provider.ConfigFieldType
 import com.brycewg.asrkb.asr.provider.ConfigSliderRange
 import com.brycewg.asrkb.asr.provider.ConfigValue
+import com.brycewg.asrkb.asr.provider.ContextInputSpec
 import com.brycewg.asrkb.asr.provider.DEFAULT_NATIVE_VOICE_EDIT_MAX_SOURCE_BYTES
 import com.brycewg.asrkb.asr.provider.HotwordSyncSpec
+import com.brycewg.asrkb.asr.provider.HotwordsSpec
 import com.brycewg.asrkb.asr.provider.LocalizedText
 import com.brycewg.asrkb.asr.provider.NativeVoiceEditSpec
 import com.brycewg.asrkb.asr.provider.PluginIconSpec
@@ -379,6 +381,26 @@ private fun decodeManifestObject(obj: JsonObject): AsrPluginManifest {
         )
     }
 
+    val hotwordsPath = childPath(root, "hotwords")
+    val hotwords = obj["hotwords"]?.let { element ->
+        decodeHotwordsSpec(
+            element = element,
+            path = hotwordsPath,
+            configKeys = configKeys,
+            capabilities = capabilities
+        )
+    }
+
+    val contextInputPath = childPath(root, "contextInput")
+    val contextInput = obj["contextInput"]?.let { element ->
+        decodeContextInputSpec(
+            element = element,
+            path = contextInputPath,
+            configKeys = configKeys,
+            capabilities = capabilities
+        )
+    }
+
     val localSherpaPath = childPath(root, "localSherpa")
     val localSherpa = obj["localSherpa"]?.let { element ->
         if (runtime != AsrPluginRuntime.LOCAL_SHERPA) {
@@ -420,6 +442,8 @@ private fun decodeManifestObject(obj: JsonObject): AsrPluginManifest {
         nativeVoiceEdit = nativeVoiceEdit,
         recordedAudioReplay = recordedAudioReplay,
         hotwordSync = hotwordSync,
+        hotwords = hotwords,
+        contextInput = contextInput,
         localSherpa = localSherpa
     )
 }
@@ -999,6 +1023,56 @@ private fun decodeHotwordSync(
         whenConditions = whenConditions,
         scopeConfigKeys = scopeConfigKeys.toList(),
         maxWords = maxWords
+    )
+}
+
+private fun decodeHotwordsSpec(
+    element: JsonElement,
+    path: String,
+    configKeys: Set<String>,
+    capabilities: Set<ProviderCapability>
+): HotwordsSpec {
+    if (ProviderCapability.HOTWORDS !in capabilities) {
+        failManifest(path, "requires capability \"hotwords\"")
+    }
+    val obj = decodeObject(element, path)
+    val maxWordsPath = childPath(path, "maxWords")
+    val maxWords = obj["maxWords"]?.let { value ->
+        decodeInt(value, maxWordsPath).also {
+            if (it <= 0) failManifest(maxWordsPath, "must be greater than 0")
+        }
+    }
+    val whenConditions = obj["when"]?.let { value ->
+        decodeVisibilityConditions(value, childPath(path, "when"), configKeys)
+    }.orEmpty()
+    return HotwordsSpec(
+        whenConditions = whenConditions,
+        maxWords = maxWords
+    )
+}
+
+private fun decodeContextInputSpec(
+    element: JsonElement,
+    path: String,
+    configKeys: Set<String>,
+    capabilities: Set<ProviderCapability>
+): ContextInputSpec {
+    if (ProviderCapability.CONTEXT_PROMPT !in capabilities) {
+        failManifest(path, "requires capability \"context_prompt\"")
+    }
+    val obj = decodeObject(element, path)
+    val maxCharsPath = childPath(path, "maxChars")
+    val maxChars = obj["maxChars"]?.let { value ->
+        decodeInt(value, maxCharsPath).also {
+            if (it <= 0) failManifest(maxCharsPath, "must be greater than 0")
+        }
+    }
+    val whenConditions = obj["when"]?.let { value ->
+        decodeVisibilityConditions(value, childPath(path, "when"), configKeys)
+    }.orEmpty()
+    return ContextInputSpec(
+        whenConditions = whenConditions,
+        maxChars = maxChars
     )
 }
 

@@ -112,6 +112,34 @@ function collectHotwords(ctx, streaming) {
 function resolveLiveKeyterms(hotwords) {
   return hotwords.filter((term) => [...term].length <= 20).slice(0, 50);
 }
+var MAX_PREVIOUS_TEXT_CHARS = 200;
+function resolvePreviousText(ctx) {
+  const segments = ctx.contextSegments;
+  if (Array.isArray(segments) && segments.length > 0) {
+    let beforeText = "";
+    let selectedText = "";
+    let globalText = "";
+    for (const seg of segments) {
+      if (!seg || typeof seg !== "object") continue;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (!text) continue;
+      if (seg.kind === "before_cursor" && !beforeText) beforeText = text;
+      else if (seg.kind === "selected" && !selectedText) selectedText = text;
+      else if (seg.kind === "global_prompt" && !globalText) globalText = text;
+    }
+    if (beforeText) {
+      return beforeText.length > MAX_PREVIOUS_TEXT_CHARS ? beforeText.slice(-MAX_PREVIOUS_TEXT_CHARS).trim() : beforeText;
+    }
+    const chosen = selectedText || globalText;
+    if (chosen) {
+      return chosen.length > MAX_PREVIOUS_TEXT_CHARS ? chosen.slice(0, MAX_PREVIOUS_TEXT_CHARS).trim() : chosen;
+    }
+    return "";
+  }
+  const fallback = (ctx.contextPrompt ?? "").trim();
+  if (!fallback) return "";
+  return fallback.length > MAX_PREVIOUS_TEXT_CHARS ? fallback.slice(-MAX_PREVIOUS_TEXT_CHARS).trim() : fallback;
+}
 function buildFirstAudioChunk(hotwords, contextText) {
   if (hotwords.length === 0 && contextText.length === 0) return null;
   const payload = {
@@ -282,10 +310,24 @@ var plugin = {
       "ElevenLabs 音声認識（バッチとリアルタイムストリーミング）。",
       "التعرّف على الكلام عبر ElevenLabs (معالجة دفعة وبث فوري)."
     ),
-    version: "1.1.0",
+    version: "1.1.1",
+    releaseNotes: localized(
+      "Added structured recognition context handling for streaming previous_text (excluding after-cursor text) and explicit hotword/context manifest declarations.",
+      "优化流式 previous_text 上下文提取（自动过滤光标后文）并补充热词与上下文条件声明。",
+      "最佳化串流 previous_text 上下文擷取（自動過濾游標後文）並補充熱詞與上下文條件宣告。",
+      "ストリーミングの previous_text 向け文脈抽出（カーソル後文を除外）およびホットワード・文脈条件宣言に対応しました。",
+      "تم تحسين استخراج سياق previous_text للبث (مع استبعاد النص بعد المؤشر) وإضافة إعلانات الكلمات الساخنة والسياق."
+    ),
     minApiVersion: 1,
     tags: ["online", "streaming", "non_streaming"],
     capabilities: ["batch", "streaming", "backup_candidate", "hotwords", "context_prompt"],
+    hotwords: {
+      maxWords: 1e3
+    },
+    contextInput: {
+      when: { field: "streamingEnabled", equals: true },
+      maxChars: MAX_PREVIOUS_TEXT_CHARS
+    },
     allowedDomains: ["api.elevenlabs.io"],
     batchAudioFormat: "wav_16k_mono",
     streamSampleRate: SAMPLE_RATE,
@@ -543,7 +585,7 @@ var plugin = {
           return;
         }
         const liveHotwords = collectHotwords(ctx, true);
-        const contextText = (ctx.contextPrompt ?? "").trim();
+        const contextText = resolvePreviousText(ctx);
         let client;
         try {
           client = await host.ws.connect({

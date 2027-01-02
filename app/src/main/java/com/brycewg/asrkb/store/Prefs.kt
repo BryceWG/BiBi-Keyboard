@@ -914,6 +914,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_POSTPROC_INPUT_CONTEXT_ENABLED, false)
         set(value) = sp.edit { putBoolean(KEY_POSTPROC_INPUT_CONTEXT_ENABLED, value) }
 
+    // 语音识别：将当前输入框光标前后文本作为辅助识别上下文，默认开启
+    var asrInputContextEnabled: Boolean
+        get() = sp.getBoolean(KEY_ASR_INPUT_CONTEXT_ENABLED, true)
+        set(value) = sp.edit { putBoolean(KEY_ASR_INPUT_CONTEXT_ENABLED, value) }
+
     // AI 后处理：后处理结果打字机效果（仅影响流式预览展示），默认开启
     var postprocTypewriterEnabled: Boolean
         get() = sp.getBoolean(KEY_POSTPROC_TYPEWRITER_ENABLED, true)

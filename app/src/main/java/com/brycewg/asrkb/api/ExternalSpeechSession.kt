@@ -43,6 +43,7 @@ import com.brycewg.asrkb.util.TypewriterTextAnimator
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -103,7 +104,8 @@ internal class ExternalSpeechSession(
     private val callbacks: ExternalSpeechCallbacks,
     private val callerControlsStop: Boolean = true,
     private val sourceTag: String = "external",
-    private val skipAiPostProcess: Boolean = false
+    private val skipAiPostProcess: Boolean = false,
+    private val expectsAsyncInputContext: Boolean = false
 ) : StreamingAsrEngine.Listener,
     BackupAsrStatusListener {
     var engine: StreamingAsrEngine? = null
@@ -145,6 +147,8 @@ internal class ExternalSpeechSession(
     private val terminalGate = ExternalSpeechSessionTerminalGate()
 
     @Volatile private var postprocessInputContext: LlmPostProcessor.InputFieldContext? = null
+
+    @Volatile private var inputContextDeferred: CompletableDeferred<LlmPostProcessor.InputFieldContext?>? = null
 
     @Volatile private var remoteAppId: String? = null
 
@@ -392,8 +396,14 @@ internal class ExternalSpeechSession(
         }
     }
 
-    fun prepare(): Boolean {
+    fun prepare(inputContext: LlmPostProcessor.InputFieldContext? = null): Boolean {
         resetPostprocessContext()
+        val deferredInput = if (expectsAsyncInputContext && inputContext == null) {
+            CompletableDeferred<LlmPostProcessor.InputFieldContext?>()
+        } else {
+            null
+        }
+        inputContextDeferred = deferredInput
         pushPcmInput = false
         activeRoute = null
         activeBackupRoute = null
@@ -420,7 +430,9 @@ internal class ExternalSpeechSession(
                     onPrimaryRequestDuration = ::onRequestDuration,
                     onBackupRequestDuration = ::onRequestDuration,
                     providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
-                    providerSessionId = providerSessionId
+                    providerSessionId = providerSessionId,
+                    providerInputContext = inputContext,
+                    providerDeferredInputContext = deferredInput
                 ) ?: directMicrophoneEngineFactory.createOrNull(
                     context = context,
                     scope = CoroutineScope(Dispatchers.Main),
@@ -451,7 +463,9 @@ internal class ExternalSpeechSession(
                         onPrimaryRequestDuration = ::onRequestDuration,
                         onBackupRequestDuration = ::onRequestDuration,
                         providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
-                        providerSessionId = providerSessionId
+                        providerSessionId = providerSessionId,
+                        providerInputContext = inputContext,
+                        providerDeferredInputContext = deferredInput
                     ) ?: directMicrophoneEngineFactory.createOrNull(
                         buildProviderEngineRequest(
                             providerId = route.providerId,
@@ -460,7 +474,9 @@ internal class ExternalSpeechSession(
                             listener = this,
                             source = ProviderRequestSource.EXTERNAL_INTEGRATION,
                             sessionId = providerSessionId,
-                            onRequestDuration = ::onRequestDuration
+                            onRequestDuration = ::onRequestDuration,
+                            inputContext = inputContext,
+                            deferredInputContext = deferredInput
                         ),
                         provider
                     )
@@ -479,8 +495,14 @@ internal class ExternalSpeechSession(
         return engine != null
     }
 
-    fun preparePushPcm(): Boolean {
+    fun preparePushPcm(inputContext: LlmPostProcessor.InputFieldContext? = null): Boolean {
         resetPostprocessContext()
+        val deferredInput = if (expectsAsyncInputContext && inputContext == null) {
+            CompletableDeferred<LlmPostProcessor.InputFieldContext?>()
+        } else {
+            null
+        }
+        inputContextDeferred = deferredInput
         pushPcmInput = true
         activeRoute = null
         activeBackupRoute = null
@@ -506,7 +528,9 @@ internal class ExternalSpeechSession(
                     onPrimaryRequestDuration = ::onRequestDuration,
                     onBackupRequestDuration = ::onRequestDuration,
                     providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
-                    providerSessionId = providerSessionId
+                    providerSessionId = providerSessionId,
+                    providerInputContext = inputContext,
+                    providerDeferredInputContext = deferredInput
                 ) ?: pushPcmEngineFactory.createOrNull(
                     context = context,
                     scope = CoroutineScope(Dispatchers.Main),
@@ -538,7 +562,9 @@ internal class ExternalSpeechSession(
                         onPrimaryRequestDuration = ::onRequestDuration,
                         onBackupRequestDuration = ::onRequestDuration,
                         providerRequestSource = ProviderRequestSource.EXTERNAL_INTEGRATION,
-                        providerSessionId = providerSessionId
+                        providerSessionId = providerSessionId,
+                        providerInputContext = inputContext,
+                        providerDeferredInputContext = deferredInput
                     ) ?: pushPcmEngineFactory.createOrNull(
                         buildProviderEngineRequest(
                             providerId = route.providerId,
@@ -548,7 +574,9 @@ internal class ExternalSpeechSession(
                             source = ProviderRequestSource.EXTERNAL_INTEGRATION,
                             sessionId = providerSessionId,
                             onRequestDuration = ::onRequestDuration,
-                            externalPcm = true
+                            externalPcm = true,
+                            inputContext = inputContext,
+                            deferredInputContext = deferredInput
                         ),
                         provider
                     )
@@ -673,6 +701,7 @@ internal class ExternalSpeechSession(
 
     fun stop() {
         if (canceled || terminalGate.isFinished) return
+        inputContextDeferred?.complete(null)
         releaseAutoStopSuppression()
         transitionAudioInputToRecognition()
         // 记录一次会话录音时长（用于超时与统计）；部分引擎 stop() 不会回调 onStopped（如外部推流的本地流式），因此这里也做一次兜底快照。
@@ -710,6 +739,7 @@ internal class ExternalSpeechSession(
     fun cancel() {
         if (canceled) return
         canceled = true
+        inputContextDeferred?.complete(null)
         voxLockJob?.cancel()
         terminalGate.markFinished()
         resetPostprocessContext()
@@ -744,6 +774,7 @@ internal class ExternalSpeechSession(
     fun setPostprocessInputContext(inputContext: LlmPostProcessor.InputFieldContext?) {
         if (canceled || terminalGate.isFinished) return
         postprocessInputContext = inputContext
+        inputContextDeferred?.complete(inputContext?.takeIf { it.hasText() })
     }
 
     fun setRemoteAppContext(appId: String?, appName: String?) {
@@ -780,6 +811,7 @@ internal class ExternalSpeechSession(
     }
 
     fun onPcmFrame(pcm: ByteArray, sampleRate: Int, channels: Int) {
+        inputContextDeferred?.complete(null)
         val e = engine
         if (e !is ExternalPcmConsumer) return
 
@@ -803,6 +835,7 @@ internal class ExternalSpeechSession(
     }
 
     suspend fun sendPcmFrame(pcm: ByteArray, sampleRate: Int, channels: Int) {
+        inputContextDeferred?.complete(null)
         val e = engine
         if (e !is ExternalPcmConsumer) return
 

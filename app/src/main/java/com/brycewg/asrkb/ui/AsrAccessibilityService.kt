@@ -103,15 +103,78 @@ class AsrAccessibilityService :
             null
         }
 
-        internal fun readCurrentEditorText(): AccessibilityEditorText? = try {
-            instance?.let { service ->
-                service.withDeliveryTarget { node ->
-                    if (service.isEditableLike(node)) AccessibilityEditorText.read(node) else null
+        internal fun readCurrentEditorText(maxChars: Int = 1500): AccessibilityEditorText? {
+            val service = instance ?: return null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    val inputMethod = service.getInputMethod()
+                    val editorInfo = inputMethod?.currentInputEditorInfo
+                    if (editorInfo != null &&
+                        !ExternalEditorPrivacy.isEligible(editorInfo.inputType, editorInfo.imeOptions)
+                    ) {
+                        return null
+                    }
+                    val conn = inputMethod?.currentInputConnection
+                    if (editorInfo == null || conn == null) {
+                        Log.w(TAG, "Accessibility input method unavailable for editor context; falling back to node")
+                    } else {
+                        val surrounding = conn.getSurroundingText(maxChars, maxChars, 0)
+                        if (surrounding != null) {
+                            val text = surrounding.text.toString()
+                            val start = minOf(surrounding.selectionStart, surrounding.selectionEnd)
+                                .coerceIn(0, text.length)
+                            val end = maxOf(surrounding.selectionStart, surrounding.selectionEnd)
+                                .coerceIn(start, text.length)
+                            return AccessibilityEditorText(text, start..end)
+                        }
+                        Log.w(TAG, "Surrounding text unavailable; falling back to node")
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to read editor text via accessibility input method", e)
                 }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to read accessibility editor context", e)
-            null
+            return try {
+                readCurrentEditorTextFromNode(service)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read accessibility editor context", e)
+                null
+            }
+        }
+
+        private fun readCurrentEditorTextFromNode(
+            service: AsrAccessibilityService
+        ): AccessibilityEditorText? {
+            service.withDeliveryTarget { node ->
+                if (service.isEditableLike(node)) AccessibilityEditorText.read(node) else null
+            }?.let { return it }
+
+            val windows = service.windows ?: return null
+            for (window in windows) {
+                if (window == null ||
+                    window.type != AccessibilityWindowInfo.TYPE_APPLICATION ||
+                    (!window.isFocused && !window.isActive)
+                ) {
+                    continue
+                }
+                val root = window.root ?: continue
+                try {
+                    val node = service.findFocusedEditableNode(root) ?: continue
+                    try {
+                        AccessibilityEditorText.read(node)?.let { return it }
+                    } finally {
+                        if (node !== root) {
+                            @Suppress("DEPRECATION")
+                            node.recycle()
+                        }
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Failed to read editor text from application window", t)
+                } finally {
+                    @Suppress("DEPRECATION")
+                    root.recycle()
+                }
+            }
+            return null
         }
 
         internal fun getCurrentEditTarget(): EditTarget? = try {

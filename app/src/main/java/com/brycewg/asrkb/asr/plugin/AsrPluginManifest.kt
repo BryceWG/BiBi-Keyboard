@@ -4,7 +4,9 @@ package com.brycewg.asrkb.asr.plugin
 import com.brycewg.asrkb.asr.provider.AudioEncodingSpec
 import com.brycewg.asrkb.asr.provider.ConfigFieldSpec
 import com.brycewg.asrkb.asr.provider.ConfigValue
+import com.brycewg.asrkb.asr.provider.ContextInputSpec
 import com.brycewg.asrkb.asr.provider.HotwordSyncSpec
+import com.brycewg.asrkb.asr.provider.HotwordsSpec
 import com.brycewg.asrkb.asr.provider.LocalizedText
 import com.brycewg.asrkb.asr.provider.NativeVoiceEditSpec
 import com.brycewg.asrkb.asr.provider.PluginIconSpec
@@ -148,6 +150,8 @@ internal data class AsrPluginManifest(
     val nativeVoiceEdit: NativeVoiceEditSpec? = null,
     val recordedAudioReplay: RecordedAudioReplaySpec? = null,
     val hotwordSync: HotwordSyncSpec? = null,
+    val hotwords: HotwordsSpec? = null,
+    val contextInput: ContextInputSpec? = null,
     val localSherpa: LocalSherpaSpec? = null
 ) {
     val isLocal: Boolean

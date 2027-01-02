@@ -5,6 +5,7 @@ import android.content.Context
 import com.brycewg.asrkb.LocaleHelper
 import com.brycewg.asrkb.asr.AsrVendor
 import com.brycewg.asrkb.asr.BackupAwareAsrEngine
+import com.brycewg.asrkb.asr.LlmPostProcessor
 import com.brycewg.asrkb.asr.SiliconFlowServiceMode
 import com.brycewg.asrkb.asr.StreamingAsrEngine
 import com.brycewg.asrkb.asr.checkAsrProviderAvailability
@@ -14,6 +15,10 @@ import com.brycewg.asrkb.asr.isSiliconFlowServiceModeConfigured
 import com.brycewg.asrkb.asr.siliconFlowServiceModeForProvider
 import com.brycewg.asrkb.store.Prefs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val DEFERRED_INPUT_CONTEXT_WAIT_MS = 350L
 
 internal enum class AsrEntryUnavailableReason {
     /** The JS plugin metadata catalog is still loading; retry after initialization completes. */
@@ -113,23 +118,68 @@ internal fun buildProviderEngineRequest(
     applyAudioPreprocess: Boolean = true,
     forceBatch: Boolean = false,
     precompiledHotwordId: String? = null,
-    contextPrompt: String? = null
+    contextPrompt: String? = null,
+    inputContext: LlmPostProcessor.InputFieldContext? = null,
+    deferredInputContext: Deferred<LlmPostProcessor.InputFieldContext?>? = null
 ): ProviderEngineRequest {
-    val baseSession = ProviderSessionContext(
-        sessionId = sessionId,
-        isBackup = isBackup,
-        language = language,
-        hotwords = hotwords,
-        precompiledHotwordId = precompiledHotwordId,
-        contextPrompt = contextPrompt,
-        appLocale = LocaleHelper.locale(context).toLanguageTag()
-    )
-    val session = ProviderSessionContextContributors.enrich(
-        providerId = providerId,
+    val canonicalId = AsrProviderRegistry.providerIdForLegacyId(providerId.value) ?: providerId
+    val descriptor = AsrProviderRegistry.descriptorFor(canonicalId)
+    val contextAllowed = AsrContextPromptResolver.isContextInputActive(
+        descriptor = descriptor,
         context = context,
-        modelOverride = modelOverride,
-        base = baseSession
+        modelOverride = modelOverride
     )
+    val asrInputContextEnabled = try {
+        Prefs(context).asrInputContextEnabled
+    } catch (_: Throwable) {
+        true
+    }
+    val consumeInputContext = contextAllowed && asrInputContextEnabled
+    val effectiveInputContext = inputContext.takeIf { consumeInputContext }
+    val effectiveDeferredInputContext = deferredInputContext.takeIf { consumeInputContext }
+    val maxContextChars = AsrContextPromptResolver.effectiveContextMaxChars(descriptor)
+    val appLocale = LocaleHelper.locale(context).toLanguageTag()
+
+    fun buildSessionFor(resolvedInput: LlmPostProcessor.InputFieldContext?): ProviderSessionContext {
+        val resolvedContext = if (contextAllowed) {
+            AsrContextPromptResolver.resolve(
+                inputContext = resolvedInput,
+                globalContextPrompt = contextPrompt,
+                maxChars = maxContextChars
+            )
+        } else {
+            ResolvedAsrContext()
+        }
+        val baseSession = ProviderSessionContext(
+            sessionId = sessionId,
+            isBackup = isBackup,
+            language = language,
+            hotwords = hotwords,
+            precompiledHotwordId = precompiledHotwordId,
+            contextPrompt = resolvedContext.prompt,
+            contextSegments = resolvedContext.segments,
+            appLocale = appLocale
+        )
+        return ProviderSessionContextContributors.enrich(
+            providerId = providerId,
+            context = context,
+            modelOverride = modelOverride,
+            base = baseSession
+        )
+    }
+
+    val session = buildSessionFor(effectiveInputContext)
+    val deferredSessionResolver: (suspend () -> ProviderSessionContext)? =
+        if (consumeInputContext && effectiveDeferredInputContext != null) {
+            {
+                val lateInput = withTimeoutOrNull(DEFERRED_INPUT_CONTEXT_WAIT_MS) {
+                    effectiveDeferredInputContext.await()
+                }
+                buildSessionFor(lateInput ?: effectiveInputContext)
+            }
+        } else {
+            null
+        }
     return ProviderEngineRequest(
         providerId = providerId,
         context = context,
@@ -142,7 +192,8 @@ internal fun buildProviderEngineRequest(
         source = source,
         externalPcm = externalPcm,
         applyAudioPreprocess = applyAudioPreprocess,
-        forceBatch = forceBatch
+        forceBatch = forceBatch,
+        deferredSessionResolver = deferredSessionResolver
     )
 }
 

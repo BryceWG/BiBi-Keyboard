@@ -109,6 +109,13 @@ object AsrFinalFilters {
         appNameOverride: String? = null,
         allowLocalAppLookup: Boolean = true
     ): LlmPostProcessor.LlmProcessResult {
+        val effectiveInputContext = inputContext?.takeIf {
+            try {
+                prefs.postprocInputContextEnabled
+            } catch (_: Throwable) {
+                false
+            }
+        }
         if (input.isBlank()) {
             return LlmPostProcessor.LlmProcessResult(
                 ok = true,
@@ -226,7 +233,7 @@ object AsrFinalFilters {
                         prefs,
                         postProcessor,
                         base,
-                        inputContext,
+                        effectiveInputContext,
                         aiTimingObserver
                     )
                     selectionStatus = selection.status
@@ -279,7 +286,7 @@ object AsrFinalFilters {
                         promptOverride = effectivePromptOverride,
                         onStreamingUpdate = onStreamingUpdate,
                         context = context,
-                        inputContext = inputContext,
+                        inputContext = effectiveInputContext,
                         preferAppPrompt = preferAppPrompt,
                         appIdOverride = appIdOverride,
                         appNameOverride = appNameOverride,

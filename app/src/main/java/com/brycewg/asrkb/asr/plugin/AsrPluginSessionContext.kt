@@ -1,6 +1,7 @@
 // SDK v1 AsrSessionContext model and builder for one ASR plugin session snapshot.
 package com.brycewg.asrkb.asr.plugin
 
+import com.brycewg.asrkb.asr.provider.AsrContextSegment
 import com.brycewg.asrkb.asr.provider.ConfigFieldRole
 import com.brycewg.asrkb.asr.provider.ConfigFieldSpec
 import com.brycewg.asrkb.asr.provider.ConfigFieldType
@@ -32,6 +33,7 @@ internal data class AsrSessionContext(
     val hotwords: List<AsrSessionHotword>,
     val precompiledHotwordId: String?,
     val contextPrompt: String?,
+    val contextSegments: List<AsrContextSegment> = emptyList(),
     val voiceEditSourceText: String?,
     val appLocale: String
 )
@@ -96,6 +98,7 @@ internal fun buildAsrSessionContext(
         hotwords = session.hotwords.map { AsrSessionHotword(word = it.word, weight = it.weight) },
         precompiledHotwordId = session.precompiledHotwordId?.trim()?.takeIf { it.isNotEmpty() },
         contextPrompt = session.contextPrompt?.takeIf { it.isNotBlank() },
+        contextSegments = session.contextSegments.filter { it.text.isNotBlank() },
         voiceEditSourceText = voiceEditSourceText?.takeIf { it.isNotBlank() },
         appLocale = session.appLocale.ifBlank { "default" }
     )
@@ -130,6 +133,21 @@ internal fun AsrSessionContext.toPluginJsJson(): String = buildJsonObject {
     )
     precompiledHotwordId?.let { put("precompiledHotwordId", it) }
     contextPrompt?.let { put("contextPrompt", it) }
+    if (contextSegments.isNotEmpty()) {
+        put(
+            "contextSegments",
+            buildJsonArray {
+                contextSegments.forEach { segment ->
+                    add(
+                        buildJsonObject {
+                            put("kind", segment.kind.wireName)
+                            put("text", segment.text)
+                        }
+                    )
+                }
+            }
+        )
+    }
     voiceEditSourceText?.let { put("voiceEditSourceText", it) }
     put("appLocale", appLocale)
 }.toString()

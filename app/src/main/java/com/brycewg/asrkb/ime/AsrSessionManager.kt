@@ -117,6 +117,7 @@ class AsrSessionManager(
     private var engineRoute: AsrEntryRoute? = null
     private var engineBackupRoute: AsrEntryRoute? = null
     private var engineRouteFingerprint: EngineRouteFingerprint? = null
+    private var engineBoundInputContext: Boolean = false
     private val directMicrophoneEngineFactory = AsrDirectMicrophoneEngineFactory()
     private val parallelEngineFactory = AsrParallelEngineFactory()
 
@@ -350,7 +351,8 @@ class AsrSessionManager(
         targetSessionSeq: Long,
         nativeVoiceEditSourceText: String? = null,
         route: AsrEntryRoute = resolvePrimaryAsrEntryRoute(prefs),
-        backupRoute: AsrEntryRoute = resolveBackupAsrEntryRoute(prefs)
+        backupRoute: AsrEntryRoute = resolveBackupAsrEntryRoute(prefs),
+        inputContext: LlmPostProcessor.InputFieldContext? = null
     ): BuiltEngine? {
         val engineListener = createEngineListener(targetSessionSeq)
         val requestDurationCallback: (Long) -> Unit = { ms ->
@@ -376,7 +378,8 @@ class AsrSessionManager(
                         onPrimaryRequestDuration = requestDurationCallback,
                         onBackupRequestDuration = requestDurationCallback,
                         providerRequestSource = ProviderRequestSource.APP,
-                        providerSessionId = UUID.randomUUID().toString()
+                        providerSessionId = UUID.randomUUID().toString(),
+                        providerInputContext = inputContext
                     )
                 } else {
                     null
@@ -435,7 +438,8 @@ class AsrSessionManager(
                         onPrimaryRequestDuration = requestDurationCallback,
                         onBackupRequestDuration = requestDurationCallback,
                         providerRequestSource = ProviderRequestSource.APP,
-                        providerSessionId = providerSessionId
+                        providerSessionId = providerSessionId,
+                        providerInputContext = inputContext
                     )
                 } else {
                     null
@@ -459,7 +463,8 @@ class AsrSessionManager(
                         source = ProviderRequestSource.APP,
                         sessionId = providerSessionId,
                         onRequestDuration = requestDurationCallback,
-                        nativeVoiceEditSourceText = nativeVoiceEditSourceText
+                        nativeVoiceEditSourceText = nativeVoiceEditSourceText,
+                        inputContext = inputContext
                     ),
                     provider
                 ) ?: return null
@@ -492,7 +497,8 @@ class AsrSessionManager(
         targetSessionSeq: Long,
         nativeVoiceEditSourceText: String? = null,
         route: AsrEntryRoute = resolvePrimaryAsrEntryRoute(prefs),
-        backupRoute: AsrEntryRoute = resolveBackupAsrEntryRoute(prefs)
+        backupRoute: AsrEntryRoute = resolveBackupAsrEntryRoute(prefs),
+        inputContext: LlmPostProcessor.InputFieldContext? = null
     ): StreamingAsrEngine? {
         val current = asrEngine
         val fingerprint = routeFingerprint(route, backupRoute)
@@ -516,6 +522,8 @@ class AsrSessionManager(
                     externalPcmInput = false
                 )
                 if (nativeVoiceEditSourceText != null ||
+                    inputContext != null ||
+                    engineBoundInputContext ||
                     engineRoute != route ||
                     engineBackupRoute != backupRoute ||
                     engineRouteFingerprint != fingerprint
@@ -546,7 +554,13 @@ class AsrSessionManager(
         val reusable = tryReuseMatchedEngine(matched, targetSessionSeq)
         val built = if (reusable == null) {
             try {
-                createBuiltEngine(targetSessionSeq, nativeVoiceEditSourceText, route, backupRoute)
+                createBuiltEngine(
+                    targetSessionSeq,
+                    nativeVoiceEditSourceText,
+                    route,
+                    backupRoute,
+                    inputContext
+                )
             } catch (t: Throwable) {
                 clearEngineBinding()
                 throw t
@@ -571,6 +585,7 @@ class AsrSessionManager(
             engineRoute = built?.route
             engineBackupRoute = built?.backupRoute
             engineRouteFingerprint = built?.routeFingerprint
+            engineBoundInputContext = inputContext != null
         }
         return asrEngine
     }
@@ -609,6 +624,7 @@ class AsrSessionManager(
         engineRoute = built?.route
         engineBackupRoute = built?.backupRoute
         engineRouteFingerprint = built?.routeFingerprint
+        engineBoundInputContext = false
     }
 
     private fun clearEngineBinding() {
@@ -619,6 +635,7 @@ class AsrSessionManager(
         engineRoute = null
         engineBackupRoute = null
         engineRouteFingerprint = null
+        engineBoundInputContext = false
     }
 
     private fun logEngineUnavailable(providerId: String, mode: String, reason: String? = null) {
@@ -684,7 +701,18 @@ class AsrSessionManager(
             it.begin(AsrHistoryTimingStage.AUDIO_INPUT)
         }
         try {
-            val eng = ensureEngineMatchesMode(activeSeq, nativeVoiceEditSourceText, route, backupRoute)
+            val inputContext = if (prefs.asrInputContextEnabled) {
+                (state as? KeyboardState.Listening)?.inputContext?.takeIf { it.hasText() }
+            } else {
+                null
+            }
+            val eng = ensureEngineMatchesMode(
+                activeSeq,
+                nativeVoiceEditSourceText,
+                route,
+                backupRoute,
+                inputContext
+            )
             if (eng == null) {
                 clearEngineBinding()
                 clearActiveSession(activeSeq)

@@ -442,6 +442,28 @@ function audioFormatPayload(audio) {
       return { format: "wav", rate: SAMPLE_RATE, bits: 16, channel: 1, codec: null };
   }
 }
+var MAX_VOLC_CONTEXT_CHARS = 600;
+function collectContextTurns(ctx) {
+  const rawSegments = ctx.contextSegments;
+  if (Array.isArray(rawSegments) && rawSegments.length > 0) {
+    const turns = [];
+    let remaining = MAX_VOLC_CONTEXT_CHARS;
+    for (const seg of rawSegments) {
+      if (!isRecord(seg) || remaining <= 0) continue;
+      const kind = seg.kind;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (text.length === 0) continue;
+      const clipped = text.length > remaining ? kind === "before_cursor" ? text.slice(-remaining).trim() : text.slice(0, remaining).trim() : text;
+      if (clipped.length === 0) continue;
+      turns.push(clipped);
+      remaining -= clipped.length;
+    }
+    if (turns.length > 0) return turns;
+  }
+  const fallback = (ctx.contextPrompt ?? "").trim();
+  if (fallback.length === 0) return [];
+  return [fallback.length > MAX_VOLC_CONTEXT_CHARS ? fallback.slice(0, MAX_VOLC_CONTEXT_CHARS) : fallback];
+}
 function buildRequestOptions(ddcEnabled, ctx, includeHotwords) {
   const request = {
     model_name: "bigmodel",
@@ -451,15 +473,15 @@ function buildRequestOptions(ddcEnabled, ctx, includeHotwords) {
   };
   if (!includeHotwords) return request;
   const words = collectHotwords(ctx);
-  const contextText = (ctx.contextPrompt ?? "").trim();
-  if (words.length > 0 || contextText.length > 0) {
+  const contextTurns = collectContextTurns(ctx);
+  if (words.length > 0 || contextTurns.length > 0) {
     const payload = {};
     if (words.length > 0) {
       payload.hotwords = words.map((word) => ({ word }));
     }
-    if (contextText.length > 0) {
+    if (contextTurns.length > 0) {
       payload.context_type = "dialog_ctx";
-      payload.context_data = [{ text: contextText }];
+      payload.context_data = contextTurns.map((text) => ({ text }));
     }
     request.corpus = { context: JSON.stringify(payload) };
   }
@@ -653,19 +675,17 @@ function buildRealtimeSessionCreateEvent(model, config, ctx) {
   if (model.supportsSmartMode) {
     extRequest.mode = useSmartMode ? "smart" : "transcribe";
   }
-  const contextText = (ctx.contextPrompt ?? "").trim();
-  if (contextText.length > 0) {
-    extRequest.context = [
-      {
-        role: "user",
-        content: [
-          {
-            type: "input_text",
-            text: contextText
-          }
-        ]
-      }
-    ];
+  const contextTurns = collectContextTurns(ctx);
+  if (contextTurns.length > 0) {
+    extRequest.context = contextTurns.map((text) => ({
+      role: "user",
+      content: [
+        {
+          type: "input_text",
+          text
+        }
+      ]
+    }));
   }
   const transcription = {
     model: model.realtimeModel,
@@ -1949,16 +1969,22 @@ var plugin = {
       "التعرّف على الكلام عبر Volcano Engine / Doubao (بث Realtime 2.5/2.0 JSON WebSocket، وبث قديم، والملفات القياسية والسريعة)."
     ),
     releaseNotes: localized(
-      "Added Doubao streaming ASR 2.5 (seed-asr-realtime-2.5-261225) with Smart polish mode. Note: 2.5 requires enabling the new X-Api-Key auth method, which also upgrades 2.0 streaming to the new JSON Realtime protocol (with delay tier, scenario, background noise suppression, and accelerated text options). Legacy App Key / Access Key users are encouraged to migrate to a new console API Key.",
-      "新增豆包流式语音识别 2.5 与 Smart 润色模式。请注意：使用 2.5 必须启用新版 X-Api-Key 鉴权；开启后 2.0 流式识别也会自动切换至新版 JSON Realtime 协议，并开放识别档位、识别场景、背景降噪与加速出字等选项。建议现有用户尽量迁移至新版控制台 API Key。",
-      "新增豆包串流語音辨識 2.5 與 Smart 潤色模式。請注意：使用 2.5 必須啟用新版 X-Api-Key 鑑權；開啟後 2.0 串流辨識也會自動切換至新版 JSON Realtime 協定，並開放辨識檔位、辨識場景、背景降噪與加速出字等選項。建議現有用戶儘量遷移至新版控制台 API Key。",
-      "Doubaoストリーミング音声認識 2.5 と Smart 補正モードを追加しました。2.5 の利用には新しい X-Api-Key 認証の有効化が必要です。有効化すると 2.0 も新しい JSON Realtime プロトコルに切り替わり、ディレイ・シナリオ・背景ノイズ抑制・高速出力が利用できます。旧認証をご利用の方は新しいコンソール API Key への移行をおすすめします。",
-      "تمت إضافة التعرّف المتدفق 2.5 ووضع تنقيح Smart. يتطلب الإصدار 2.5 تفعيل مصادقة X-Api-Key الجديدة، والتي تنقل 2.0 أيضاً إلى بروتوكول JSON Realtime الجديد. يُنصح بالترقية إلى مفتاح API الجديد."
+      "Added structured recognition context segments (1-2 turns for Realtime 2.5 and dialog_ctx) and explicit hotword/context manifest declarations.",
+      "支持结构化识别上下文分段（Realtime 2.5 与 dialog_ctx 多轮输入）及热词/上下文能力声明。",
+      "支援結構化辨識上下文分段（Realtime 2.5 與 dialog_ctx 多輪輸入）及熱詞/上下文能力宣告。",
+      "構造化された認識コンテキストセグメント（Realtime 2.5 および dialog_ctx の複数ターン）と、ホットワード・文脈能力宣言に対応しました。",
+      "تم دعم مقاطع سياق التعرّف المهيكلة وإعلانات الكلمات الساخنة والسياق الصريحة."
     ),
-    version: "1.2.2",
+    version: "1.2.3",
     minApiVersion: 1,
     tags: ["online", "recommended", "streaming", "non_streaming", "chinese_dialect", "accurate"],
     capabilities: ["batch", "streaming", "backup_candidate", "hotwords", "context_prompt"],
+    hotwords: {
+      maxWords: 1e3
+    },
+    contextInput: {
+      maxChars: MAX_VOLC_CONTEXT_CHARS
+    },
     allowedDomains: ["openspeech.bytedance.com"],
     batchAudioFormat: "wav_16k_mono",
     streamSampleRate: SAMPLE_RATE,

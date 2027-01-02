@@ -152,13 +152,40 @@ function resolveEndpointSensitivityLevel(ctx) {
     Math.max(MIN_ENDPOINT_SENSITIVITY_LEVEL, Math.round(value))
   );
 }
+function formatStructuredContext(ctx) {
+  const segments = ctx.contextSegments;
+  if (Array.isArray(segments) && segments.length > 0) {
+    const cleaned = [];
+    for (const seg of segments) {
+      if (!seg || typeof seg !== "object") continue;
+      const text = typeof seg.text === "string" ? seg.text.trim() : "";
+      if (!text) continue;
+      cleaned.push({ kind: String(seg.kind ?? ""), text });
+    }
+    if (cleaned.length > 0) {
+      if (cleaned.length === 1 && cleaned[0].kind === "global_prompt") {
+        return cleaned[0].text;
+      }
+      return cleaned.map((seg) => {
+        if (seg.kind === "selected") return `Selected text:
+${seg.text}`;
+        if (seg.kind === "before_cursor") return `Text before cursor:
+${seg.text}`;
+        if (seg.kind === "after_cursor") return `Text after cursor:
+${seg.text}`;
+        return seg.text;
+      }).join("\n\n");
+    }
+  }
+  return (ctx.contextPrompt ?? "").trim();
+}
 function appendRecognitionHints(target, ctx) {
   const languages = resolveLanguages(ctx);
   if (languages.length > 0) {
     target.language_hints = languages;
     if (ctx.config.languageHintsStrict === true) target.language_hints_strict = true;
   }
-  const contextText = (ctx.contextPrompt ?? "").trim();
+  const contextText = formatStructuredContext(ctx);
   const seen = /* @__PURE__ */ new Set();
   const terms = [];
   for (const { word } of ctx.hotwords) {
@@ -237,10 +264,23 @@ var plugin = {
       "Soniox 音声認識（非同期バッチとリアルタイムストリーミング）。",
       "التعرّف على الكلام عبر Soniox (دفعة غير متزامنة وبث فوري)."
     ),
-    version: "1.1.0",
+    version: "1.1.1",
+    releaseNotes: localized(
+      "Added structured recognition context segment formatting for context.text and explicit hotword/context manifest declarations.",
+      "支持结构化识别上下文分段注入 context.text，并补充热词与上下文能力声明。",
+      "支援結構化辨識上下文分段注入 context.text，並補充熱詞與上下文能力宣告。",
+      "context.text 向けの構造化認識コンテキスト整形と、ホットワード・文脈能力宣言に対応しました。",
+      "تم دعم تنسيق مقاطع سياق التعرّف المهيكلة لحقل context.text وإعلانات الكلمات الساخنة والسياق."
+    ),
     minApiVersion: 1,
     tags: ["online", "streaming", "non_streaming", "accurate"],
     capabilities: ["batch", "streaming", "backup_candidate", "hotwords", "context_prompt"],
+    hotwords: {
+      maxWords: 500
+    },
+    contextInput: {
+      maxChars: 1e3
+    },
     allowedDomains: ["api.soniox.com", "stt-rt.soniox.com"],
     batchAudioFormat: "wav_16k_mono",
     streamSampleRate: 16e3,
